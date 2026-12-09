@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local configuration and data
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+.streamlit/
+
+# Local AI tooling (installed per machine, not part of the project)
+.claude/
+.impeccable/
