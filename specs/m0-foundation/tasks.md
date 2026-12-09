@@ -5,7 +5,7 @@ completes it.
 
 - [x] **M0-T01** `pyproject.toml`, requirements files, `countersign` package
       with version, first test (M0-REQ-01)
-- [ ] **M0-T02** `Settings` and `CREDENTIAL_ENV_VARS`; credential-clearing
+- [x] **M0-T02** `Settings` and `CREDENTIAL_ENV_VARS`; credential-clearing
       fixture and guard test (M0-REQ-02, M0-REQ-03)
 - [ ] **M0-T03** CI workflow (M0-REQ-04)
 - [ ] **M0-T04** ADR process and ADR-0001 to ADR-0009 (M0-REQ-05)
