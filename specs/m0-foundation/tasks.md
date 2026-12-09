@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M0-T01** `pyproject.toml`, requirements files, `countersign` package
+- [x] **M0-T01** `pyproject.toml`, requirements files, `countersign` package
       with version, first test (M0-REQ-01)
 - [ ] **M0-T02** `Settings` and `CREDENTIAL_ENV_VARS`; credential-clearing
       fixture and guard test (M0-REQ-02, M0-REQ-03)
