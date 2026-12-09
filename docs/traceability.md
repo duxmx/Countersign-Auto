@@ -1,0 +1,73 @@
+# Traceability
+
+Every engineering decision in this repo traces back to a line in the target
+posting: the Agentic AI & Enterprise Workflow Automation Intern role
+(requisition R1609336). Each relevant line has a permanent ID below, and the
+matrix records the evidence in the repo that demonstrates it.
+
+The chain a reviewer can follow:
+
+```
+JD-xx (posting line)
+  -> M<n>-REQ-<nn>   requirement, specs/m<n>-*/requirements.md
+    -> ADR-<nnnn>    decision, docs/adr/
+      -> M<n>-T<nn>  task, specs/m<n>-*/tasks.md
+        -> commit    "Refs: M<n>-REQ-<nn>, M<n>-T<nn>"
+          -> test    docstring "Covers: M<n>-REQ-<nn>"
+            -> PR    and specs/m<n>-*/results.md
+```
+
+## Rules
+
+- IDs are permanent. Never renumbered, never reused.
+- Status changes only with evidence: a passing test or a file a reviewer can
+  open, named in the Evidence column. "planned" and "partial" are honest
+  states.
+
+## Posting lines
+
+| ID | Posting text (abridged) |
+|---|---|
+| JD-S1 | The assistant uses MCP to connect to email, ticketing and IT service management systems |
+| JD-S2 | Extracts information, generates questionnaires, coordinates across systems and monitors status |
+| JD-S3 | Team members approve every proposed action through a central dashboard |
+| JD-R1 | Test and validate email extraction, questionnaire logic and database operations using historical sample data |
+| JD-R2 | Integrate the agent with enterprise productivity and service-management tools |
+| JD-R3 | Build a web dashboard (e.g. Streamlit) for request monitoring, approval queues and audit trails |
+| JD-R4 | Implement and index the database used for tracking concurrent requests |
+| JD-R5 | Production readiness: authentication, permissions, error handling, logging and monitoring |
+| JD-R6 | Deployment guides, user documentation and technical architecture documentation |
+| JD-Q1 | Python (functions, classes, data structures) |
+| JD-Q2 | REST APIs, HTTP requests and JSON |
+| JD-Q3 | SQL basics and relational databases |
+| JD-Q4 | Git (commits, branches, pull requests) |
+| JD-Q5 | Clear written communication and strong documentation habits |
+| JD-P1 | LLMs, prompt engineering or agentic systems |
+| JD-P2 | MCP or agent frameworks (e.g. Claude Agent SDK, LangGraph) |
+| JD-P3 | Web frameworks or dashboarding tools |
+| JD-P4 | Cybersecurity, compliance or process automation |
+| JD-P5 | Systems thinking; comfort where requirements change |
+
+## Matrix
+
+| ID | Status | Evidence | Milestone |
+|---|---|---|---|
+| JD-S1 | planned | | M7 |
+| JD-S2 | planned | | M3, M4, M6 |
+| JD-S3 | planned | | M2, M8 |
+| JD-R1 | planned | | every milestone; CI from M0 |
+| JD-R2 | planned | | M5 |
+| JD-R3 | planned | | M8 |
+| JD-R4 | planned | | M1 |
+| JD-R5 | planned | | M0 (config, CI), M2 (auth), M5 (retry, logging) |
+| JD-R6 | planned | | M0 onward |
+| JD-Q1 | planned | | every milestone |
+| JD-Q2 | planned | | M5 (consume), M9 (serve) |
+| JD-Q3 | planned | | M1 |
+| JD-Q4 | in progress | this repository's branches, commits and pull requests | every milestone |
+| JD-Q5 | in progress | `specs/`, `docs/` | every milestone |
+| JD-P1 | planned | | M3 |
+| JD-P2 | planned | | M7 (MCP), later agent framework milestone |
+| JD-P3 | planned | | M8, M9 |
+| JD-P4 | planned | | M2, M4, ADRs |
+| JD-P5 | in progress | `results.md` per milestone records where plans changed | every milestone |
