@@ -2,10 +2,65 @@
 
 **Governed automation for vendor risk onboarding.**
 
-An agentic assistant that takes over the paperwork of vendor onboarding and
-cyber risk assessment (reading requests, assessing risk, drafting
-questionnaires and tickets) while a human countersigns every action before it
-reaches another system.
+Before a company shares data with a new vendor, someone has to check that the
+vendor is safe: what data it will touch, whether it connects to internal
+systems, how risky it is. Today that is a manual chain across email and
+ticketing systems: read the request, judge the risk, send a questionnaire,
+open a ticket, chase status. It is slow, inconsistent, and leaves a thin
+record of who decided what.
 
-Status: under construction. Work is planned in `specs/` before it is built;
-see `specs/README.md` for how.
+Countersign automates the paperwork and keeps the decision with a person. An
+agent reads incoming requests, extracts the facts, applies an explicit risk
+policy, and drafts the questionnaire and ticket. **Nothing reaches another
+system until a human countersigns it**, and every step is written to an
+append-only audit log.
+
+## Status
+
+Under construction, milestone by milestone. Each milestone is planned in
+`specs/` and pushed before it is built, then closed with a results file.
+
+| Milestone | Status |
+|---|---|
+| M0 Foundation: skeleton, configuration, CI, decision records | in progress |
+| M1 Data layer | planned |
+| M2 Auth and permissions | planned |
+| M3 Extraction | planned |
+| M4 Risk policy and questionnaires | planned |
+| M5 Email and ticketing connectors | planned |
+| M6 Agent orchestration and approval gate | planned |
+| M7 MCP server | planned |
+| M8 Dashboard | planned |
+| M9 REST API | planned |
+
+## Design principles
+
+These are recorded as decision records in `docs/adr/`, written before the
+code that implements them:
+
+- No one, including the agent, can approve their own proposal.
+- Risk tiers come from explicit rules that explain themselves, not from a
+  language model.
+- Missing information counts as risk, not as safety.
+- The audit log cannot be edited, by design of the database.
+- Everything runs and is tested with no credentials at all.
+
+## Running the checks
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt   # Windows
+# source .venv/bin/activate && pip install -r requirements-dev.txt  # macOS/Linux
+pytest
+ruff check .
+ruff format --check .
+```
+
+CI runs the same checks on every push.
+
+## How it is built
+
+Spec-driven: requirements, design and tasks are written and pushed before
+code, and every requirement traces to a skill named in the target role
+(`docs/traceability.md`). Commits, tests and pull requests cite those IDs, so
+any claim here can be followed to the code and test behind it.

@@ -9,6 +9,6 @@ completes it.
       fixture and guard test (M0-REQ-02, M0-REQ-03)
 - [x] **M0-T03** CI workflow (M0-REQ-04)
 - [x] **M0-T04** ADR process and ADR-0001 to ADR-0009 (M0-REQ-05)
-- [ ] **M0-T05** README, `CLAUDE.md`, pull request template (M0-REQ-06)
+- [x] **M0-T05** README, `CLAUDE.md`, pull request template (M0-REQ-06)
 - [ ] **M0-T06** Manual, on GitHub: protect `main` and require the CI checks
       before merge
