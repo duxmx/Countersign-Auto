@@ -25,13 +25,16 @@ from dataclasses import dataclass
 from datetime import UTC
 from typing import Any, TypeVar
 
+from countersign.agent.drafts import draft_email, draft_ticket
+from countersign.agent.payloads import ActionKind, parse_payload
 from countersign.auth import principals as _principals
 from countersign.auth.permissions import Permission, PermissionDenied, Role, require
 from countersign.connectors import Mailbox, RejectedMessage
 from countersign.db import actions as _actions
 from countersign.db import audit as _audit
 from countersign.db import requests as _requests
-from countersign.db.errors import NotFoundError
+from countersign.db.connection import transaction as _transaction
+from countersign.db.errors import ConflictError, NotFoundError
 from countersign.db.models import (
     ActionStatus,
     ApiKey,
@@ -40,12 +43,19 @@ from countersign.db.models import (
     IssuedKey,
     Principal,
     ProposedAction,
+    RequestStatus,
+    VendorRequest,
 )
 from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
 from countersign.extraction.pipeline import Extractor, extract_email
-from countersign.extraction.store import record_extraction
-from countersign.risk.store import AssessmentRecord, assess_request
+from countersign.extraction.store import get_extraction, record_extraction
+from countersign.risk.store import (
+    AssessmentRecord,
+    NotAssessedError,
+    assess_request,
+    latest_assessment,
+)
 
 R = TypeVar("R")
 
@@ -198,9 +208,68 @@ def propose(
     kind: str,
     payload: dict[str, Any],
 ) -> ProposedAction:
+    """Queue an action for review. The payload must fit its kind's schema
+    (M6-REQ-02a); it is stored in its validated form, which is what the
+    reviewer sees and what is later sent (ADR-0012)."""
+    parsed = parse_payload(kind, payload)
     return _actions.propose_action(
-        conn, request_id=request_id, kind=kind, payload=payload, proposed_by=principal.name
+        conn,
+        request_id=request_id,
+        kind=kind,
+        payload=parsed.model_dump(mode="json"),
+        proposed_by=principal.name,
     )
+
+
+@requires(Permission.ACTION_PROPOSE)
+def plan(
+    conn: sqlite3.Connection, principal: Principal, request_id: int
+) -> tuple[ProposedAction, ProposedAction]:
+    """Turn an assessed request into its two proposals: the questionnaire
+    email to the requester, then the ticket (M6-REQ-01).
+
+    Both proposals and the move to ``in_review`` commit together or not at
+    all, and the move is version-checked, so a request is planned once even
+    if two agents try (M6-REQ-01d). The drafts use the facts the assessment
+    scored, not a newer extraction.
+
+    Raises ConflictError if the request is no longer ``received``, and
+    NotAssessedError if it has no assessment.
+    """
+    request = _requests.get_request(conn, request_id)
+    if request.status is not RequestStatus.RECEIVED:
+        raise ConflictError("request", request_id, request.version, request.version, request.status)
+    record = latest_assessment(conn, request_id)
+    if record is None:
+        raise NotAssessedError(request_id)
+    facts = get_extraction(conn, record.extraction_id).facts
+    email = draft_email(request, facts, record)
+    ticket = draft_ticket(request, facts, record)
+    with _transaction(conn):
+        proposals = (
+            _actions.propose_action(
+                conn,
+                request_id=request_id,
+                kind=ActionKind.SEND_EMAIL,
+                payload=email.model_dump(mode="json"),
+                proposed_by=principal.name,
+            ),
+            _actions.propose_action(
+                conn,
+                request_id=request_id,
+                kind=ActionKind.CREATE_TICKET,
+                payload=ticket.model_dump(mode="json"),
+                proposed_by=principal.name,
+            ),
+        )
+        _requests.set_request_status(
+            conn,
+            request_id,
+            expected_version=request.version,
+            status=RequestStatus.IN_REVIEW,
+            actor=principal.name,
+        )
+    return proposals
 
 
 @requires(Permission.ACTION_DECIDE)
@@ -233,6 +302,20 @@ def execute(
     return _actions.claim_action(
         conn, action_id, expected_version=expected_version, actor=principal.name
     )
+
+
+@requires(Permission.QUEUE_VIEW)
+def view_requests(
+    conn: sqlite3.Connection, principal: Principal, *, status: RequestStatus, limit: int = 100
+) -> list[VendorRequest]:
+    return _requests.list_requests(conn, status, limit=limit)
+
+
+@requires(Permission.QUEUE_VIEW)
+def view_actions(
+    conn: sqlite3.Connection, principal: Principal, *, status: ActionStatus, limit: int = 100
+) -> list[ProposedAction]:
+    return _actions.list_actions(conn, status, limit=limit)
 
 
 @requires(Permission.QUEUE_VIEW)

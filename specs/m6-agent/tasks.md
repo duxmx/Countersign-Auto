@@ -8,7 +8,7 @@ completes it.
       data layer (M6-REQ-02b, M6-REQ-03b, M6-REQ-04, M6-REQ-05)
 - [x] **M6-T02** Payload schemas and drafts (M6-REQ-01a to M6-REQ-01c,
       M6-REQ-02a)
-- [ ] **M6-T03** Operations: validated `propose`, `plan`, `view_requests`,
+- [x] **M6-T03** Operations: validated `propose`, `plan`, `view_requests`,
       `view_actions` (M6-REQ-01d, M6-REQ-02a)
 - [ ] **M6-T04** Executor: `execute`, `resolve`, `recover_stale`
       (M6-REQ-02c, M6-REQ-03a, M6-REQ-04, M6-REQ-05)

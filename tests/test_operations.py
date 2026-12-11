@@ -12,6 +12,7 @@ from countersign.connectors import InboundEmail
 from countersign.connectors.mock import MockMailbox
 from countersign.db import (
     ActionStatus,
+    RequestStatus,
     decide_action,
     ingest_request,
     list_audit,
@@ -21,6 +22,9 @@ from countersign.extraction import VendorFacts
 from countersign.extraction.facts import Extraction
 from countersign.extraction.heuristic import HeuristicExtractor
 from countersign.extraction.store import record_extraction
+from countersign.risk.store import assess_request
+
+TICKET = {"summary": "s", "description": "d", "priority": "low"}
 
 PUBLIC_OPERATIONS = {
     name: fn
@@ -67,6 +71,12 @@ def _mailbox_with_one_message():
     )
 
 
+def _assessed(db):
+    request_id = _extracted(db)
+    assess_request(db, request_id, actor="agent-1")
+    return request_id
+
+
 def _pending(db):
     return propose_action(
         db, request_id=_request(db).id, kind="create_ticket", payload={}, proposed_by="agent-1"
@@ -94,7 +104,13 @@ SETUPS = {
         },
     ),
     "poll_inbox": lambda db, p: ((), {"mailbox": _mailbox_with_one_message()}),
-    "propose": lambda db, p: ((), {"request_id": _request(db).id, "kind": "k", "payload": {}}),
+    "propose": lambda db, p: (
+        (),
+        {"request_id": _request(db).id, "kind": "create_ticket", "payload": TICKET},
+    ),
+    "plan": lambda db, p: ((_assessed(db),), {}),
+    "view_requests": lambda db, p: ((), {"status": RequestStatus.RECEIVED}),
+    "view_actions": lambda db, p: ((), {"status": ActionStatus.APPROVED}),
     "extract": lambda db, p: ((_request(db).id,), {"extractor": HeuristicExtractor()}),
     "assess": lambda db, p: ((_extracted(db),), {}),
     "decide": lambda db, p: (
@@ -177,7 +193,7 @@ def test_operations_record_the_principal_as_actor(db, principals):
         body="b",
         received_at="t",
     ).request
-    action = ops.propose(db, agent, request_id=request.id, kind="k", payload={})
+    action = ops.propose(db, agent, request_id=request.id, kind="create_ticket", payload=TICKET)
     assert action.proposed_by == agent.name
     assert list_audit(db, entity_type="action", entity_id=action.id)[0].actor == agent.name
 
