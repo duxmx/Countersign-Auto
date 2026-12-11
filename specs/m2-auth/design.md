@@ -1,6 +1,6 @@
 # M2: Auth and permissions - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M2-REQ-01 to M2-REQ-06
 
 ## Approach

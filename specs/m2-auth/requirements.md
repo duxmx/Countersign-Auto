@@ -1,6 +1,6 @@
 # M2: Auth and permissions - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R5, JD-P4, JD-S3
 - **Related ADRs:** ADR-0001 (rule 1 enforced here), ADR-0003, ADR-0004,
   ADR-0010 (written in this milestone)
