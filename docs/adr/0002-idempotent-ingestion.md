@@ -23,7 +23,11 @@ derived key, such as a hash of sender, timestamp and body.
 
 ## Enforced by
 
-- Planned in M1: the UNIQUE constraint, and `test_duplicate_source_message_is_ignored`.
+- M1: `source_message_id` is UNIQUE in `vendor_requests`, and
+  `ingest_request` (`src/countersign/db/requests.py`) turns a repeat into a
+  no-op that returns the stored request and writes no audit entry. Tests:
+  `test_duplicate_source_message_is_ignored`,
+  `test_unique_constraint_holds_for_raw_sql`.
 - Planned in M6: `test_ingest_twice_creates_no_duplicates`, with a deliberate
   resend in the sample data.
 

@@ -1,0 +1,111 @@
+"""Vendor requests: one row per inbound email.
+
+Ingestion is idempotent on the mail system's message ID (ADR-0002), and the
+status update is version-checked (ADR-0003). Both write their audit entry in
+the same transaction as the change (ADR-0004).
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from countersign.db.audit import append_audit
+from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
+from countersign.db.errors import NotFoundError
+from countersign.db.models import IngestResult, RequestStatus, VendorRequest
+
+ENTITY = "request"
+
+
+def ingest_request(
+    conn: sqlite3.Connection,
+    *,
+    source_message_id: str,
+    sender: str,
+    subject: str,
+    body: str,
+    received_at: str,
+    actor: str,
+) -> IngestResult:
+    """Store an inbound email once, however many times it is delivered.
+
+    Polling a mailbox is at-least-once, so the same message can arrive again
+    after a crash. The UNIQUE column makes a repeat a no-op: the existing
+    request comes back with ``created=False`` and nothing is audited, because
+    nothing happened.
+    """
+    now = utc_now()
+    with transaction(conn):
+        row = conn.execute(
+            "INSERT INTO vendor_requests"
+            " (source_message_id, sender, subject, body, received_at, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (source_message_id) DO NOTHING"
+            " RETURNING *",
+            (source_message_id, sender, subject, body, received_at, now, now),
+        ).fetchone()
+        if row is None:
+            existing = conn.execute(
+                "SELECT * FROM vendor_requests WHERE source_message_id = ?",
+                (source_message_id,),
+            ).fetchone()
+            return IngestResult(VendorRequest.from_row(existing), created=False)
+        request = VendorRequest.from_row(row)
+        append_audit(
+            conn,
+            actor=actor,
+            action="request.ingested",
+            entity_type=ENTITY,
+            entity_id=request.id,
+            detail={"source_message_id": source_message_id},
+        )
+    return IngestResult(request, created=True)
+
+
+def get_request(conn: sqlite3.Connection, request_id: int) -> VendorRequest:
+    row = conn.execute("SELECT * FROM vendor_requests WHERE id = ?", (request_id,)).fetchone()
+    if row is None:
+        raise NotFoundError(ENTITY, request_id)
+    return VendorRequest.from_row(row)
+
+
+def set_request_status(
+    conn: sqlite3.Connection,
+    request_id: int,
+    *,
+    expected_version: int,
+    status: RequestStatus,
+    actor: str,
+) -> VendorRequest:
+    """Move a request to ``status`` if it is still at ``expected_version``.
+
+    Raises ConflictError if someone changed it since the caller read it, and
+    NotFoundError if it does not exist.
+    """
+    status = RequestStatus(status)
+    with transaction(conn):
+        row = conn.execute(
+            "UPDATE vendor_requests"
+            " SET status = ?, version = version + 1, updated_at = ?"
+            " WHERE id = ? AND version = ?"
+            " RETURNING *",
+            (status, utc_now(), request_id, expected_version),
+        ).fetchone()
+        if row is None:
+            raise_for_unmatched_update(
+                conn,
+                table="vendor_requests",
+                entity_type=ENTITY,
+                entity_id=request_id,
+                expected_version=expected_version,
+            )
+        request = VendorRequest.from_row(row)
+        append_audit(
+            conn,
+            actor=actor,
+            action="request.status_changed",
+            entity_type=ENTITY,
+            entity_id=request_id,
+            detail={"status": status.value, "version": request.version},
+        )
+    return request

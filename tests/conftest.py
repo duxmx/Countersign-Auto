@@ -1,6 +1,7 @@
 import pytest
 
 from countersign.config import CREDENTIAL_ENV_VARS
+from countersign.db import connect
 
 
 @pytest.fixture(autouse=True)
@@ -13,3 +14,15 @@ def _no_credentials(monkeypatch):
     """
     for name in CREDENTIAL_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def db(tmp_path):
+    """A fresh, migrated database file per test.
+
+    A file rather than ``:memory:`` so WAL mode and multi-connection tests
+    behave as they do in use, and in ``tmp_path`` so no test touches ``data/``.
+    """
+    conn = connect(tmp_path / "countersign.db")
+    yield conn
+    conn.close()

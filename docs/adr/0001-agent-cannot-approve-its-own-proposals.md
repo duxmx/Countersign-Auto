@@ -30,10 +30,18 @@ Throughput is bounded by reviewers, which is the intended trade.
 
 ## Enforced by
 
+- M1, the floor under rules 1 and 2: the `no_self_approval` CHECK constraint
+  on `proposed_actions` (`src/countersign/db/migrations/0001_initial.sql`)
+  rejects a decision by the proposer even for raw SQL, and `mark_executed`
+  refuses any action that is not approved. Tests:
+  `test_proposer_cannot_decide_its_own_action`,
+  `test_database_rejects_self_approval`,
+  `test_unapproved_action_cannot_be_executed`.
 - Planned in M2: a permission table with no role holding both permissions,
   and a test that asserts that over every role.
 - Planned in M6: `test_proposer_cannot_approve_own_proposal_even_with_both_permissions`.
 
 ## Known gaps
 
-None yet; nothing is built.
+The permission rules (rule 1) and the gate in front of external systems
+(rule 3) are not built yet; only the database floor exists.

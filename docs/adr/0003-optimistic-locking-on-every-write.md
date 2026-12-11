@@ -26,10 +26,17 @@ re-reading and showing the current state.
 
 ## Enforced by
 
-- Planned in M1: a conflict test for every update function, including a
-  threaded test where two approvals race and exactly one wins, and a test that
-  scans the data layer for any UPDATE without a version condition.
+- M1: every UPDATE in `src/countersign/db/` states the version (and, for
+  actions, the status) it expects, and raises `ConflictError` or
+  `NotFoundError` when nothing matches. Tests: a stale-version test for each
+  of `set_request_status`, `decide_action` and `mark_executed`;
+  `test_two_reviewers_race_and_exactly_one_wins` (threaded, ten rounds);
+  `test_every_update_statement_is_version_checked`, which scans every SQL
+  string in `src/` and is itself tested by `test_update_scan_flags_what_it_should`.
 
 ## Known gaps
 
-None yet.
+SQLite admits one writer at a time, so the race test proves that the losing
+reviewer is refused by the version check, not that two writes ran in
+parallel. The scan test reads SQL string literals; SQL assembled at run time
+from variables would escape it.
