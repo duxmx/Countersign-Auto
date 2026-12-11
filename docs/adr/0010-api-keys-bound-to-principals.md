@@ -35,10 +35,22 @@ including reviewers; that power is audited, not prevented.
 
 ## Enforced by
 
-- Planned in M2: `test_raw_key_is_never_stored`,
-  `test_second_key_does_not_change_identity`,
-  `test_principal_name_and_role_cannot_change`.
+- M2: keys and hashing in `src/countersign/auth/keys.py`, principals and
+  `authenticate` in `src/countersign/auth/principals.py`, tables and the
+  identity trigger in `src/countersign/db/migrations/0002_principals.sql`.
+  Tests: `test_raw_key_is_never_stored` (dumps every table and the audit
+  log), `test_second_key_does_not_change_identity`,
+  `test_principal_name_and_role_cannot_change` (raw SQL),
+  `test_every_bad_key_gets_the_same_error`.
 
 ## Known gaps
 
-None yet; nothing is built.
+- An administrator can create a reviewer and use its key. Every creation and
+  key issue is audited with the administrator's name; nothing prevents it.
+- The data-layer functions under `operations.py` still accept any actor
+  string. Only the operations layer checks who the actor is, so every entry
+  point added later (M6 to M9) must go through it.
+- Failed authentication attempts are not recorded anywhere yet; operational
+  logging arrives in M5.
+- An administrator can deactivate itself, or the last administrator; the
+  system would then need a fresh database to bootstrap again.
