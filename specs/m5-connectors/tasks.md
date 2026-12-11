@@ -7,7 +7,7 @@ completes it.
       `Retry-After` handling (M5-REQ-03a, M5-REQ-03b)
 - [x] **M5-T02** `logs.py`: JSON formatter, redaction, `configure_logging`;
       log failed authentication and extractor fallback (M5-REQ-05)
-- [ ] **M5-T03** Connector models, errors, protocols and mocks, with the
+- [x] **M5-T03** Connector models, errors, protocols and mocks, with the
       contract tests run against the mocks (M5-REQ-01, M5-REQ-04a)
 - [ ] **M5-T04** `HttpService`: classification by idempotency, retries,
       per-attempt logging, single send point (M5-REQ-03c to M5-REQ-03f,
