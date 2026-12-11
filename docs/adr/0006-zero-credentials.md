@@ -28,6 +28,12 @@ are not exercised by the suite; the README must say so plainly.
 - `tests/conftest.py` autouse fixture `_no_credentials` (M0).
 - `test_every_external_variable_read_by_config_is_a_listed_credential` (M0).
 - CI defines no secrets (`.github/workflows/ci.yml`, M0).
+- M3: `ANTHROPIC_API_KEY` is the first registered credential, so the
+  fixture clears it and `test_exported_credentials_are_ignored` has a case.
+  `build_extractor` builds no client without it
+  (`test_no_key_means_no_client`) and passes it to the client explicitly, so
+  credentials the SDK could find elsewhere, such as a CLI login on disk, never
+  switch on a live call (`test_key_is_passed_to_the_client_explicitly`).
 - Planned in M5: `test_registry_uses_mocks_without_credentials`.
 
 ## Known gaps

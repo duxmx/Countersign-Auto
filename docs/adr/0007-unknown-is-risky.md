@@ -22,6 +22,11 @@ to the requester. Some vendors are over-tiered until clarified.
 
 ## Enforced by
 
+- M3, the input to scoring: `VendorFacts` (`src/countersign/extraction/facts.py`)
+  makes every unknown explicit and computes the `missing` list from the
+  fields, so no extractor can claim completeness. Tests:
+  `test_empty_facts_are_all_unknown`, `test_an_extractor_cannot_claim_completeness`,
+  `test_conflicting_hosting_is_unknown`.
 - Planned in M4: `test_unknown_classification_scores_above_public`,
   `test_incomplete_intake_raises_score`.
 

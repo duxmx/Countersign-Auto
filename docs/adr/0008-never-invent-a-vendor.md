@@ -27,10 +27,20 @@ a legal suffix) is flagged for a human rather than guessed.
 
 ## Enforced by
 
-- Planned in M3: `test_vague_email_refuses_to_guess_a_vendor` on both
-  extractors, and `test_model_vendor_not_in_email_is_rejected` with a stubbed
-  model response.
+- M3: `enforce_vendor_grounding` (`src/countersign/extraction/grounding.py`)
+  requires the name to appear in the email, case-folded, whitespace-collapsed
+  and on word boundaries. `extract_email` applies it to every extractor's
+  output, and the rejected name is stored and audited. Tests:
+  `test_invented_vendor_is_replaced_with_unknown`,
+  `test_near_misses_are_not_accepted`,
+  `test_invented_vendor_is_caught_in_the_pipeline` (stubbed model answer),
+  `test_vague_email_refuses_to_guess_a_vendor`,
+  `test_operation_enforces_grounding`.
 
 ## Known gaps
 
-None yet.
+- Grounding proves the name occurs in the email, not that it is the vendor.
+  An email naming two companies could yield the wrong one of them.
+- Only the vendor name is grounded. A wrong but confident data category from
+  the model is not caught here.
+- The model path is tested against a stubbed client only.

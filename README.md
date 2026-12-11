@@ -25,7 +25,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M0 Foundation: skeleton, configuration, CI, decision records | done |
 | M1 Data layer: schema, idempotent ingestion, version-checked writes, append-only audit log | done |
 | M2 Auth and permissions: hashed API keys, roles, guarded operations | done |
-| M3 Extraction | planned |
+| M3 Extraction: one validated schema, rule-based and Claude extractors, vendor-name grounding | done |
 | M4 Risk policy and questionnaires | planned |
 | M5 Email and ticketing connectors | planned |
 | M6 Agent orchestration and approval gate | planned |
@@ -57,6 +57,19 @@ ruff format --check .
 ```
 
 CI runs the same checks on every push.
+
+### Extraction with Claude (optional)
+
+With no configuration, extraction uses deterministic rules. Setting
+`ANTHROPIC_API_KEY` switches it to Claude (`claude-opus-5-5` by default,
+`COUNTERSIGN_LLM_MODEL` to change it), with the rules as the fallback if the
+API fails or the answer is unusable. Only that variable is read: a CLI login
+on disk does not switch it on.
+
+**The Claude path has not been run against the live API in this project's
+checks.** Its tests use a stubbed client shaped like the SDK's response, so
+they prove the wiring, the validation and the fallback, not the model's
+accuracy on the sample emails.
 
 ## How it is built
 

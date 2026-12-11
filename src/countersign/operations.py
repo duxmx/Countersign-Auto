@@ -37,6 +37,10 @@ from countersign.db.models import (
     Principal,
     ProposedAction,
 )
+from countersign.extraction.email import EmailText
+from countersign.extraction.facts import Extraction
+from countersign.extraction.pipeline import Extractor, extract_email
+from countersign.extraction.store import record_extraction
 
 R = TypeVar("R")
 
@@ -86,6 +90,22 @@ def ingest(
         received_at=received_at,
         actor=principal.name,
     )
+
+
+@requires(Permission.REQUEST_EXTRACT)
+def extract(
+    conn: sqlite3.Connection, principal: Principal, request_id: int, *, extractor: Extractor
+) -> Extraction:
+    """Extract facts from a stored request and record them.
+
+    The extractor runs before any transaction opens: a model call can take
+    seconds, and must not hold the database's write lock while it does.
+    """
+    request = _requests.get_request(conn, request_id)
+    email = EmailText(sender=request.sender, subject=request.subject, body=request.body)
+    record = extract_email(extractor, email)
+    record_extraction(conn, request_id, record, actor=principal.name)
+    return record
 
 
 @requires(Permission.ACTION_PROPOSE)
