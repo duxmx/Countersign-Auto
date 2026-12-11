@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M4-T01** `policy.py`: signals, tiers, floors, `assess()`, rationale
+- [x] **M4-T01** `policy.py`: signals, tiers, floors, `assess()`, rationale
       (M4-REQ-01 to M4-REQ-04)
 - [ ] **M4-T02** `questionnaire.py`: question bank and
       `build_questionnaire()` (M4-REQ-05)
