@@ -34,3 +34,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0008](0008-never-invent-a-vendor.md) | The extractor never invents a vendor name | Accepted | M3 |
 | [0009](0009-plan-first-spec-driven-development.md) | Plan-first, spec-driven development with traceability IDs | Accepted | M0 onward |
 | [0010](0010-api-keys-bound-to-principals.md) | API keys are hashed and bound to principals | Accepted | M2 |
+| [0011](0011-retry-only-where-a-repeat-is-safe.md) | Retry an external call only where a repeat is safe | Accepted | M5 |
