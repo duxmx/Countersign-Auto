@@ -33,3 +33,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0007](0007-unknown-is-risky.md) | Unknown is treated as risky, not safe | Accepted | M4 |
 | [0008](0008-never-invent-a-vendor.md) | The extractor never invents a vendor name | Accepted | M3 |
 | [0009](0009-plan-first-spec-driven-development.md) | Plan-first, spec-driven development with traceability IDs | Accepted | M0 onward |
+| [0010](0010-api-keys-bound-to-principals.md) | API keys are hashed and bound to principals | Accepted | M2 |
