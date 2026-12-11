@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M2-T01** Migration 0002: `principals`, `api_keys`, CHECK on role,
+- [x] **M2-T01** Migration 0002: `principals`, `api_keys`, CHECK on role,
       trigger against renaming or re-roling; schema tests (M2-REQ-01c,
       M2-REQ-03c)
 - [ ] **M2-T02** `permissions.py`: roles, permissions, the table, `can()` and
