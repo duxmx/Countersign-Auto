@@ -9,11 +9,15 @@ import pytest
 from countersign import operations as ops
 from countersign.auth import ROLE_PERMISSIONS, PermissionDenied, Role
 from countersign.connectors import InboundEmail
-from countersign.connectors.mock import MockMailbox
+from countersign.connectors.mock import MockMailbox, MockTicketSystem
+from countersign.connectors.registry import Connectors
 from countersign.db import (
     ActionStatus,
+    Outcome,
     RequestStatus,
+    claim_action,
     decide_action,
+    finish_action,
     ingest_request,
     list_audit,
     propose_action,
@@ -90,6 +94,14 @@ def _approved(db):
     )
 
 
+def _unknown(db):
+    action = _approved(db)
+    claimed = claim_action(db, action.id, expected_version=action.version, actor="agent-1")
+    return finish_action(
+        db, action.id, expected_version=claimed.version, outcome=Outcome.UNKNOWN, actor="agent-1"
+    )
+
+
 # Per operation: arguments after (conn, principal) that make the call succeed
 # when the role is allowed. Built fresh for each test.
 SETUPS = {
@@ -117,7 +129,12 @@ SETUPS = {
         (_pending(db).id,),
         {"expected_version": 1, "decision": ActionStatus.REJECTED},
     ),
-    "execute": lambda db, p: ((_approved(db).id,), {"expected_version": 2}),
+    "execute": lambda db, p: (
+        (_approved(db).id,),
+        {"expected_version": 2, "connectors": Connectors(MockMailbox(), MockTicketSystem())},
+    ),
+    "resolve": lambda db, p: ((_unknown(db).id,), {"expected_version": 4, "happened": True}),
+    "recover_stale": lambda db, p: ((), {}),
     "view_queue": lambda db, p: ((), {}),
     "view_audit": lambda db, p: ((), {}),
     "create_principal": lambda db, p: ((), {"name": "new-one", "role": Role.AUDITOR}),

@@ -10,7 +10,7 @@ completes it.
       M6-REQ-02a)
 - [x] **M6-T03** Operations: validated `propose`, `plan`, `view_requests`,
       `view_actions` (M6-REQ-01d, M6-REQ-02a)
-- [ ] **M6-T04** Executor: `execute`, `resolve`, `recover_stale`
+- [x] **M6-T04** Executor: `execute`, `resolve`, `recover_stale`
       (M6-REQ-02c, M6-REQ-03a, M6-REQ-04, M6-REQ-05)
 - [ ] **M6-T05** Tracking and the `request.track` permission (M6-REQ-06)
 - [ ] **M6-T06** Runner and the end-to-end sample run (M6-REQ-07)

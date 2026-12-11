@@ -22,14 +22,16 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
 
 from countersign.agent.drafts import draft_email, draft_ticket
+from countersign.agent.executor import execute_action
 from countersign.agent.payloads import ActionKind, parse_payload
 from countersign.auth import principals as _principals
 from countersign.auth.permissions import Permission, PermissionDenied, Role, require
 from countersign.connectors import Mailbox, RejectedMessage
+from countersign.connectors.registry import Connectors
 from countersign.db import actions as _actions
 from countersign.db import audit as _audit
 from countersign.db import requests as _requests
@@ -296,11 +298,70 @@ def decide(
 
 @requires(Permission.ACTION_EXECUTE)
 def execute(
-    conn: sqlite3.Connection, principal: Principal, action_id: int, *, expected_version: int
+    conn: sqlite3.Connection,
+    principal: Principal,
+    action_id: int,
+    *,
+    expected_version: int,
+    connectors: Connectors,
 ) -> ProposedAction:
-    # Claim only, until the executor arrives (M6-T04): records nothing as done.
-    return _actions.claim_action(
-        conn, action_id, expected_version=expected_version, actor=principal.name
+    """Carry out an approved action through the connectors (ADR-0001 rule 3).
+
+    Claims it first, so of two executors only one acts; sends the stored
+    payload as approved; records the outcome (ADR-0012). Raises
+    ConflictError, and calls nothing, if the action is not approved at
+    ``expected_version``.
+    """
+    return execute_action(
+        conn,
+        action_id,
+        expected_version=expected_version,
+        connectors=connectors,
+        actor=principal.name,
+    )
+
+
+@requires(Permission.ACTION_DECIDE)
+def resolve(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    action_id: int,
+    *,
+    expected_version: int,
+    happened: bool,
+    note: str | None = None,
+) -> ProposedAction:
+    """A reviewer settles an unknown outcome after checking the other system:
+    it happened (executed), or it did not (approved, to be carried out again)."""
+    return _actions.resolve_action(
+        conn,
+        action_id,
+        expected_version=expected_version,
+        happened=happened,
+        actor=principal.name,
+        note=note,
+    )
+
+
+STALE_AFTER = timedelta(minutes=15)
+
+
+@requires(Permission.ACTION_EXECUTE)
+def recover_stale(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    *,
+    older_than: timedelta = STALE_AFTER,
+    now: datetime | None = None,
+) -> list[ProposedAction]:
+    """Move claims older than ``older_than`` to unknown (M6-REQ-04c).
+
+    Generous by default: a claim is normally finished within seconds, and
+    this only ever moves an action to the safe side.
+    """
+    cutoff = (now or datetime.now(UTC)) - older_than
+    return _actions.expire_claims(
+        conn, claimed_before=cutoff.isoformat(timespec="microseconds"), actor=principal.name
     )
 
 
