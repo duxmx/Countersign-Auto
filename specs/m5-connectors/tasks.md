@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M5-T01** `retry.py`: retry policy, backoff with jitter,
+- [x] **M5-T01** `retry.py`: retry policy, backoff with jitter,
       `Retry-After` handling (M5-REQ-03a, M5-REQ-03b)
 - [ ] **M5-T02** `logs.py`: JSON formatter, redaction, `configure_logging`;
       log failed authentication and extractor fallback (M5-REQ-05)
