@@ -25,12 +25,13 @@ a rule that a previous prototype of this project only partly enforced; the
 | ADR | Title | Status | Enforced in |
 |---|---|---|---|
 | [0001](0001-agent-cannot-approve-its-own-proposals.md) | No principal can approve its own proposal | Accepted | M1 (database floor), M2, M6 (rule 3) |
-| [0002](0002-idempotent-ingestion.md) | Idempotent ingestion via unique source message ID | Accepted | M1, M6 |
+| [0002](0002-idempotent-ingestion.md) | Idempotent ingestion via unique source message ID | Accepted | M1, M5, M6 |
 | [0003](0003-optimistic-locking-on-every-write.md) | Optimistic locking on every write to a mutable row | Accepted | M1 |
 | [0004](0004-append-only-audit-log.md) | The audit log is append-only, enforced by the database | Accepted | M1 |
 | [0005](0005-deterministic-risk-tiering.md) | Risk tiering is deterministic policy, not model output | Accepted | M4 |
-| [0006](0006-zero-credentials.md) | The system runs and is tested with zero credentials | Accepted | M0 onward |
+| [0006](0006-zero-credentials.md) | The system runs and is tested with zero credentials | Accepted | M0 onward, M5 (connectors) |
 | [0007](0007-unknown-is-risky.md) | Unknown is treated as risky, not safe | Accepted | M4 |
 | [0008](0008-never-invent-a-vendor.md) | The extractor never invents a vendor name | Accepted | M3 |
 | [0009](0009-plan-first-spec-driven-development.md) | Plan-first, spec-driven development with traceability IDs | Accepted | M0 onward |
 | [0010](0010-api-keys-bound-to-principals.md) | API keys are hashed and bound to principals | Accepted | M2 |
+| [0011](0011-retry-only-where-a-repeat-is-safe.md) | Retry an external call only where a repeat is safe | Accepted | M5 |

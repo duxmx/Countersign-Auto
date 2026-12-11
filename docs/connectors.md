@@ -1,0 +1,98 @@
+# Connectors
+
+Countersign reads vendor requests from a mailbox and opens tickets in a
+service-management tool. Each has an in-memory mock and a live connector.
+This page says how each is chosen, what the live ones need, and how they
+behave when the other system fails.
+
+**The live connectors have never been run against a live system.** They
+are tested against in-memory emulators (`tests/fakes/`) written from the
+public API documentation. The tests check every request's method, path,
+authentication and body, and drive every failure path, but an emulator
+written from the same documentation shares any misreading of it. Treat the
+live connectors as unproven until they have been run against a real tenant
+or instance.
+
+## Choosing mock or live
+
+Each service is chosen on its own:
+
+| Variables set | Result |
+|---|---|
+| none | the mock |
+| all of them | the live connector |
+| some | refuses to start, naming the missing variables (never their values) |
+
+A half-configured service is an error rather than a quiet fallback, so
+nobody believes tickets are being opened when they are not. Every variable
+below is listed in `CREDENTIAL_ENV_VARS`, which the test suite clears before
+every test (ADR-0006).
+
+## Tickets: ServiceNow
+
+| Variable | Meaning |
+|---|---|
+| `SERVICENOW_INSTANCE_URL` | e.g. `https://example.service-now.com`; must be `https` |
+| `SERVICENOW_USERNAME` | an integration user |
+| `SERVICENOW_PASSWORD` | its password (basic authentication) |
+| `COUNTERSIGN_SERVICENOW_TABLE` | optional; defaults to `incident` |
+
+The user needs create and read access on the table. Each ticket carries the
+approving action's key in `correlation_id`, and the connector searches on
+that field, so the user must be able to query it.
+
+A free ServiceNow developer instance would be enough for a first live check.
+
+## Mail: Microsoft Graph
+
+| Variable | Meaning |
+|---|---|
+| `GRAPH_TENANT_ID` | the Entra ID tenant |
+| `GRAPH_CLIENT_ID` | the app registration's client ID |
+| `GRAPH_CLIENT_SECRET` | a client secret for that app |
+| `GRAPH_MAILBOX` | the shared mailbox requests arrive in |
+
+The app signs in as itself (client-credentials grant) and needs the
+`Mail.Read` and `Mail.Send` application permissions, with administrator
+consent. Those permissions cover every mailbox in the tenant by default, so
+an Exchange administrator should limit the app to the one mailbox.
+
+## When the other system fails
+
+Every live call goes through one helper (`connectors/http.py`) that applies
+ADR-0011: whether a failure is retried depends on whether the call changes
+something.
+
+| Failure | Reading | Sending mail, opening a ticket |
+|---|---|---|
+| connection never opened | retried | retried |
+| 429 or 503 | retried, honouring `Retry-After` | retried, honouring `Retry-After` |
+| timeout after sending, other 5xx | retried | **not retried**: `OutcomeUnknown` |
+| other 4xx | fails at once | fails at once |
+
+Retries back off exponentially with jitter: four attempts, with at most
+3.5 seconds of computed waiting between them. A server's `Retry-After`
+replaces the computed wait; one longer than thirty seconds ends the
+attempts at once, and the error carries the wait.
+
+After an unknown outcome on a ticket, the connector searches for the key
+and files again only if no ticket is there. `sendMail` cannot be searched,
+so an unknown outcome on mail goes back to a person instead of risking a
+second email to a vendor.
+
+## Polling
+
+`operations.poll_inbox` fetches mail received since the newest stored
+request, inclusive, and ingests each message once, keyed on its internet
+message ID (ADR-0002). Asking again for the boundary message costs a
+repeat, which is counted, not a duplicate. A message that cannot be read,
+for example one with no sender, is logged at error level and returned in
+the result, and the rest of the batch continues.
+
+## Logging
+
+`logs.configure_logging` writes one JSON object per line. Every external
+call logs its service, operation, attempt, status, outcome and duration.
+URLs, headers and bodies are never logged. Fields named like secrets are
+redacted, and `Settings.secret_values()` can be passed in so a secret that
+slips into a message is replaced as well.

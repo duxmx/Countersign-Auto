@@ -27,7 +27,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M2 Auth and permissions: hashed API keys, roles, guarded operations | done |
 | M3 Extraction: one validated schema, rule-based and Claude extractors, vendor-name grounding | done |
 | M4 Risk policy and questionnaires: explainable, versioned tiers; questionnaires scaled to tier | done |
-| M5 Email and ticketing connectors | planned |
+| M5 Email and ticketing connectors: Microsoft Graph and ServiceNow behind mocks, safe retries, JSON logging | done |
 | M6 Agent orchestration and approval gate | planned |
 | M7 MCP server | planned |
 | M8 Dashboard | planned |
@@ -44,6 +44,10 @@ code that implements them:
 - Missing information counts as risk, not as safety.
 - The database itself rejects any edit or deletion of an audit log entry.
 - Everything runs and is tested with no credentials at all.
+- An action that reaches another system is never repeated blindly: if a
+  failure leaves it unclear whether a mail went or a ticket opened, the
+  system checks, or reports the outcome as unknown, rather than risk doing
+  it twice.
 
 ## Running the checks
 
@@ -70,6 +74,19 @@ on disk does not switch it on.
 checks.** Its tests use a stubbed client shaped like the SDK's response, so
 they prove the wiring, the validation and the fallback, not the model's
 accuracy on the sample emails.
+
+### Mail and ticketing (optional)
+
+With no configuration, mail and tickets use in-memory mocks. Setting the
+`GRAPH_*` variables switches mail to Microsoft Graph, and the
+`SERVICENOW_*` variables switch tickets to ServiceNow. `docs/connectors.md`
+lists the variables, the permissions each service needs, and how failures
+are handled.
+
+**The live connectors have not been run against a live system.** They are
+tested against in-memory emulators written from the public API
+documentation, which check every request's shape and drive every failure
+path, but cannot catch a misreading the emulator shares.
 
 ## How it is built
 

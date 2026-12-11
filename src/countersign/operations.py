@@ -18,12 +18,16 @@ data layer directly.
 from __future__ import annotations
 
 import functools
+import logging
 import sqlite3
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC
 from typing import Any, TypeVar
 
 from countersign.auth import principals as _principals
 from countersign.auth.permissions import Permission, PermissionDenied, Role, require
+from countersign.connectors import Mailbox, RejectedMessage
 from countersign.db import actions as _actions
 from countersign.db import audit as _audit
 from countersign.db import requests as _requests
@@ -44,6 +48,8 @@ from countersign.extraction.store import record_extraction
 from countersign.risk.store import AssessmentRecord, assess_request
 
 R = TypeVar("R")
+
+log = logging.getLogger(__name__)
 
 
 def requires(permission: Permission) -> Callable[[Callable[..., R]], Callable[..., R]]:
@@ -91,6 +97,70 @@ def ingest(
         received_at=received_at,
         actor=principal.name,
     )
+
+
+@dataclass(frozen=True)
+class PollResult:
+    """What one poll of the inbox did: the requests it created, how many
+    messages were already stored, and the ones it could not read."""
+
+    new: tuple[int, ...]
+    repeats: int
+    rejected: tuple[RejectedMessage, ...]
+
+
+@requires(Permission.REQUEST_INGEST)
+def poll_inbox(conn: sqlite3.Connection, principal: Principal, *, mailbox: Mailbox) -> PollResult:
+    """Ingest every message received since the newest one stored (M5-REQ-07).
+
+    The fetch starts at the newest stored time, inclusive, so the boundary
+    message comes back; ingestion is idempotent on the message ID
+    (ADR-0002), so seeing it again creates nothing. At-least-once delivery
+    from the mailbox plus idempotent storage gives each message exactly one
+    request.
+
+    The fetch happens before any transaction opens, so a slow mail server
+    never holds the database's write lock. A connector error propagates and
+    nothing is written. A message the connector could not read is logged at
+    error level and returned, never dropped silently.
+    """
+    batch = mailbox.fetch_since(_requests.latest_received_at(conn))
+    new: list[int] = []
+    repeats = 0
+    for email in batch.emails:
+        result = _requests.ingest_request(
+            conn,
+            source_message_id=email.message_id,
+            sender=email.sender,
+            subject=email.subject,
+            body=email.body,
+            # UTC, so stored times sort in time order for the next poll.
+            received_at=email.received_at.astimezone(UTC).isoformat(),
+            actor=principal.name,
+        )
+        if result.created:
+            new.append(result.request.id)
+        else:
+            repeats += 1
+    for message in batch.rejected:
+        log.error(
+            "mail message rejected",
+            extra={
+                "service": mailbox.service,
+                "source_id": message.source_id,
+                "reason": message.reason,
+            },
+        )
+    log.info(
+        "inbox polled",
+        extra={
+            "service": mailbox.service,
+            "new": len(new),
+            "repeats": repeats,
+            "rejected": len(batch.rejected),
+        },
+    )
+    return PollResult(new=tuple(new), repeats=repeats, rejected=batch.rejected)
 
 
 @requires(Permission.REQUEST_EXTRACT)

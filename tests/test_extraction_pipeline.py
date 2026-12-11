@@ -67,6 +67,16 @@ def test_llm_failure_falls_back_with_a_reason(exc):
     assert record.facts.vendor_name == "Acme Labs"
 
 
+def test_a_fallback_is_logged_with_its_reason(caplog):
+    """Covers: M5-REQ-05e"""
+    with caplog.at_level("WARNING", logger="countersign.extraction"):
+        FallbackExtractor(Raising(ValueError("unusable")), HeuristicExtractor()).extract(EMAIL)
+    (record,) = caplog.records
+    assert record.getMessage() == "extractor fell back"
+    assert record.reason == "ValueError: unusable"
+    assert record.fallback == "heuristic"
+
+
 @pytest.mark.parametrize("exc", [TypeError("bug"), KeyError("bug"), AttributeError("bug")])
 def test_our_own_bug_is_not_hidden(exc):
     """A bug in our code must surface, not be papered over by the fallback.

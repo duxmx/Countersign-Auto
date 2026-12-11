@@ -22,6 +22,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CREDENTIAL_ENV_VARS: tuple[str, ...] = (
     # Switches extraction from rules to Claude (M3).
     "ANTHROPIC_API_KEY",
+    # All three switch tickets from the mock to ServiceNow (M5).
+    "SERVICENOW_INSTANCE_URL",
+    "SERVICENOW_USERNAME",
+    "SERVICENOW_PASSWORD",
+    # All four switch mail from the mock to Microsoft Graph (M5).
+    "GRAPH_TENANT_ID",
+    "GRAPH_CLIENT_ID",
+    "GRAPH_CLIENT_SECRET",
+    "GRAPH_MAILBOX",
 )
 
 DEFAULT_LLM_MODEL = "claude-opus-5-5"
@@ -47,6 +56,38 @@ class Settings:
     anthropic_api_key: str | None = field(
         default_factory=lambda: os.getenv("ANTHROPIC_API_KEY") or None, repr=False
     )
+
+    # Ticketing (M5). Unset means the mock; see connectors.registry.
+    servicenow_instance_url: str | None = field(
+        default_factory=lambda: os.getenv("SERVICENOW_INSTANCE_URL") or None
+    )
+    servicenow_username: str | None = field(
+        default_factory=lambda: os.getenv("SERVICENOW_USERNAME") or None
+    )
+    servicenow_password: str | None = field(
+        default_factory=lambda: os.getenv("SERVICENOW_PASSWORD") or None, repr=False
+    )
+    servicenow_table: str = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_SERVICENOW_TABLE", "incident")
+    )
+
+    # Mail (M5). Unset means the mock; see connectors.registry.
+    graph_tenant_id: str | None = field(
+        default_factory=lambda: os.getenv("GRAPH_TENANT_ID") or None
+    )
+    graph_client_id: str | None = field(
+        default_factory=lambda: os.getenv("GRAPH_CLIENT_ID") or None
+    )
+    graph_client_secret: str | None = field(
+        default_factory=lambda: os.getenv("GRAPH_CLIENT_SECRET") or None, repr=False
+    )
+    graph_mailbox: str | None = field(default_factory=lambda: os.getenv("GRAPH_MAILBOX") or None)
+
+    def secret_values(self) -> list[str]:
+        """The secrets that are set, for ``logs.configure_logging`` to strip
+        from any line they slip into."""
+        candidates = (self.anthropic_api_key, self.servicenow_password, self.graph_client_secret)
+        return [value for value in candidates if value]
 
 
 def get_settings() -> Settings:
