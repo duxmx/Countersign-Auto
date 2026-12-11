@@ -14,7 +14,7 @@ completes it.
 - [x] **M1-T04** Actions: `propose_action()`, `decide_action()`,
       `mark_executed()`, all version-checked and audited; self-approval and
       consistency CHECK tests (M1-REQ-03a, 03c, 03e, M1-REQ-06)
-- [ ] **M1-T05** Concurrency proof: the threaded race test and the UPDATE
+- [x] **M1-T05** Concurrency proof: the threaded race test and the UPDATE
       scan test (M1-REQ-03b, 03d)
 - [ ] **M1-T06** Approval queue: `list_pending_actions()` and the
       `EXPLAIN QUERY PLAN` test (M1-REQ-05)
