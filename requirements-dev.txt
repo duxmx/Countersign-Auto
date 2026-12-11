@@ -1,0 +1,6 @@
+# Development and CI. Runtime dependencies stay in requirements.txt.
+-r requirements.txt
+
+pytest>=8.0
+# Pinned so local and CI results match (M0-REQ-01b).
+ruff==0.17.6

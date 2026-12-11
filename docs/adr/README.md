@@ -1,0 +1,35 @@
+# Architecture Decision Records
+
+An ADR records one design decision: the context that forced it, what was
+decided, and what it costs.
+
+## Rules
+
+- **Append-only.** An accepted ADR is never rewritten. To change a decision,
+  write a new ADR that says `Supersedes ADR-NNNN`, and change only the old
+  one's `Status` line to `Superseded by ADR-MMMM`.
+- **Numbers are permanent.** Never reused or renumbered.
+- **Evidence is real.** `Enforced by` names code a reviewer can open and tests
+  that fail if the decision is broken. Until the enforcing milestone lands it
+  says `Planned`, with the milestone and the test that will prove it. Filling
+  it in when the evidence exists is allowed; changing the decision is not.
+- Typo and link fixes are allowed. Changes of meaning are not.
+
+ADR-0001 to ADR-0008 are the design invariants. They were written in M0,
+before any of the code that implements them. Each states the stronger form of
+a rule that a previous prototype of this project only partly enforced; the
+`Context` section says where.
+
+## Index
+
+| ADR | Title | Status | Enforced in |
+|---|---|---|---|
+| [0001](0001-agent-cannot-approve-its-own-proposals.md) | No principal can approve its own proposal | Accepted | M2, M6 |
+| [0002](0002-idempotent-ingestion.md) | Idempotent ingestion via unique source message ID | Accepted | M1, M6 |
+| [0003](0003-optimistic-locking-on-every-write.md) | Optimistic locking on every write to a mutable row | Accepted | M1 |
+| [0004](0004-append-only-audit-log.md) | The audit log is append-only, enforced by the database | Accepted | M1 |
+| [0005](0005-deterministic-risk-tiering.md) | Risk tiering is deterministic policy, not model output | Accepted | M4 |
+| [0006](0006-zero-credentials.md) | The system runs and is tested with zero credentials | Accepted | M0 onward |
+| [0007](0007-unknown-is-risky.md) | Unknown is treated as risky, not safe | Accepted | M4 |
+| [0008](0008-never-invent-a-vendor.md) | The extractor never invents a vendor name | Accepted | M3 |
+| [0009](0009-plan-first-spec-driven-development.md) | Plan-first, spec-driven development with traceability IDs | Accepted | M0 onward |
