@@ -12,7 +12,7 @@ completes it.
       fake client; adds anthropic (M3-REQ-03, M3-REQ-06)
 - [x] **M3-T05** `FallbackExtractor` and `build_extractor` (M3-REQ-05,
       M3-REQ-06b)
-- [ ] **M3-T06** Migration 0003, extraction storage, `request.extract`
+- [x] **M3-T06** Migration 0003, extraction storage, `request.extract`
       permission and the `extract` operation (M3-REQ-08)
 - [ ] **M3-T07** Docs: ADR-0006, 0007, 0008 evidence, traceability, README
       (including that the LLM path is untested live)

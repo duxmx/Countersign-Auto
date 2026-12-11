@@ -14,6 +14,7 @@ from countersign.db import (
     list_audit,
     propose_action,
 )
+from countersign.extraction.heuristic import HeuristicExtractor
 
 PUBLIC_OPERATIONS = {
     name: fn
@@ -66,6 +67,7 @@ SETUPS = {
         },
     ),
     "propose": lambda db, p: ((), {"request_id": _request(db).id, "kind": "k", "payload": {}}),
+    "extract": lambda db, p: ((_request(db).id,), {"extractor": HeuristicExtractor()}),
     "decide": lambda db, p: (
         (_pending(db).id,),
         {"expected_version": 1, "decision": ActionStatus.REJECTED},
