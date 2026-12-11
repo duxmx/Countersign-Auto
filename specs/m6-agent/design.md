@@ -1,6 +1,6 @@
 # M6: Agent orchestration and the approval gate - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M6-REQ-01 to M6-REQ-08
 
 ## Approach

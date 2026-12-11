@@ -1,6 +1,6 @@
 # M6: Agent orchestration and the approval gate - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-S2, JD-S3, JD-R5, JD-R1
 - **Related ADRs:** ADR-0001, ADR-0002, ADR-0003, ADR-0011, ADR-0012 (new)
 
