@@ -9,7 +9,7 @@ completes it.
       log failed authentication and extractor fallback (M5-REQ-05)
 - [x] **M5-T03** Connector models, errors, protocols and mocks, with the
       contract tests run against the mocks (M5-REQ-01, M5-REQ-04a)
-- [ ] **M5-T04** `HttpService`: classification by idempotency, retries,
+- [x] **M5-T04** `HttpService`: classification by idempotency, retries,
       per-attempt logging, single send point (M5-REQ-03c to M5-REQ-03f,
       M5-REQ-04)
 - [ ] **M5-T05** ServiceNow connector and emulator, with idempotency-key

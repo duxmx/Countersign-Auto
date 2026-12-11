@@ -3,3 +3,6 @@
 pydantic>=2.14,<3
 # Claude, for the LLM extractor (M3). Used only when ANTHROPIC_API_KEY is set.
 anthropic>=2.20,<3
+# HTTP for the live connectors (M5). Already installed with the SDK above;
+# pinned here because Countersign now imports it directly.
+httpx2>=2.18,<3

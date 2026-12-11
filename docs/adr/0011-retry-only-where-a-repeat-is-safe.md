@@ -34,8 +34,9 @@ Whether a failed call is retried depends on the call as well as the failure.
 
 Some failures that a blind retry would have fixed now need a person to look.
 That is the intended trade: a duplicate email to a vendor cannot be recalled.
-Each connector must declare whether each call changes something, and a new
-call that forgets to will not compile against the helper's signature.
+Each connector must declare whether each call changes something. The helper
+has no default for it, so a new call that forgets fails on its first run
+instead of quietly getting the read rule.
 
 ## Enforced by
 
