@@ -16,7 +16,7 @@ completes it.
       consistency CHECK tests (M1-REQ-03a, 03c, 03e, M1-REQ-06)
 - [x] **M1-T05** Concurrency proof: the threaded race test and the UPDATE
       scan test (M1-REQ-03b, 03d)
-- [ ] **M1-T06** Approval queue: `list_pending_actions()` and the
+- [x] **M1-T06** Approval queue: `list_pending_actions()` and the
       `EXPLAIN QUERY PLAN` test (M1-REQ-05)
 - [ ] **M1-T07** Docs: `Enforced by` in ADR-0001 to ADR-0004, ADR-0004 known
       gap, `docs/traceability.md`, README status

@@ -20,6 +20,14 @@ from countersign.db.models import ActionStatus, ProposedAction
 from countersign.db.requests import get_request
 
 ENTITY = "action"
+
+# The approval queue. ix_actions_queue (status, created_at, id) serves both
+# the filter and the order, so the database neither scans the table nor sorts.
+# A test checks the plan of exactly this statement (M1-REQ-05b).
+QUEUE_SQL = (
+    "SELECT * FROM proposed_actions WHERE status = 'pending' ORDER BY created_at, id LIMIT ?"
+)
+
 DECISIONS = frozenset({ActionStatus.APPROVED, ActionStatus.REJECTED})
 
 
@@ -51,6 +59,11 @@ def propose_action(
             detail={"request_id": request_id, "kind": kind},
         )
     return action
+
+
+def list_pending_actions(conn: sqlite3.Connection, *, limit: int = 100) -> list[ProposedAction]:
+    """The approval queue: pending actions, oldest first, so none waits forever."""
+    return [ProposedAction.from_row(r) for r in conn.execute(QUEUE_SQL, (limit,))]
 
 
 def get_action(conn: sqlite3.Connection, action_id: int) -> ProposedAction:
