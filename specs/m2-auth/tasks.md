@@ -6,7 +6,7 @@ completes it.
 - [x] **M2-T01** Migration 0002: `principals`, `api_keys`, CHECK on role,
       trigger against renaming or re-roling; schema tests (M2-REQ-01c,
       M2-REQ-03c)
-- [ ] **M2-T02** `permissions.py`: roles, permissions, the table, `can()` and
+- [x] **M2-T02** `permissions.py`: roles, permissions, the table, `can()` and
       `require()`; the rule-1 test over every role (M2-REQ-03)
 - [ ] **M2-T03** `keys.py` and principal management: bootstrap, create,
       issue, revoke, deactivate; versioned and audited (M2-REQ-01, M2-REQ-06)

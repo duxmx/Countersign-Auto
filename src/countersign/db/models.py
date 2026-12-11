@@ -98,3 +98,23 @@ class ProposedAction:
         values["status"] = ActionStatus(values["status"])
         values["payload"] = json.loads(values["payload"])
         return cls(**values)
+
+
+@dataclass(frozen=True)
+class Principal:
+    """A person or agent that can act (ADR-0010). ``role`` is a plain string
+    here; ``countersign.auth.permissions.Role`` gives it meaning."""
+
+    id: int
+    name: str
+    role: str
+    active: bool
+    version: int
+    created_at: str
+    updated_at: str
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Principal:
+        values = dict(row)
+        values["active"] = bool(values["active"])
+        return cls(**values)
