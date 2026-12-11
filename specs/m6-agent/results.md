@@ -55,6 +55,12 @@ log redactor failed the CLI redaction test.
 - The first version of the planning race test played the "other agent"
   inside our own transaction, which proves nothing about concurrency. It
   now uses a second connection.
+- The first push of the pull request failed CI: the command-line tests
+  imported a helper as `tests.test_agent_run`, which resolves only when the
+  repository root is on the path. `python -m pytest`, used locally and in
+  the fresh-clone check, puts it there; CI's plain `pytest` does not. The
+  helper moved to `tests/fakes/inbox.py`, and the local checks now run plain
+  `pytest` as CI does.
 
 ## Known gaps carried forward
 

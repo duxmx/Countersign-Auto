@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from fakes.inbox import sample_inbox
 
 from countersign import __main__ as cli
 from countersign.auth import Role
@@ -24,7 +25,6 @@ from countersign.connectors.mock import MockTicketSystem
 from countersign.connectors.registry import Connectors
 from countersign.db import connect
 from countersign.logs import REDACTED, ROOT_LOGGER
-from tests.test_agent_run import sample_inbox
 
 
 @pytest.fixture(autouse=True)

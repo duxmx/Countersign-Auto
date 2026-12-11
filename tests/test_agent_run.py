@@ -7,36 +7,18 @@ person at the dashboard (M8).
 
 from __future__ import annotations
 
-import json
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
-
 import pytest
+from fakes.inbox import SAMPLES, sample_inbox
 
 from countersign import operations as ops
 from countersign.agent.runner import Agent
 from countersign.auth import PermissionDenied
-from countersign.connectors import ConnectorUnavailable, InboundEmail, TicketStatus
-from countersign.connectors.mock import MockMailbox, MockTicketSystem
+from countersign.connectors import ConnectorUnavailable, TicketStatus
+from countersign.connectors.mock import MockTicketSystem
 from countersign.connectors.registry import Connectors
 from countersign.db import ActionStatus
 from countersign.db.models import RequestStatus
 from countersign.extraction.heuristic import HeuristicExtractor
-
-SAMPLES = json.loads(
-    (Path(__file__).parent / "data" / "sample_emails.json").read_text(encoding="utf-8")
-)["emails"]
-T0 = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
-
-
-def sample_inbox() -> MockMailbox:
-    """The twelve samples, a minute apart, plus a deliberate resend of the
-    first: the same message delivered twice, as a mail system may."""
-    messages = [
-        InboundEmail(**sample["email"], received_at=T0 + timedelta(minutes=n))
-        for n, sample in enumerate(SAMPLES)
-    ]
-    return MockMailbox([*messages, messages[0]])
 
 
 @pytest.fixture
