@@ -14,6 +14,6 @@ completes it.
       comparison (M2-REQ-02)
 - [x] **M2-T05** `operations.py` with `@requires`; declaration test, the
       operation-by-role matrix, actor test (M2-REQ-04)
-- [ ] **M2-T06** Self-approval tests above the database floor (M2-REQ-05)
+- [x] **M2-T06** Self-approval tests above the database floor (M2-REQ-05)
 - [ ] **M2-T07** Docs: ADR-0001 and ADR-0010 `Enforced by`, ADR index,
       traceability, README
