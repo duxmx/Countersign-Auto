@@ -1,6 +1,6 @@
 # M1: Data layer - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M1-REQ-01 to M1-REQ-06
 
 ## Approach

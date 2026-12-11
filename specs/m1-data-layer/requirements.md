@@ -1,6 +1,6 @@
 # M1: Data layer - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R4, JD-Q3, JD-R1
 - **Related ADRs:** ADR-0002, ADR-0003, ADR-0004, ADR-0001 (backed by a
   database constraint here; fully enforced in M2 and M6)
