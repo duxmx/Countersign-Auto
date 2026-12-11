@@ -7,6 +7,7 @@ extractor cannot forget it.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -18,6 +19,8 @@ from countersign.extraction.facts import Extraction
 from countersign.extraction.grounding import enforce_vendor_grounding
 from countersign.extraction.heuristic import HeuristicExtractor
 from countersign.extraction.llm import LlmExtractor
+
+log = logging.getLogger(__name__)
 
 
 class Extractor(Protocol):
@@ -45,6 +48,14 @@ class FallbackExtractor:
         except (anthropic.AnthropicError, ValueError) as exc:
             record = self._fallback.extract(email)
             reason = f"{type(exc).__name__}: {exc}"[:500]
+            log.warning(
+                "extractor fell back",
+                extra={
+                    "primary": self._primary.name,
+                    "fallback": self._fallback.name,
+                    "reason": reason,
+                },
+            )
             return record.model_copy(update={"fallback_reason": reason})
 
 

@@ -9,7 +9,9 @@ which has no principal to check: it works only while none exists.
 from __future__ import annotations
 
 import hmac
+import logging
 import sqlite3
+from typing import NoReturn
 
 from countersign.auth.keys import generate_key, hash_key, parse_prefix
 from countersign.auth.permissions import Role
@@ -17,6 +19,8 @@ from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
 from countersign.db.errors import DataError, NotFoundError
 from countersign.db.models import ApiKey, IssuedKey, Principal
+
+log = logging.getLogger(__name__)
 
 
 class BootstrapRefused(DataError):
@@ -43,7 +47,7 @@ def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
     """
     prefix = parse_prefix(raw_key) if isinstance(raw_key, str) else None
     if prefix is None:
-        raise AuthenticationError()
+        _refuse("malformed", None)
     row = conn.execute(
         "SELECT k.key_hash, k.revoked_at, p.*"
         " FROM api_keys AS k JOIN principals AS p ON p.id = k.principal_id"
@@ -51,12 +55,27 @@ def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
         (prefix,),
     ).fetchone()
     if row is None:
-        raise AuthenticationError()
-    matches = hmac.compare_digest(hash_key(raw_key), row["key_hash"])
-    if not matches or row["revoked_at"] is not None or not row["active"]:
-        raise AuthenticationError()
+        _refuse("unknown_prefix", prefix)
+    if not hmac.compare_digest(hash_key(raw_key), row["key_hash"]):
+        _refuse("wrong_secret", prefix)
+    if row["revoked_at"] is not None:
+        _refuse("revoked", prefix)
+    if not row["active"]:
+        _refuse("inactive_principal", prefix)
     values = {k: row[k] for k in row.keys() if k not in ("key_hash", "revoked_at")}
     return Principal.from_row(values)
+
+
+def _refuse(reason: str, prefix: str | None) -> NoReturn:
+    """Log why a key was refused, then refuse it with the one uniform error.
+
+    The reason goes to the operator's log, never to the caller (ADR-0010).
+    Only the prefix is logged: it identifies which key without being enough
+    to use it. A malformed key is not logged at all, since it may be a real
+    secret pasted into the wrong field (M5-REQ-05d).
+    """
+    log.warning("authentication failed", extra={"reason": reason, "key_prefix": prefix})
+    raise AuthenticationError()
 
 
 def get_principal(conn: sqlite3.Connection, principal_id: int) -> Principal:

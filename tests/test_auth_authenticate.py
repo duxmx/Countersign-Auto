@@ -84,3 +84,36 @@ def test_hashes_are_compared_in_constant_time(db, principals, monkeypatch):
     monkeypatch.setattr(hmac, "compare_digest", spy)
     authenticate(db, principals["agent"].raw_key)
     assert len(calls) == 1
+
+
+EXPECTED_LOG_REASON = {
+    "malformed": "malformed",
+    "not a string": "malformed",
+    "unknown prefix": "unknown_prefix",
+    "wrong secret": "wrong_secret",
+    "revoked": "revoked",
+    "deactivated": "inactive_principal",
+}
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_failed_authentication_is_logged_without_the_key(db, principals, case, caplog):
+    """The operator learns why a key failed; the log never holds the key.
+
+    Covers: M5-REQ-05d, ADR-0010
+    """
+    raw = CASES[case](db, principals)
+    with caplog.at_level("WARNING", logger="countersign.auth"), pytest.raises(AuthenticationError):
+        authenticate(db, raw)
+    (record,) = caplog.records
+    assert record.getMessage() == "authentication failed"
+    assert record.reason == EXPECTED_LOG_REASON[case]
+    if isinstance(raw, str):
+        assert raw not in caplog.text
+        secret_part = raw[len("cs_00000000_") :]
+        if len(secret_part) > 8:
+            assert secret_part not in caplog.text
+    if record.reason == "malformed":
+        assert record.key_prefix is None
+    else:
+        assert record.key_prefix == raw.split("_")[1]
