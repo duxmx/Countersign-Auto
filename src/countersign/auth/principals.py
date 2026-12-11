@@ -1,0 +1,160 @@
+"""Principals and their keys: creation, lifecycle and lookup (ADR-0010).
+
+These functions do not check permissions; like the rest of the data layer
+they take the acting principal's name as ``actor``. The guarded entry points
+are in ``countersign.operations``. The one exception is ``bootstrap_admin``,
+which has no principal to check: it works only while none exists.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from countersign.auth.keys import generate_key, hash_key
+from countersign.auth.permissions import Role
+from countersign.db.audit import append_audit
+from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
+from countersign.db.errors import DataError, NotFoundError
+from countersign.db.models import ApiKey, IssuedKey, Principal
+
+
+class BootstrapRefused(DataError):
+    """Bootstrap was attempted while principals already exist."""
+
+
+def get_principal(conn: sqlite3.Connection, principal_id: int) -> Principal:
+    row = conn.execute("SELECT * FROM principals WHERE id = ?", (principal_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("principal", principal_id)
+    return Principal.from_row(row)
+
+
+def get_api_key(conn: sqlite3.Connection, key_id: int) -> ApiKey:
+    row = conn.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("api_key", key_id)
+    return ApiKey.from_row(row)
+
+
+def create_principal(conn: sqlite3.Connection, *, name: str, role: Role, actor: str) -> Principal:
+    """Add a principal. Its name and role are fixed for life."""
+    role = Role(role)
+    now = utc_now()
+    with transaction(conn):
+        row = conn.execute(
+            "INSERT INTO principals (name, role, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?) RETURNING *",
+            (name, role, now, now),
+        ).fetchone()
+        principal = Principal.from_row(row)
+        append_audit(
+            conn,
+            actor=actor,
+            action="principal.created",
+            entity_type="principal",
+            entity_id=principal.id,
+            detail={"name": name, "role": role.value},
+        )
+    return principal
+
+
+def issue_key(conn: sqlite3.Connection, principal_id: int, *, actor: str) -> IssuedKey:
+    """Issue a new key. The returned ``raw_key`` is the only copy that will exist."""
+    raw_key, prefix = generate_key()
+    now = utc_now()
+    with transaction(conn):
+        principal = get_principal(conn, principal_id)
+        if not principal.active:
+            raise DataError(f"principal {principal.name} is deactivated")
+        row = conn.execute(
+            "INSERT INTO api_keys (principal_id, prefix, key_hash, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?) RETURNING *",
+            (principal_id, prefix, hash_key(raw_key), now, now),
+        ).fetchone()
+        key = ApiKey.from_row(row)
+        append_audit(
+            conn,
+            actor=actor,
+            action="api_key.issued",
+            entity_type="api_key",
+            entity_id=key.id,
+            detail={"prefix": prefix, "principal": principal.name},
+        )
+    return IssuedKey(principal=principal, key=key, raw_key=raw_key)
+
+
+def revoke_key(
+    conn: sqlite3.Connection, key_id: int, *, expected_version: int, actor: str
+) -> ApiKey:
+    """Revoke a key. The row stays, so audit entries that cite it still resolve."""
+    now = utc_now()
+    with transaction(conn):
+        row = conn.execute(
+            "UPDATE api_keys SET revoked_at = ?, version = version + 1, updated_at = ?"
+            " WHERE id = ? AND version = ? AND revoked_at IS NULL"
+            " RETURNING *",
+            (now, now, key_id, expected_version),
+        ).fetchone()
+        if row is None:
+            raise_for_unmatched_update(
+                conn,
+                table="api_keys",
+                entity_type="api_key",
+                entity_id=key_id,
+                expected_version=expected_version,
+            )
+        key = ApiKey.from_row(row)
+        append_audit(
+            conn,
+            actor=actor,
+            action="api_key.revoked",
+            entity_type="api_key",
+            entity_id=key_id,
+            detail={"prefix": key.prefix},
+        )
+    return key
+
+
+def deactivate_principal(
+    conn: sqlite3.Connection, principal_id: int, *, expected_version: int, actor: str
+) -> Principal:
+    """Stop a principal acting. Its keys stop working; its history stays."""
+    with transaction(conn):
+        row = conn.execute(
+            "UPDATE principals SET active = 0, version = version + 1, updated_at = ?"
+            " WHERE id = ? AND version = ? AND active = 1"
+            " RETURNING *",
+            (utc_now(), principal_id, expected_version),
+        ).fetchone()
+        if row is None:
+            raise_for_unmatched_update(
+                conn,
+                table="principals",
+                entity_type="principal",
+                entity_id=principal_id,
+                expected_version=expected_version,
+            )
+        principal = Principal.from_row(row)
+        append_audit(
+            conn,
+            actor=actor,
+            action="principal.deactivated",
+            entity_type="principal",
+            entity_id=principal_id,
+            detail={"name": principal.name},
+        )
+    return principal
+
+
+def bootstrap_admin(conn: sqlite3.Connection, *, name: str) -> IssuedKey:
+    """Create the first administrator and its key, on an empty system only.
+
+    Nobody exists yet to authorize the first administrator, so this is the one
+    unguarded way in. Refusing it once any principal exists means it can never
+    be used to mint a second administrator.
+    """
+    with transaction(conn):
+        if conn.execute("SELECT 1 FROM principals LIMIT 1").fetchone() is not None:
+            raise BootstrapRefused("principals already exist; ask an administrator")
+        admin = create_principal(conn, name=name, role=Role.ADMIN, actor=name)
+        return issue_key(conn, admin.id, actor=name)

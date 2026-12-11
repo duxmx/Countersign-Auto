@@ -122,7 +122,10 @@ def raise_for_unmatched_update(
     allow, such as executing an action that was never approved.
     ``table`` is always a constant from this package, never caller input.
     """
-    row = conn.execute(f"SELECT version, status FROM {table} WHERE id = ?", (entity_id,)).fetchone()
+    row = conn.execute(f"SELECT * FROM {table} WHERE id = ?", (entity_id,)).fetchone()
     if row is None:
         raise NotFoundError(entity_type, entity_id)
-    raise ConflictError(entity_type, entity_id, expected_version, row["version"], row["status"])
+    current = dict(row)
+    raise ConflictError(
+        entity_type, entity_id, expected_version, current["version"], current.get("status")
+    )

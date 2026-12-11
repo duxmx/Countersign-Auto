@@ -8,7 +8,7 @@ completes it.
       M2-REQ-03c)
 - [x] **M2-T02** `permissions.py`: roles, permissions, the table, `can()` and
       `require()`; the rule-1 test over every role (M2-REQ-03)
-- [ ] **M2-T03** `keys.py` and principal management: bootstrap, create,
+- [x] **M2-T03** `keys.py` and principal management: bootstrap, create,
       issue, revoke, deactivate; versioned and audited (M2-REQ-01, M2-REQ-06)
 - [ ] **M2-T04** `authenticate()` with uniform refusal and constant-time
       comparison (M2-REQ-02)
