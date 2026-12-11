@@ -23,7 +23,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | Milestone | Status |
 |---|---|
 | M0 Foundation: skeleton, configuration, CI, decision records | done |
-| M1 Data layer | planned |
+| M1 Data layer: schema, idempotent ingestion, version-checked writes, append-only audit log | done |
 | M2 Auth and permissions | planned |
 | M3 Extraction | planned |
 | M4 Risk policy and questionnaires | planned |
@@ -42,7 +42,7 @@ code that implements them:
 - Risk tiers come from explicit rules that explain themselves, not from a
   language model.
 - Missing information counts as risk, not as safety.
-- The audit log cannot be edited, by design of the database.
+- The database itself rejects any edit or deletion of an audit log entry.
 - Everything runs and is tested with no credentials at all.
 
 ## Running the checks

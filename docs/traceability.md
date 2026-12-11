@@ -55,15 +55,15 @@ JD-xx (posting line)
 | JD-S1 | planned | | M7 |
 | JD-S2 | planned | | M3, M4, M6 |
 | JD-S3 | planned | | M2, M8 |
-| JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); no product components to validate yet | every milestone |
+| JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); database operations validated by `tests/test_db_*.py`; extraction and questionnaire logic still to come | every milestone |
 | JD-R2 | planned | | M5 |
 | JD-R3 | planned | | M8 |
-| JD-R4 | planned | | M1 |
+| JD-R4 | done | `src/countersign/db/`: indexed approval queue (`test_queue_query_uses_index_without_sort`), version-checked concurrent writes (`test_two_reviewers_race_and_exactly_one_wins`), idempotent ingestion | M1 |
 | JD-R5 | partial | configuration with safe defaults (`config.py`), CI; auth, error handling and logging still to come | M2, M5 |
 | JD-R6 | partial | README, `CLAUDE.md`, ADRs; architecture, deployment and user docs to come | M5 onward |
-| JD-Q1 | planned | | every milestone |
+| JD-Q1 | in progress | `src/countersign/db/`: dataclasses, enums, context managers, typed functions | every milestone |
 | JD-Q2 | planned | | M5 (consume), M9 (serve) |
-| JD-Q3 | planned | | M1 |
+| JD-Q3 | done | `src/countersign/db/migrations/0001_initial.sql` (keys, constraints, indexes, triggers), raw SQL in `src/countersign/db/`, `EXPLAIN QUERY PLAN` test | M1 |
 | JD-Q4 | in progress | this repository's branches, commits and pull requests | every milestone |
 | JD-Q5 | in progress | `specs/`, `docs/` | every milestone |
 | JD-P1 | planned | | M3 |

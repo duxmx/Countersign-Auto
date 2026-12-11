@@ -18,5 +18,5 @@ completes it.
       scan test (M1-REQ-03b, 03d)
 - [x] **M1-T06** Approval queue: `list_pending_actions()` and the
       `EXPLAIN QUERY PLAN` test (M1-REQ-05)
-- [ ] **M1-T07** Docs: `Enforced by` in ADR-0001 to ADR-0004, ADR-0004 known
+- [x] **M1-T07** Docs: `Enforced by` in ADR-0001 to ADR-0004, ADR-0004 known
       gap, `docs/traceability.md`, README status
