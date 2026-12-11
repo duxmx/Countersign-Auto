@@ -1,6 +1,6 @@
 # M4: Risk policy and questionnaires - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M4-REQ-01 to M4-REQ-08
 
 ## Approach

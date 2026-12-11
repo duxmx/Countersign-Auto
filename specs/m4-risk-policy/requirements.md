@@ -1,6 +1,6 @@
 # M4: Risk policy and questionnaires - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-P4, JD-S2, JD-R1, JD-R6
 - **Related ADRs:** ADR-0005, ADR-0007
 
