@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M3-T01** `facts.py`: `VendorFacts`, enums, computed `missing`,
+- [x] **M3-T01** `facts.py`: `VendorFacts`, enums, computed `missing`,
       `Extraction`; adds pydantic (M3-REQ-01)
 - [ ] **M3-T02** `grounding.py` and its tests (M3-REQ-04)
 - [ ] **M3-T03** Heuristic extractor and the labelled sample set
