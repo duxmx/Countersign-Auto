@@ -138,7 +138,7 @@ def test_a_page_link_to_another_host_is_not_followed(fake):
     assert all(r.url.host != "attacker.example" for r in fake.requests)
 
 
-def test_a_bad_message_is_rejected_alone(fake, caplog):
+def test_a_bad_message_is_rejected_alone(fake):
     """Covers: M5-REQ-07c"""
     fake.deliver(email(1, minutes=0))
     fake.deliver_raw(
@@ -150,13 +150,11 @@ def test_a_bad_message_is_rejected_alone(fake, caplog):
         }
     )
     fake.deliver(email(3, minutes=2))
-    with caplog.at_level("ERROR", logger="countersign.connectors"):
-        batch = mailbox(fake).fetch_since(None)
+    batch = mailbox(fake).fetch_since(None)
     assert [m.message_id for m in batch.emails] == ["<m1@x.example>", "<m3@x.example>"]
     (rejected,) = batch.rejected
     assert rejected.source_id == "AAMkAG0002="
     assert rejected.reason.startswith("from")
-    assert "mail message rejected" in caplog.text
 
 
 def test_a_wrong_client_secret_is_rejected_without_echoing_it(fake, caplog):
@@ -221,3 +219,21 @@ def test_a_throttled_send_is_retried(fake):
 def test_the_secret_is_not_in_the_repr(fake):
     """Covers: M5-REQ-05b"""
     assert fake.client_secret not in repr(mailbox(fake))
+
+
+def test_a_poll_stops_at_the_page_limit_and_the_next_one_continues(fake, monkeypatch, caplog):
+    """Oldest first, so the next poll, which starts from the newest message
+    stored, picks up where this one stopped.
+
+    Covers: M5-REQ-06b, M5-REQ-07b
+    """
+    monkeypatch.setattr("countersign.connectors.graph.MAX_PAGES", 2)
+    for n in range(5):
+        fake.deliver(email(n, minutes=n))
+    box = mailbox(fake, page_size=2)
+    with caplog.at_level("WARNING", logger="countersign.connectors"):
+        first = box.fetch_since(None)
+    assert [m.message_id for m in first.emails] == [f"<m{n}@x.example>" for n in range(4)]
+    assert "page limit" in caplog.text
+    rest = box.fetch_since(first.emails[-1].received_at)
+    assert [m.message_id for m in rest.emails] == ["<m3@x.example>", "<m4@x.example>"]

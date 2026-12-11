@@ -31,7 +31,12 @@ from countersign.db.models import (
     RequestStatus,
     VendorRequest,
 )
-from countersign.db.requests import get_request, ingest_request, set_request_status
+from countersign.db.requests import (
+    get_request,
+    ingest_request,
+    latest_received_at,
+    set_request_status,
+)
 
 __all__ = [
     "ActionStatus",
@@ -52,6 +57,7 @@ __all__ = [
     "get_action",
     "get_request",
     "ingest_request",
+    "latest_received_at",
     "list_audit",
     "list_pending_actions",
     "mark_executed",

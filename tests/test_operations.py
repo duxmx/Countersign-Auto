@@ -2,11 +2,14 @@
 
 import dataclasses
 import inspect
+from datetime import UTC, datetime
 
 import pytest
 
 from countersign import operations as ops
 from countersign.auth import ROLE_PERMISSIONS, PermissionDenied, Role
+from countersign.connectors import InboundEmail
+from countersign.connectors.mock import MockMailbox
 from countersign.db import (
     ActionStatus,
     decide_action,
@@ -50,6 +53,20 @@ def _extracted(db):
     return request_id
 
 
+def _mailbox_with_one_message():
+    return MockMailbox(
+        [
+            InboundEmail(
+                message_id="<polled@example.com>",
+                sender="s@example.com",
+                subject="s",
+                body="b",
+                received_at=datetime(2026, 12, 11, 9, tzinfo=UTC),
+            )
+        ]
+    )
+
+
 def _pending(db):
     return propose_action(
         db, request_id=_request(db).id, kind="create_ticket", payload={}, proposed_by="agent-1"
@@ -76,6 +93,7 @@ SETUPS = {
             "received_at": "2026-12-11T09:00:00+00:00",
         },
     ),
+    "poll_inbox": lambda db, p: ((), {"mailbox": _mailbox_with_one_message()}),
     "propose": lambda db, p: ((), {"request_id": _request(db).id, "kind": "k", "payload": {}}),
     "extract": lambda db, p: ((_request(db).id,), {"extractor": HeuristicExtractor()}),
     "assess": lambda db, p: ((_extracted(db),), {}),

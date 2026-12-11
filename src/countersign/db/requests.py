@@ -8,6 +8,7 @@ the same transaction as the change (ADR-0004).
 from __future__ import annotations
 
 import sqlite3
+from datetime import UTC, datetime
 
 from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
@@ -60,6 +61,31 @@ def ingest_request(
             detail={"source_message_id": source_message_id},
         )
     return IngestResult(request, created=True)
+
+
+def latest_received_at(conn: sqlite3.Connection) -> datetime | None:
+    """When the newest stored request was received, or None to fetch all.
+
+    The mailbox poll starts here (M5-REQ-07). Only ISO-shaped values count;
+    if the newest of those cannot be read, None makes the next poll fetch
+    everything, which costs time but never loses a message, because
+    ingestion ignores repeats. Polled messages are stored in UTC, so their
+    values sort in time order. A value written by another path with another
+    offset can sort out of time order; the answer is then still the time of
+    a stored message, never later than the newest, so the poll fetches more
+    rather than less.
+    """
+    row = conn.execute(
+        "SELECT MAX(received_at) FROM vendor_requests"
+        " WHERE received_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'"
+    ).fetchone()
+    if row is None or row[0] is None:
+        return None
+    try:
+        value = datetime.fromisoformat(row[0])
+    except ValueError:
+        return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def get_request(conn: sqlite3.Connection, request_id: int) -> VendorRequest:

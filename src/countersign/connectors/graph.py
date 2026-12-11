@@ -158,15 +158,6 @@ class GraphMailbox:
         else:
             if url is not None:
                 log.warning("mail poll stopped at the page limit", extra={"pages": MAX_PAGES})
-        for message in rejected:
-            log.error(
-                "mail message rejected",
-                extra={
-                    "service": SERVICE,
-                    "source_id": message.source_id,
-                    "reason": message.reason,
-                },
-            )
         return MailBatch(emails=tuple(emails), rejected=tuple(rejected))
 
     def send(self, email: OutboundEmail) -> None:
