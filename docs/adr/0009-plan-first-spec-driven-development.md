@@ -6,9 +6,10 @@
 
 ## Context
 
-The repository's history is part of what it demonstrates. Much of the code is
-written with an AI coding agent, which makes a reviewable statement of intent
-before implementation more important, not less. The SMAIRT research template
+The repository's history is part of what it demonstrates. A written,
+reviewable statement of intent before implementation makes scope explicit,
+lets the result be checked against the intent, and makes drift visible
+instead of silently absorbed into the code. The SMAIRT research template
 (PNNL) shows a useful rhythm: write the hypothesis, then the script, keep the
 log, then write the analysis, with every step linked.
 
