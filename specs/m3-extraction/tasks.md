@@ -8,7 +8,7 @@ completes it.
 - [x] **M3-T02** `grounding.py` and its tests (M3-REQ-04)
 - [x] **M3-T03** Heuristic extractor and the labelled sample set
       (M3-REQ-02, M3-REQ-07)
-- [ ] **M3-T04** Settings and credential registration; LLM extractor with a
+- [x] **M3-T04** Settings and credential registration; LLM extractor with a
       fake client; adds anthropic (M3-REQ-03, M3-REQ-06)
 - [ ] **M3-T05** `FallbackExtractor` and `build_extractor` (M3-REQ-05,
       M3-REQ-06b)

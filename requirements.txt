@@ -1,3 +1,5 @@
 # Runtime dependencies. Each one arrives in the commit that first needs it.
 # Validates anything crossing a trust boundary, starting with model output (M3).
 pydantic>=2.14,<3
+# Claude, for the LLM extractor (M3). Used only when ANTHROPIC_API_KEY is set.
+anthropic>=2.20,<3
