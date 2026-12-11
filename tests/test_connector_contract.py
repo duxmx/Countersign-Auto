@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fakes.servicenow import FakeServiceNow
+from fakes.wiring import http_service
 
 from countersign.connectors import (
     ConnectorRejected,
@@ -25,6 +27,7 @@ from countersign.connectors import (
     TicketSystem,
 )
 from countersign.connectors.mock import MockMailbox, MockTicketSystem
+from countersign.connectors.servicenow import STATES, ServiceNowTicketSystem
 
 T0 = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
 
@@ -53,8 +56,24 @@ def mock_tickets() -> TicketHarness:
     return TicketHarness(system, system.set_status, system.count)
 
 
+def servicenow_tickets() -> TicketHarness:
+    fake = FakeServiceNow()
+    http = http_service(
+        "servicenow", fake, base_url=fake.instance, auth=(fake.username, fake.password)
+    )
+    codes = {status: code for code, status in STATES.items()}
+    return TicketHarness(
+        ServiceNowTicketSystem(http),
+        lambda ticket_id, status: fake.set_state(ticket_id, codes[status]),
+        fake.count,
+    )
+
+
 MAIL_BACKENDS: dict[str, Callable[[], MailHarness]] = {"mock": mock_mail}
-TICKET_BACKENDS: dict[str, Callable[[], TicketHarness]] = {"mock": mock_tickets}
+TICKET_BACKENDS: dict[str, Callable[[], TicketHarness]] = {
+    "mock": mock_tickets,
+    "servicenow": servicenow_tickets,
+}
 
 
 @pytest.fixture(params=list(MAIL_BACKENDS))

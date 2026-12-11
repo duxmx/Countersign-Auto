@@ -12,7 +12,7 @@ completes it.
 - [x] **M5-T04** `HttpService`: classification by idempotency, retries,
       per-attempt logging, single send point (M5-REQ-03c to M5-REQ-03f,
       M5-REQ-04)
-- [ ] **M5-T05** ServiceNow connector and emulator, with idempotency-key
+- [x] **M5-T05** ServiceNow connector and emulator, with idempotency-key
       recovery (M5-REQ-03e, M5-REQ-06a, M5-REQ-06c)
 - [ ] **M5-T06** Graph connector and emulator, with token cache and
       pagination (M5-REQ-06b, M5-REQ-06c)

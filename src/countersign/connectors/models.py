@@ -85,10 +85,12 @@ class TicketDraft(_Model):
 
     ``idempotency_key`` identifies the action that asked for it, so opening
     the same ticket twice returns the first one (M5-REQ-03e). 100 characters
-    is the length of ServiceNow's ``correlation_id`` field.
+    is the length of ServiceNow's ``correlation_id`` field. The characters
+    are limited because the key is searched for: in a ServiceNow encoded
+    query, ``^`` would start a new condition.
     """
 
-    idempotency_key: str = Field(min_length=1, max_length=100)
+    idempotency_key: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$")
     summary: str = Field(min_length=1, max_length=160)
     description: str
     priority: TicketPriority = TicketPriority.MEDIUM

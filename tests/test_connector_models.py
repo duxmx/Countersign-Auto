@@ -63,6 +63,13 @@ def test_an_idempotency_key_fits_the_ticketing_field():
         TicketDraft(idempotency_key="", summary="s", description="d")
 
 
+@pytest.mark.parametrize("key", ["a^ORDERBYnumber", "a b", "a=b", "a/b"])
+def test_an_idempotency_key_cannot_rewrite_the_lookup_query(key):
+    """Covers: M5-REQ-03e"""
+    with pytest.raises(ValidationError):
+        TicketDraft(idempotency_key=key, summary="s", description="d")
+
+
 def test_errors_name_service_and_operation_and_say_if_retrying_helps():
     """Covers: M5-REQ-04a"""
     cases = [
