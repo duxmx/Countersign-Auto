@@ -26,3 +26,21 @@ def db(tmp_path):
     conn = connect(tmp_path / "countersign.db")
     yield conn
     conn.close()
+
+
+@pytest.fixture
+def principals(db):
+    """One active principal per role, each with one key.
+
+    Returns ``{role_name: IssuedKey}``. The admin is created by bootstrap,
+    the rest by that admin, as in real use.
+    """
+    from countersign.auth import Role
+    from countersign.auth.principals import bootstrap_admin, create_principal, issue_key
+
+    admin = bootstrap_admin(db, name="admin-1")
+    issued = {"admin": admin}
+    for role in (Role.AGENT, Role.REVIEWER, Role.AUDITOR):
+        p = create_principal(db, name=f"{role.value}-1", role=role, actor=admin.principal.name)
+        issued[role.value] = issue_key(db, p.id, actor=admin.principal.name)
+    return issued

@@ -54,12 +54,12 @@ JD-xx (posting line)
 |---|---|---|---|
 | JD-S1 | planned | | M7 |
 | JD-S2 | planned | | M3, M4, M6 |
-| JD-S3 | planned | | M2, M8 |
+| JD-S3 | partial | approval is a separate permission no proposing role holds (`auth/permissions.py`), self-approval refused (`test_proposer_cannot_approve_own_proposal_even_with_both_permissions`); the dashboard is M8 | M2, M8 |
 | JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); database operations validated by `tests/test_db_*.py`; extraction and questionnaire logic still to come | every milestone |
 | JD-R2 | planned | | M5 |
 | JD-R3 | planned | | M8 |
 | JD-R4 | done | `src/countersign/db/`: indexed approval queue (`test_queue_query_uses_index_without_sort`), version-checked concurrent writes (`test_two_reviewers_race_and_exactly_one_wins`), idempotent ingestion | M1 |
-| JD-R5 | partial | configuration with safe defaults (`config.py`), CI; auth, error handling and logging still to come | M2, M5 |
+| JD-R5 | partial | configuration with safe defaults (`config.py`), CI; authentication with hashed API keys and permission-guarded operations (`src/countersign/auth/`, `operations.py`, `test_operation_matrix`); error handling and logging still to come | M2, M5 |
 | JD-R6 | partial | README, `CLAUDE.md`, ADRs; architecture, deployment and user docs to come | M5 onward |
 | JD-Q1 | in progress | `src/countersign/db/`: dataclasses, enums, context managers, typed functions | every milestone |
 | JD-Q2 | planned | | M5 (consume), M9 (serve) |
@@ -69,5 +69,5 @@ JD-xx (posting line)
 | JD-P1 | planned | | M3 |
 | JD-P2 | planned | | M7 (MCP), later agent framework milestone |
 | JD-P3 | planned | | M8, M9 |
-| JD-P4 | planned | | M2, M4, ADRs |
+| JD-P4 | partial | separation of duties (ADR-0001, ADR-0010), append-only audit trail (ADR-0004); risk policy is M4 | M2, M4, ADRs |
 | JD-P5 | in progress | `results.md` per milestone records where plans changed | every milestone |

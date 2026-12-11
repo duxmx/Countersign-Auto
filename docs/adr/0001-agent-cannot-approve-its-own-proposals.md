@@ -37,11 +37,21 @@ Throughput is bounded by reviewers, which is the intended trade.
   `test_proposer_cannot_decide_its_own_action`,
   `test_database_rejects_self_approval`,
   `test_unapproved_action_cannot_be_executed`.
-- Planned in M2: a permission table with no role holding both permissions,
-  and a test that asserts that over every role.
-- Planned in M6: `test_proposer_cannot_approve_own_proposal_even_with_both_permissions`.
+- M2, rule 1: `ROLE_PERMISSIONS` in `src/countersign/auth/permissions.py`
+  is the only place a grant exists, and no role holds both `action.propose`
+  and `action.decide`. Test: `test_no_role_can_both_propose_and_decide`,
+  over every role. Every operation in `src/countersign/operations.py` is
+  guarded; `test_operation_matrix` calls each one as each role.
+- M2, rule 2 above the floor: with a deliberately broken table granting the
+  agent both permissions,
+  `test_proposer_cannot_approve_own_proposal_even_with_both_permissions` and
+  `test_second_key_does_not_change_identity` still refuse self-approval.
+- Planned in M6, rule 3: the agent's executor carries out only approved
+  actions, through `operations.execute`.
 
 ## Known gaps
 
-The permission rules (rule 1) and the gate in front of external systems
-(rule 3) are not built yet; only the database floor exists.
+Rule 3, the gate in front of external systems, is not built yet: there are
+no connectors until M5 and no executor until M6. An administrator cannot
+approve anything, but can create a reviewer principal and use its key; that
+is audited, not prevented (see ADR-0010).

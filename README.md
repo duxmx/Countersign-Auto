@@ -24,7 +24,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 |---|---|
 | M0 Foundation: skeleton, configuration, CI, decision records | done |
 | M1 Data layer: schema, idempotent ingestion, version-checked writes, append-only audit log | done |
-| M2 Auth and permissions | planned |
+| M2 Auth and permissions: hashed API keys, roles, guarded operations | done |
 | M3 Extraction | planned |
 | M4 Risk policy and questionnaires | planned |
 | M5 Email and ticketing connectors | planned |

@@ -46,8 +46,10 @@ class ConflictError(DataError):
     ) -> None:
         if current_version != expected_version:
             reason = f"is at version {current_version}, not the expected {expected_version}"
-        else:
+        elif current_status is not None:
             reason = f"is {current_status}, which does not allow this change"
+        else:
+            reason = "is in a state that does not allow this change"
         super().__init__(f"{entity_type} {entity_id} {reason}")
         self.entity_type = entity_type
         self.entity_id = entity_id

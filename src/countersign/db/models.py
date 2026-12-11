@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
@@ -98,3 +98,54 @@ class ProposedAction:
         values["status"] = ActionStatus(values["status"])
         values["payload"] = json.loads(values["payload"])
         return cls(**values)
+
+
+@dataclass(frozen=True)
+class Principal:
+    """A person or agent that can act (ADR-0010). ``role`` is a plain string
+    here; ``countersign.auth.permissions.Role`` gives it meaning."""
+
+    id: int
+    name: str
+    role: str
+    active: bool
+    version: int
+    created_at: str
+    updated_at: str
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row | dict[str, Any]) -> Principal:
+        values = dict(row)
+        values["active"] = bool(values["active"])
+        return cls(**values)
+
+
+@dataclass(frozen=True)
+class ApiKey:
+    """A stored key: its prefix and hash, never the key itself."""
+
+    id: int
+    principal_id: int
+    prefix: str
+    key_hash: str = field(repr=False)
+    revoked_at: str | None
+    version: int
+    created_at: str
+    updated_at: str
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> ApiKey:
+        return cls(**dict(row))
+
+
+@dataclass(frozen=True)
+class IssuedKey:
+    """A key at the moment of issue: the only time the raw key exists.
+
+    ``raw_key`` is left out of ``repr`` so the key cannot leak into a log
+    line or a test failure message by accident.
+    """
+
+    principal: Principal
+    key: ApiKey
+    raw_key: str = field(repr=False)
