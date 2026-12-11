@@ -32,8 +32,9 @@ Throughput is bounded by reviewers, which is the intended trade.
 
 - M1, the floor under rules 1 and 2: the `no_self_approval` CHECK constraint
   on `proposed_actions` (`src/countersign/db/migrations/0001_initial.sql`)
-  rejects a decision by the proposer even for raw SQL, and `mark_executed`
-  refuses any action that is not approved. Tests:
+  rejects a decision by the proposer even for raw SQL, and an action that is
+  not approved cannot be claimed for execution (`mark_executed` in M1,
+  `claim_action` since M6). Tests:
   `test_proposer_cannot_decide_its_own_action`,
   `test_database_rejects_self_approval`,
   `test_unapproved_action_cannot_be_executed`.
@@ -46,12 +47,17 @@ Throughput is bounded by reviewers, which is the intended trade.
   agent both permissions,
   `test_proposer_cannot_approve_own_proposal_even_with_both_permissions` and
   `test_second_key_does_not_change_identity` still refuse self-approval.
-- Planned in M6, rule 3: the agent's executor carries out only approved
-  actions, through `operations.execute`.
+- M6, rule 3: the agent's executor reaches a connector only through
+  `operations.execute`, which claims the action first, and only an approved
+  action can be claimed; the database trigger from ADR-0012 refuses any
+  other route to executing. Tests: `test_nothing_reaches_a_connector_without_approval`,
+  `test_nothing_is_sent_until_a_reviewer_approves`,
+  `test_a_rejected_email_is_never_sent_while_its_ticket_is`,
+  `test_the_database_refuses_transitions_outside_the_lifecycle`. The agent
+  role holds no decide permission, end to end:
+  `test_the_agent_holds_no_more_than_its_role`.
 
 ## Known gaps
 
-Rule 3, the gate in front of external systems, is not built yet: there are
-no connectors until M5 and no executor until M6. An administrator cannot
-approve anything, but can create a reviewer principal and use its key; that
-is audited, not prevented (see ADR-0010).
+An administrator cannot approve anything, but can create a reviewer
+principal and use its key; that is audited, not prevented (see ADR-0010).

@@ -33,6 +33,11 @@ CREDENTIAL_ENV_VARS: tuple[str, ...] = (
     "GRAPH_MAILBOX",
 )
 
+# Countersign's own secrets. They switch on no external service, so they are
+# not credentials in the ADR-0006 sense, but the test suite clears them too:
+# a key exported in a developer's shell must not change what a test sees.
+SECRET_ENV_VARS: tuple[str, ...] = ("COUNTERSIGN_AGENT_API_KEY",)
+
 DEFAULT_LLM_MODEL = "claude-opus-5-5"
 
 
@@ -83,10 +88,21 @@ class Settings:
     )
     graph_mailbox: str | None = field(default_factory=lambda: os.getenv("GRAPH_MAILBOX") or None)
 
+    # The agent's own Countersign API key (M6). Not an external credential,
+    # so not in CREDENTIAL_ENV_VARS, but a secret all the same.
+    agent_api_key: str | None = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_AGENT_API_KEY") or None, repr=False
+    )
+
     def secret_values(self) -> list[str]:
         """The secrets that are set, for ``logs.configure_logging`` to strip
         from any line they slip into."""
-        candidates = (self.anthropic_api_key, self.servicenow_password, self.graph_client_secret)
+        candidates = (
+            self.anthropic_api_key,
+            self.servicenow_password,
+            self.graph_client_secret,
+            self.agent_api_key,
+        )
         return [value for value in candidates if value]
 
 

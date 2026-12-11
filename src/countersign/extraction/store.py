@@ -6,6 +6,7 @@ import sqlite3
 
 from countersign.db.audit import append_audit
 from countersign.db.connection import transaction, utc_now
+from countersign.db.errors import NotFoundError
 from countersign.extraction.facts import Extraction, VendorFacts
 
 
@@ -51,6 +52,14 @@ def latest_extraction(conn: sqlite3.Connection, request_id: int) -> Extraction |
     return found[1] if found else None
 
 
+def get_extraction(conn: sqlite3.Connection, extraction_id: int) -> Extraction:
+    """One stored extraction by id, such as the one an assessment cites."""
+    row = conn.execute("SELECT * FROM extractions WHERE id = ?", (extraction_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("extraction", extraction_id)
+    return _from_row(row)
+
+
 def latest_extraction_with_id(
     conn: sqlite3.Connection, request_id: int
 ) -> tuple[int, Extraction] | None:
@@ -61,7 +70,11 @@ def latest_extraction_with_id(
     ).fetchone()
     if row is None:
         return None
-    return row["id"], Extraction(
+    return row["id"], _from_row(row)
+
+
+def _from_row(row: sqlite3.Row) -> Extraction:
+    return Extraction(
         facts=VendorFacts.model_validate_json(row["facts"]),
         extractor=row["extractor"],
         model=row["model"],

@@ -35,7 +35,13 @@ def _propose_as(db, principal):
         body="b",
         received_at="t",
     ).request
-    return ops.propose(db, principal, request_id=request.id, kind="create_ticket", payload={})
+    return ops.propose(
+        db,
+        principal,
+        request_id=request.id,
+        kind="create_ticket",
+        payload={"summary": "s", "description": "d", "priority": "low"},
+    )
 
 
 def test_proposer_cannot_approve_own_proposal_even_with_both_permissions(

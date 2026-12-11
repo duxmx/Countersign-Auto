@@ -1,0 +1,218 @@
+"""The command line, ``python -m countersign`` (M6-REQ-08).
+
+Run through ``main(argv)`` in process, against a database in ``tmp_path``
+and the mock connectors. No test opens a socket.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from fakes.inbox import sample_inbox
+
+from countersign import __main__ as cli
+from countersign.auth import Role
+from countersign.auth.principals import authenticate
+from countersign.config import Settings
+from countersign.connectors.mock import MockTicketSystem
+from countersign.connectors.registry import Connectors
+from countersign.db import connect
+from countersign.logs import REDACTED, ROOT_LOGGER
+
+
+@pytest.fixture(autouse=True)
+def _restore_logger():
+    """``agent`` configures the package logger; put it back afterwards."""
+    logger = logging.getLogger(ROOT_LOGGER)
+    saved = (list(logger.handlers), logger.level, logger.propagate)
+    yield
+    logger.handlers[:], logger.level, logger.propagate = saved
+
+
+@pytest.fixture
+def settings(tmp_path) -> Settings:
+    return Settings(db_path=tmp_path / "countersign.db")
+
+
+def keys_from(output: str) -> dict[str, str]:
+    """``name (role): key`` lines, as ``init`` prints them."""
+    keys = {}
+    for line in output.splitlines():
+        label, _, key = line.partition(": ")
+        if label.endswith(")") and key.startswith("cs_"):
+            keys[label.split(" ")[0]] = key
+    return keys
+
+
+def principal_for(settings: Settings, key: str):
+    conn = connect(settings.db_path)
+    try:
+        return authenticate(conn, key)
+    finally:
+        conn.close()
+
+
+def initialise(settings, capsys, *extra: str) -> dict[str, str]:
+    assert cli.main(["init", *extra], settings=settings) == 0
+    return keys_from(capsys.readouterr().out)
+
+
+def test_init_creates_the_database_and_prints_a_working_admin_key(settings, capsys):
+    """Covers: M6-REQ-08a"""
+    keys = initialise(settings, capsys)
+    assert list(keys) == ["admin"]
+    assert settings.db_path.exists()
+    assert principal_for(settings, keys["admin"]).role == Role.ADMIN
+
+
+def test_init_stores_no_key_in_clear(settings, capsys):
+    """The key is printed once and only its hash is kept (ADR-0010).
+
+    Covers: M6-REQ-08a
+    """
+    key = initialise(settings, capsys)["admin"]
+    conn = sqlite3.connect(settings.db_path)
+    try:
+        dump = "\n".join(conn.iterdump())
+    finally:
+        conn.close()
+    assert key not in dump
+
+
+def test_init_refuses_a_second_time(settings, capsys):
+    """A second admin is made by the first, not by re-running init.
+
+    Covers: M6-REQ-08a
+    """
+    initialise(settings, capsys)
+    assert cli.main(["init"], settings=settings) == 1
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert keys_from(captured.out) == {}
+
+
+def test_init_with_demo_principals_prints_an_agent_and_a_reviewer(settings, capsys):
+    """Covers: M6-REQ-08a"""
+    keys = initialise(settings, capsys, "--with-demo-principals")
+    assert set(keys) == {"admin", "agent", "reviewer"}
+    assert principal_for(settings, keys["agent"]).role == Role.AGENT
+    assert principal_for(settings, keys["reviewer"]).role == Role.REVIEWER
+
+
+@pytest.fixture
+def demo(settings, capsys, monkeypatch) -> dict[str, str]:
+    """An initialised database, and the mock connectors with the sample inbox
+    in place of the empty mailbox the zero-credential defaults give."""
+    keys = initialise(settings, capsys, "--with-demo-principals")
+    monkeypatch.setattr(
+        cli,
+        "build_connectors",
+        lambda _settings: Connectors(mailbox=sample_inbox(), tickets=MockTicketSystem()),
+    )
+    return keys
+
+
+def with_key(settings: Settings, key: str | None) -> Settings:
+    return Settings(db_path=settings.db_path, agent_api_key=key)
+
+
+def test_agent_once_runs_the_workflow_and_prints_a_summary(settings, demo, capsys):
+    """Covers: M6-REQ-08b"""
+    assert cli.main(["agent", "--once"], settings=with_key(settings, demo["agent"])) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["new_requests"] == 12
+    assert summary["planned"] > 0
+    assert summary["problems"] == 0
+
+
+def test_agent_without_a_key_says_which_variable_to_set(settings, demo, capsys):
+    """Covers: M6-REQ-08b"""
+    assert cli.main(["agent"], settings=with_key(settings, None)) == 2
+    assert "COUNTERSIGN_AGENT_API_KEY" in capsys.readouterr().err
+
+
+def test_agent_with_a_wrong_key_is_refused(settings, demo, capsys):
+    """Covers: M6-REQ-08b, ADR-0010"""
+    assert cli.main(["agent"], settings=with_key(settings, "cs_not-a-real-key")) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert captured.out == ""
+
+
+def test_agent_with_a_reviewers_key_is_refused_and_does_nothing(settings, demo, capsys):
+    """Authenticated, but not the agent: the permission table says no.
+
+    Covers: M6-REQ-08b, ADR-0001
+    """
+    assert cli.main(["agent"], settings=with_key(settings, demo["reviewer"])) == 2
+    assert "agent's key" in capsys.readouterr().err
+    conn = connect(settings.db_path)
+    try:
+        assert conn.execute("SELECT count(*) FROM vendor_requests").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_agent_on_an_interval_repeats_until_interrupted(settings, demo, capsys):
+    """Covers: M6-REQ-08b"""
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 3:
+            raise KeyboardInterrupt
+
+    argv = ["agent", "--interval", "30"]
+    assert cli.main(argv, settings=with_key(settings, demo["agent"]), sleep=sleep) == 0
+    runs = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert waits == [30, 30, 30]
+    assert len(runs) == 3
+    assert runs[0]["new_requests"] == 12
+    # The same inbox again: nothing new the second time (ADR-0002).
+    assert runs[1]["new_requests"] == 0
+
+
+def test_agent_logs_as_json_with_its_key_redacted(settings, demo, capsys):
+    """Covers: M6-REQ-08b, M5-REQ-06"""
+    key = demo["agent"]
+    assert cli.main(["agent"], settings=with_key(settings, key)) == 0
+    capsys.readouterr()
+    logging.getLogger(f"{ROOT_LOGGER}.test").warning("leaked %s", key)
+    line = capsys.readouterr().err.strip().splitlines()[-1]
+    assert json.loads(line)["event"] == f"leaked {REDACTED}"
+    assert key not in line
+
+
+def test_once_and_interval_cannot_be_combined(settings, capsys):
+    """Covers: M6-REQ-08b"""
+    with pytest.raises(SystemExit) as exit_:
+        cli.main(["agent", "--once", "--interval", "5"], settings=settings)
+    assert exit_.value.code == 2
+
+
+def test_python_dash_m_runs_the_entry_point(tmp_path):
+    """The real ``python -m countersign``, in a child process, from source.
+
+    Covers: M6-REQ-08a
+    """
+    src = Path(__file__).resolve().parents[1] / "src"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COUNTERSIGN_")}
+    env |= {"PYTHONPATH": str(src), "COUNTERSIGN_DB": str(tmp_path / "cli.db")}
+    done = subprocess.run(
+        [sys.executable, "-m", "countersign", "init"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert list(keys_from(done.stdout)) == ["admin"]
+    assert (tmp_path / "cli.db").exists()

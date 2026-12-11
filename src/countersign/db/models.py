@@ -20,10 +20,18 @@ class RequestStatus(StrEnum):
 
 
 class ActionStatus(StrEnum):
+    """The lifecycle of ADR-0012; the database allows only its transitions."""
+
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+    # Claimed by an executor, which is calling the other system now.
+    EXECUTING = "executing"
     EXECUTED = "executed"
+    # The other system refused, or the stored payload no longer validates.
+    FAILED = "failed"
+    # It may or may not have happened; a person has to find out.
+    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True)
@@ -91,12 +99,18 @@ class ProposedAction:
     version: int
     created_at: str
     updated_at: str
+    claimed_by: str | None = None
+    claimed_at: str | None = None
+    executed_at: str | None = None
+    result: dict[str, Any] = field(default_factory=dict)
+    outcome_detail: str | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> ProposedAction:
         values = dict(row)
         values["status"] = ActionStatus(values["status"])
         values["payload"] = json.loads(values["payload"])
+        values["result"] = json.loads(values["result"])
         return cls(**values)
 
 

@@ -1,9 +1,17 @@
 """Proposed actions: what the agent wants to do, waiting for a person.
 
-An action moves pending -> approved or rejected -> (if approved) executed.
+The lifecycle (ADR-0012)::
+
+    pending -> approved | rejected
+    approved -> executing                      (an executor's claim)
+    executing -> executed | failed | unknown   (the outcome)
+    executing -> approved                      (released: certainly not done)
+    unknown -> executed | approved             (a person settles it)
+
 Every move is version-checked (ADR-0003) and audited in the same
 transaction (ADR-0004). The database refuses a decision by the principal
-that proposed the action (ADR-0001); the permission checks in M2 and M6 sit
+that proposed the action (ADR-0001), any transition outside the list above,
+and any change to what was proposed (ADR-0012); the permission checks sit
 above that floor.
 """
 
@@ -11,11 +19,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from enum import StrEnum
 from typing import Any
 
 from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
-from countersign.db.errors import NotFoundError, SelfApprovalError
+from countersign.db.errors import ConflictError, NotFoundError, SelfApprovalError
 from countersign.db.models import ActionStatus, ProposedAction
 from countersign.db.requests import get_request
 
@@ -28,7 +37,21 @@ QUEUE_SQL = (
     "SELECT * FROM proposed_actions WHERE status = 'pending' ORDER BY created_at, id LIMIT ?"
 )
 
+# Actions in one status, oldest first. Served by ix_actions_queue like the
+# approval queue; the agent reads approved actions with it.
+STATUS_SQL = "SELECT * FROM proposed_actions WHERE status = ? ORDER BY created_at, id LIMIT ?"
+
 DECISIONS = frozenset({ActionStatus.APPROVED, ActionStatus.REJECTED})
+
+
+class Outcome(StrEnum):
+    """How an execution attempt ended, and the status it leads to."""
+
+    EXECUTED = "executed"
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+    # The call certainly did not happen; the action goes back to approved.
+    RELEASED = "approved"
 
 
 def propose_action(
@@ -64,6 +87,28 @@ def propose_action(
 def list_pending_actions(conn: sqlite3.Connection, *, limit: int = 100) -> list[ProposedAction]:
     """The approval queue: pending actions, oldest first, so none waits forever."""
     return [ProposedAction.from_row(r) for r in conn.execute(QUEUE_SQL, (limit,))]
+
+
+def list_actions(
+    conn: sqlite3.Connection, status: ActionStatus, *, limit: int = 100
+) -> list[ProposedAction]:
+    """Actions in ``status``, oldest first."""
+    return [
+        ProposedAction.from_row(r)
+        for r in conn.execute(STATUS_SQL, (ActionStatus(status).value, limit))
+    ]
+
+
+def executed_tickets_on_open_requests(conn: sqlite3.Connection) -> list[ProposedAction]:
+    """Executed ticket actions whose request is still in review: the
+    tickets whose status the agent should check."""
+    rows = conn.execute(
+        "SELECT a.* FROM proposed_actions AS a"
+        " JOIN vendor_requests AS r ON r.id = a.request_id"
+        " WHERE a.status = 'executed' AND a.kind = 'create_ticket' AND r.status = 'in_review'"
+        " ORDER BY a.id"
+    )
+    return [ProposedAction.from_row(r) for r in rows]
 
 
 def get_action(conn: sqlite3.Connection, action_id: int) -> ProposedAction:
@@ -125,42 +170,171 @@ def decide_action(
     return action
 
 
-def mark_executed(
+def claim_action(
+    conn: sqlite3.Connection, action_id: int, *, expected_version: int, actor: str
+) -> ProposedAction:
+    """Take an approved action for execution, before any external call.
+
+    Version-checked, so of two executors that read the same approval only
+    one claim succeeds; the other gets ConflictError and calls nothing
+    (ADR-0012). A pending or rejected action cannot be claimed.
+    """
+    now = utc_now()
+    with transaction(conn):
+        row = conn.execute(
+            "UPDATE proposed_actions"
+            " SET status = 'executing', claimed_by = ?, claimed_at = ?,"
+            " version = version + 1, updated_at = ?"
+            " WHERE id = ? AND version = ? AND status = 'approved'"
+            " RETURNING *",
+            (actor, now, now, action_id, expected_version),
+        ).fetchone()
+        return _audited(conn, row, action_id, expected_version, actor, "action.claimed", {})
+
+
+def finish_action(
     conn: sqlite3.Connection,
     action_id: int,
     *,
     expected_version: int,
+    outcome: Outcome,
     actor: str,
+    result: dict[str, Any] | None = None,
+    detail: str | None = None,
 ) -> ProposedAction:
-    """Record that an approved action has been carried out.
+    """Record how an execution attempt ended.
 
-    Only an approved action can be executed: the status condition in the
-    WHERE clause makes executing a pending or rejected action a conflict.
-    The previous prototype left this write unguarded (ADR-0003).
+    Only an executing action can finish. A release clears the claim so the
+    action can be claimed again; every other outcome keeps it as a record of
+    who acted.
     """
+    outcome = Outcome(outcome)
+    now = utc_now()
     with transaction(conn):
         row = conn.execute(
             "UPDATE proposed_actions"
-            " SET status = 'executed', version = version + 1, updated_at = ?"
-            " WHERE id = ? AND version = ? AND status = 'approved'"
+            " SET status = :status, result = :result, outcome_detail = :detail,"
+            " executed_at = CASE WHEN :status = 'executed' THEN :now ELSE NULL END,"
+            " claimed_by = CASE WHEN :status = 'approved' THEN NULL ELSE claimed_by END,"
+            " claimed_at = CASE WHEN :status = 'approved' THEN NULL ELSE claimed_at END,"
+            " version = version + 1, updated_at = :now"
+            " WHERE id = :id AND version = :version AND status = 'executing'"
             " RETURNING *",
-            (utc_now(), action_id, expected_version),
+            {
+                "status": outcome.value,
+                "result": json.dumps(result or {}),
+                "detail": detail,
+                "now": now,
+                "id": action_id,
+                "version": expected_version,
+            },
         ).fetchone()
-        if row is None:
-            raise_for_unmatched_update(
-                conn,
-                table="proposed_actions",
-                entity_type=ENTITY,
-                entity_id=action_id,
-                expected_version=expected_version,
-            )
-        action = ProposedAction.from_row(row)
-        append_audit(
+        audit_action = (
+            "action.released" if outcome is Outcome.RELEASED else f"action.{outcome.value}"
+        )
+        return _audited(
+            conn, row, action_id, expected_version, actor, audit_action, {"detail": detail}
+        )
+
+
+def resolve_action(
+    conn: sqlite3.Connection,
+    action_id: int,
+    *,
+    expected_version: int,
+    happened: bool,
+    actor: str,
+    note: str | None = None,
+) -> ProposedAction:
+    """A person settles an unknown outcome: it happened (executed), or it did
+    not (approved, to be carried out again)."""
+    status = "executed" if happened else "approved"
+    now = utc_now()
+    with transaction(conn):
+        row = conn.execute(
+            "UPDATE proposed_actions"
+            " SET status = :status,"
+            " executed_at = CASE WHEN :status = 'executed' THEN :now ELSE NULL END,"
+            " claimed_by = CASE WHEN :status = 'approved' THEN NULL ELSE claimed_by END,"
+            " claimed_at = CASE WHEN :status = 'approved' THEN NULL ELSE claimed_at END,"
+            " version = version + 1, updated_at = :now"
+            " WHERE id = :id AND version = :version AND status = 'unknown'"
+            " RETURNING *",
+            {"status": status, "now": now, "id": action_id, "version": expected_version},
+        ).fetchone()
+        return _audited(
             conn,
-            actor=actor,
-            action="action.executed",
+            row,
+            action_id,
+            expected_version,
+            actor,
+            "action.resolved",
+            {"happened": happened, "note": note},
+        )
+
+
+def expire_claims(
+    conn: sqlite3.Connection, *, claimed_before: str, actor: str
+) -> list[ProposedAction]:
+    """Move claims older than ``claimed_before`` to unknown.
+
+    An executor that died mid-call leaves its claim behind. The call may
+    have happened, so the action becomes unknown for a person to settle,
+    never approved to run again (ADR-0012). A claim finished by its executor
+    while this runs is skipped, not overwritten.
+    """
+    stale = conn.execute(
+        "SELECT id, version FROM proposed_actions"
+        " WHERE status = 'executing' AND claimed_at < ? ORDER BY id",
+        (claimed_before,),
+    ).fetchall()
+    expired = []
+    for row in stale:
+        try:
+            expired.append(
+                finish_action(
+                    conn,
+                    row["id"],
+                    expected_version=row["version"],
+                    outcome=Outcome.UNKNOWN,
+                    actor=actor,
+                    detail="claim expired: the executor stopped before recording an outcome",
+                )
+            )
+        except ConflictError:
+            continue
+    return expired
+
+
+def _audited(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row | None,
+    action_id: int,
+    expected_version: int,
+    actor: str,
+    audit_action: str,
+    detail: dict[str, Any],
+) -> ProposedAction:
+    """Finish a version-checked transition: explain a miss, or audit the hit.
+
+    Must be called inside the transaction that ran the UPDATE, so the audit
+    entry commits or rolls back with it.
+    """
+    if row is None:
+        raise_for_unmatched_update(
+            conn,
+            table="proposed_actions",
             entity_type=ENTITY,
             entity_id=action_id,
-            detail={"version": action.version},
+            expected_version=expected_version,
         )
+    action = ProposedAction.from_row(row)
+    append_audit(
+        conn,
+        actor=actor,
+        action=audit_action,
+        entity_type=ENTITY,
+        entity_id=action_id,
+        detail={"version": action.version, "status": action.status.value, **detail},
+    )
     return action

@@ -6,12 +6,14 @@ from countersign.db import (
     ActionStatus,
     ConflictError,
     NotFoundError,
+    Outcome,
     SelfApprovalError,
+    claim_action,
     decide_action,
+    finish_action,
     get_action,
     ingest_request,
     list_audit,
-    mark_executed,
     propose_action,
 )
 from countersign.db import actions as actions_module
@@ -170,16 +172,36 @@ def test_decided_action_must_name_its_decider(db, action):
         )
 
 
-def test_approved_action_can_be_marked_executed(db, action):
-    """Covers: M1-REQ-03c, M1-REQ-04c"""
-    approved = decide_action(
+def _approve(db, action):
+    return decide_action(
         db, action.id, expected_version=1, decision=ActionStatus.APPROVED, decided_by="reviewer"
     )
-    executed = mark_executed(db, action.id, expected_version=approved.version, actor="executor")
+
+
+def test_approved_action_can_be_claimed_and_executed(db, action):
+    """M6 put a claim between approval and execution (ADR-0012); the M1
+    behaviour, an approved action recorded as executed, still holds.
+
+    Covers: M1-REQ-03c, M1-REQ-04c, M6-REQ-04a
+    """
+    approved = _approve(db, action)
+    claimed = claim_action(db, action.id, expected_version=approved.version, actor="executor")
+    assert claimed.status is ActionStatus.EXECUTING
+    assert claimed.claimed_by == "executor"
+    executed = finish_action(
+        db,
+        action.id,
+        expected_version=claimed.version,
+        outcome=Outcome.EXECUTED,
+        actor="executor",
+        result={"ticket": "INC0010001"},
+    )
     assert executed.status is ActionStatus.EXECUTED
-    assert executed.version == 3
+    assert executed.version == 4
     assert executed.decided_by == "reviewer"
-    assert _actions_audited(db, action.id)[-1] == "action.executed"
+    assert executed.executed_at is not None
+    assert executed.result == {"ticket": "INC0010001"}
+    assert _actions_audited(db, action.id)[-2:] == ["action.claimed", "action.executed"]
 
 
 def test_unapproved_action_cannot_be_executed(db, action):
@@ -188,28 +210,26 @@ def test_unapproved_action_cannot_be_executed(db, action):
     Covers: M1-REQ-03a, ADR-0001
     """
     with pytest.raises(ConflictError, match="pending"):
-        mark_executed(db, action.id, expected_version=1, actor="executor")
+        claim_action(db, action.id, expected_version=1, actor="executor")
     assert get_action(db, action.id).status is ActionStatus.PENDING
 
 
 def test_stale_execution_is_a_conflict(db, action):
     """Two executors cannot both carry out one approval.
 
-    Covers: M1-REQ-03a, ADR-0003
+    Covers: M1-REQ-03a, ADR-0003, M6-REQ-04a
     """
-    approved = decide_action(
-        db, action.id, expected_version=1, decision=ActionStatus.APPROVED, decided_by="reviewer"
-    )
-    mark_executed(db, action.id, expected_version=approved.version, actor="executor-1")
+    approved = _approve(db, action)
+    claim_action(db, action.id, expected_version=approved.version, actor="executor-1")
     with pytest.raises(ConflictError):
-        mark_executed(db, action.id, expected_version=approved.version, actor="executor-2")
-    assert _actions_audited(db, action.id).count("action.executed") == 1
+        claim_action(db, action.id, expected_version=approved.version, actor="executor-2")
+    assert _actions_audited(db, action.id).count("action.claimed") == 1
 
 
 def test_execution_of_missing_action_is_not_found(db):
     """Covers: M1-REQ-03e"""
     with pytest.raises(NotFoundError):
-        mark_executed(db, 999, expected_version=1, actor="executor")
+        claim_action(db, 999, expected_version=1, actor="executor")
 
 
 def test_failed_audit_write_rolls_back_the_decision(db, action, monkeypatch):

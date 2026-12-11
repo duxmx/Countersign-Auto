@@ -22,6 +22,14 @@ class NotExtractedError(DataError):
         self.request_id = request_id
 
 
+class NotAssessedError(DataError):
+    """The request has no assessment yet, so there is nothing to plan from."""
+
+    def __init__(self, request_id: int) -> None:
+        super().__init__(f"request {request_id} has not been assessed yet")
+        self.request_id = request_id
+
+
 class AssessmentRecord(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

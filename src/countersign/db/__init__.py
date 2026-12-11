@@ -7,11 +7,16 @@ ADR-0004 (append-only audit log).
 from __future__ import annotations
 
 from countersign.db.actions import (
+    Outcome,
+    claim_action,
     decide_action,
+    expire_claims,
+    finish_action,
     get_action,
+    list_actions,
     list_pending_actions,
-    mark_executed,
     propose_action,
+    resolve_action,
 )
 from countersign.db.audit import append_audit, list_audit
 from countersign.db.connection import connect, migrate, schema_version, transaction
@@ -35,6 +40,7 @@ from countersign.db.requests import (
     get_request,
     ingest_request,
     latest_received_at,
+    list_requests,
     set_request_status,
 )
 
@@ -45,6 +51,7 @@ __all__ = [
     "DataError",
     "IngestResult",
     "NotFoundError",
+    "Outcome",
     "Principal",
     "ProposedAction",
     "RequestStatus",
@@ -52,17 +59,22 @@ __all__ = [
     "SelfApprovalError",
     "VendorRequest",
     "append_audit",
+    "claim_action",
     "connect",
     "decide_action",
+    "expire_claims",
+    "finish_action",
     "get_action",
     "get_request",
     "ingest_request",
     "latest_received_at",
+    "list_actions",
     "list_audit",
     "list_pending_actions",
-    "mark_executed",
+    "list_requests",
     "migrate",
     "propose_action",
+    "resolve_action",
     "schema_version",
     "set_request_status",
     "transaction",

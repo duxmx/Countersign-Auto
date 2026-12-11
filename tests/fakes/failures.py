@@ -11,13 +11,14 @@ import httpx2
 class Failure:
     """One scripted failure.
 
-    ``what`` is a status code to answer with, or a transport exception class
-    to raise. ``after_acting`` makes the emulator do the work first and fail
+    ``what`` is a status code to answer with, a transport exception class
+    to raise, or None to let one matching request through untouched, so a
+    failure can be aimed past the first few calls. ``after_acting`` makes the emulator do the work first and fail
     afterwards, as a gateway timeout does when the backend already committed:
     the case ADR-0011 is about.
     """
 
-    what: int | type[httpx2.TransportError]
+    what: int | type[httpx2.TransportError] | None
     method: str | None = None
     after_acting: bool = False
     retry_after: str | None = None
@@ -38,7 +39,7 @@ class FailureQueue:
 
     def add(
         self,
-        what: int | type[httpx2.TransportError],
+        what: int | type[httpx2.TransportError] | None,
         *,
         times: int = 1,
         method: str | None = None,
@@ -56,7 +57,7 @@ class FailureQueue:
     def run(self, request: httpx2.Request, act) -> httpx2.Response:
         """Answer ``request`` with ``act``, unless a failure is scripted."""
         failure = self.take(request)
-        if failure is None:
+        if failure is None or failure.what is None:
             return act(request)
         if failure.after_acting:
             act(request)

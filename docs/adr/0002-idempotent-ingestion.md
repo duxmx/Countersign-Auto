@@ -34,8 +34,10 @@ derived key, such as a hash of sender, timestamp and body.
   (`test_polling_twice_ingests_each_message_once`,
   `test_a_message_delivered_twice_is_one_request`,
   `test_polling_graph_end_to_end`).
-- Planned in M6: `test_ingest_twice_creates_no_duplicates`, with a deliberate
-  resend in the sample data.
+- M6, through the whole agent: the test inbox holds the twelve sample
+  emails plus a deliberate resend of the first, and two agent runs over it
+  store twelve requests (`test_ingest_twice_creates_no_duplicates` in
+  `tests/test_agent_run.py`).
 
 ## Known gaps
 

@@ -1,6 +1,6 @@
 import pytest
 
-from countersign.config import CREDENTIAL_ENV_VARS
+from countersign.config import CREDENTIAL_ENV_VARS, SECRET_ENV_VARS
 from countersign.db import connect
 
 
@@ -12,7 +12,7 @@ def _no_credentials(monkeypatch):
     developer with a real API key exported would get live network calls from
     the suite. Covers: M0-REQ-03a, ADR-0006
     """
-    for name in CREDENTIAL_ENV_VARS:
+    for name in (*CREDENTIAL_ENV_VARS, *SECRET_ENV_VARS):
         monkeypatch.delenv(name, raising=False)
 
 
