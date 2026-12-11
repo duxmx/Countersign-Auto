@@ -1,0 +1,49 @@
+"""Row types returned by the data layer.
+
+Frozen dataclasses rather than pydantic models: rows come from our own
+database, not across a trust boundary, so there is nothing to validate.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+
+class RequestStatus(StrEnum):
+    RECEIVED = "received"
+    IN_REVIEW = "in_review"
+    CLOSED = "closed"
+
+
+class ActionStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXECUTED = "executed"
+
+
+@dataclass(frozen=True)
+class AuditEntry:
+    id: int
+    occurred_at: str
+    actor: str
+    action: str
+    entity_type: str
+    entity_id: int
+    detail: dict[str, Any]
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> AuditEntry:
+        return cls(
+            id=row["id"],
+            occurred_at=row["occurred_at"],
+            actor=row["actor"],
+            action=row["action"],
+            entity_type=row["entity_type"],
+            entity_id=row["entity_id"],
+            detail=json.loads(row["detail"]),
+        )

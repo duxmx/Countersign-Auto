@@ -6,7 +6,7 @@ completes it.
 - [x] **M1-T01** `connect()`, `transaction()`, `migrate()` with
       `user_version`; migration 0001 with all three tables, indexes, triggers
       and CHECK constraints; schema tests (M1-REQ-01)
-- [ ] **M1-T02** Audit log: `append_audit()`, `list_audit()`; trigger tests
+- [x] **M1-T02** Audit log: `append_audit()`, `list_audit()`; trigger tests
       for UPDATE and DELETE (M1-REQ-04a, 04b)
 - [ ] **M1-T03** Requests: `ingest_request()` (idempotent, audited),
       `get_request()`, `set_request_status()` (version-checked); errors module
