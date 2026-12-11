@@ -26,9 +26,10 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class RetryPolicy:
-    """How hard to try. The defaults suit a person-facing workflow: about
-    fifteen seconds of backoff in the worst case, then report the failure and
-    let the next poll or a person try again."""
+    """How hard to try. The defaults suit a person-facing workflow: at most
+    3.5 seconds of computed backoff (0.5 + 1 + 2), or up to 30 seconds per
+    wait when the server asks with ``Retry-After``; then report the failure
+    and let the next poll or a person try again."""
 
     attempts: int = 4
     base_delay: float = 0.5

@@ -28,9 +28,19 @@ derived key, such as a hash of sender, timestamp and body.
   no-op that returns the stored request and writes no audit entry. Tests:
   `test_duplicate_source_message_is_ignored`,
   `test_unique_constraint_holds_for_raw_sql`.
+- M5: `poll_inbox` (`src/countersign/operations.py`) fetches from the newest
+  stored time, inclusive, and keys each message on its internet message ID,
+  so at-least-once delivery becomes one request per message
+  (`test_polling_twice_ingests_each_message_once`,
+  `test_a_message_delivered_twice_is_one_request`,
+  `test_polling_graph_end_to_end`).
 - Planned in M6: `test_ingest_twice_creates_no_duplicates`, with a deliberate
   resend in the sample data.
 
 ## Known gaps
 
-None yet.
+- The poll's starting point is the newest stored `received_at`, shared by
+  every way a request can arrive. A request stored by hand with a future
+  time would make the poll skip mail received before it.
+- A message the connector cannot read is logged and reported, but not
+  fetched again once a later message is stored.

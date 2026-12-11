@@ -56,13 +56,13 @@ JD-xx (posting line)
 | JD-S2 | partial | extraction into a validated schema (`src/countersign/extraction/`); questionnaires generated per tier and facts (`src/countersign/risk/questionnaire.py`); coordination and status monitoring (M6) to come | M3, M4, M6 |
 | JD-S3 | partial | approval is a separate permission no proposing role holds (`auth/permissions.py`), self-approval refused (`test_proposer_cannot_approve_own_proposal_even_with_both_permissions`); the dashboard is M8 | M2, M8 |
 | JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); database operations validated by `tests/test_db_*.py`; email extraction validated against 12 labelled synthetic emails (`tests/data/sample_emails.json`, `test_heuristic_matches_every_label`); questionnaire logic validated by `tests/test_risk_questionnaire.py`, and every sample email scored end to end against hand-computed tiers (`test_sample_emails_get_their_expected_tiers`) | every milestone |
-| JD-R2 | planned | | M5 |
+| JD-R2 | partial | mail through Microsoft Graph and tickets through the ServiceNow Table API (`src/countersign/connectors/`), each behind an interface with a mock chosen when credentials are absent; inbox polling into requests (`operations.poll_inbox`). Tested against in-memory emulators written from the public documentation (`tests/fakes/`), never against a live tenant or instance | M5 |
 | JD-R3 | planned | | M8 |
 | JD-R4 | done | `src/countersign/db/`: indexed approval queue (`test_queue_query_uses_index_without_sort`), version-checked concurrent writes (`test_two_reviewers_race_and_exactly_one_wins`), idempotent ingestion | M1 |
-| JD-R5 | partial | configuration with safe defaults (`config.py`), CI; authentication with hashed API keys and permission-guarded operations (`src/countersign/auth/`, `operations.py`, `test_operation_matrix`); error handling and logging still to come | M2, M5 |
-| JD-R6 | partial | README, `CLAUDE.md`, ADRs, `docs/risk-policy.md`; architecture, deployment and user docs to come | M5 onward |
+| JD-R5 | partial | configuration with safe defaults (`config.py`), CI; authentication with hashed API keys and permission-guarded operations (`src/countersign/auth/`, `operations.py`, `test_operation_matrix`); error handling by failure kind with retries that never repeat an action blindly (`connectors/errors.py`, `connectors/http.py`, ADR-0011); structured JSON logging with credential redaction (`logs.py`, `test_no_credential_reaches_the_log`). Monitoring beyond logs is not built | M2, M5 |
+| JD-R6 | partial | README, `CLAUDE.md`, ADRs, `docs/risk-policy.md`, `docs/connectors.md` (configuring each connector); architecture and user docs to come | M5 onward |
 | JD-Q1 | in progress | `src/countersign/db/`: dataclasses, enums, context managers, typed functions | every milestone |
-| JD-Q2 | planned | | M5 (consume), M9 (serve) |
+| JD-Q2 | partial | consuming: REST clients for the ServiceNow Table API and Microsoft Graph, JSON validated with pydantic, OAuth client-credentials and basic authentication, paging, `Retry-After` (`src/countersign/connectors/`); tested against emulators, not live. Serving is M9 | M5 (consume), M9 (serve) |
 | JD-Q3 | done | `src/countersign/db/migrations/0001_initial.sql` (keys, constraints, indexes, triggers), raw SQL in `src/countersign/db/`, `EXPLAIN QUERY PLAN` test | M1 |
 | JD-Q4 | in progress | this repository's branches, commits and pull requests | every milestone |
 | JD-Q5 | in progress | `specs/`, `docs/` | every milestone |

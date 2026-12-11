@@ -42,6 +42,10 @@ including reviewers; that power is audited, not prevented.
   log), `test_second_key_does_not_change_identity`,
   `test_principal_name_and_role_cannot_change` (raw SQL),
   `test_every_bad_key_gets_the_same_error`.
+- M5: a refused key is logged with its reason and the key prefix only, never
+  the key; a malformed key is not logged at all, since it may be a real
+  secret pasted into the wrong field
+  (`test_failed_authentication_is_logged_without_the_key`).
 
 ## Known gaps
 
@@ -50,7 +54,5 @@ including reviewers; that power is audited, not prevented.
 - The data-layer functions under `operations.py` still accept any actor
   string. Only the operations layer checks who the actor is, so every entry
   point added later (M6 to M9) must go through it.
-- Failed authentication attempts are not recorded anywhere yet; operational
-  logging arrives in M5.
 - An administrator can deactivate itself, or the last administrator; the
   system would then need a fresh database to bootstrap again.

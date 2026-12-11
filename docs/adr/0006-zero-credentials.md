@@ -34,7 +34,15 @@ are not exercised by the suite; the README must say so plainly.
   (`test_no_key_means_no_client`) and passes it to the client explicitly, so
   credentials the SDK could find elsewhere, such as a CLI login on disk, never
   switch on a live call (`test_key_is_passed_to_the_client_explicitly`).
-- Planned in M5: `test_registry_uses_mocks_without_credentials`.
+- M5: the connector registry (`src/countersign/connectors/registry.py`)
+  returns the mocks unless every variable of a service is set, and refuses a
+  half-configured service by naming what is missing
+  (`test_registry_uses_mocks_without_credentials`,
+  `test_partial_configuration_is_refused_by_name_not_value`). The seven
+  connector variables are in `CREDENTIAL_ENV_VARS`
+  (`test_every_connector_variable_is_a_listed_credential`). The HTTP client
+  ignores proxy and `.netrc` settings from the environment
+  (`test_the_client_ignores_proxy_and_netrc_settings_from_the_environment`).
 
 ## Known gaps
 

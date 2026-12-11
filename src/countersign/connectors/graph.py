@@ -16,8 +16,7 @@ Calls used:
 * ``POST /v1.0/users/{mailbox}/sendMail``, which answers 202 with no body.
 
 The app needs the ``Mail.Read`` and ``Mail.Send`` application permissions,
-which an Exchange administrator should scope to the one mailbox with an
-application access policy.
+which an Exchange administrator should limit to the one mailbox.
 """
 
 from __future__ import annotations

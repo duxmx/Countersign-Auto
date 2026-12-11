@@ -18,5 +18,5 @@ completes it.
       pagination (M5-REQ-06b, M5-REQ-06c)
 - [x] **M5-T07** Registry and credential variables (M5-REQ-02)
 - [x] **M5-T08** `poll_inbox` operation (M5-REQ-07)
-- [ ] **M5-T09** Docs: ADR-0011, ADR-0002, ADR-0006 and ADR-0010 evidence,
+- [x] **M5-T09** Docs: ADR-0011, ADR-0002, ADR-0006 and ADR-0010 evidence,
       traceability, README (M5-REQ-06d)

@@ -137,3 +137,14 @@ def test_nonsense_policies_are_refused(kwargs):
     """Covers: M5-REQ-03a"""
     with pytest.raises(ValueError):
         RetryPolicy(**kwargs)
+
+
+def test_default_backoff_is_at_most_three_and_a_half_seconds():
+    """docs/connectors.md states this figure; this keeps it true.
+
+    Covers: M5-REQ-03a
+    """
+    sleep = Recorder()
+    with pytest.raises(RetriesExhausted):
+        retry_call(failing(10), sleep=sleep, rand=lambda: 1.0)
+    assert sum(sleep.sleeps) == 3.5

@@ -40,8 +40,25 @@ instead of quietly getting the read rule.
 
 ## Enforced by
 
-- Planned in M5: `test_send_is_not_repeated_after_an_ambiguous_failure`,
-  `test_ticket_is_not_duplicated_after_an_unknown_outcome`, and a test that
-  fails if any module other than the HTTP helper sends a request.
+- M5: `HttpService.call` (`src/countersign/connectors/http.py`) applies the
+  rule, with `changes_state` a required argument. Tests:
+  `test_a_change_is_not_repeated_after_an_ambiguous_failure` and
+  `test_a_change_is_retried_when_it_certainly_was_not_acted_on` (both
+  parametrised over every failure kind),
+  `test_every_call_must_say_whether_it_changes_state`.
+- M5: ServiceNow tickets carry the action's key in `correlation_id` and are
+  looked up after an unknown outcome
+  (`test_ticket_is_not_duplicated_after_an_unknown_outcome`,
+  `test_a_lost_create_is_filed_again_once_it_is_known_to_be_missing`). Graph
+  `sendMail` has no lookup, so it is never repeated after one
+  (`test_send_is_not_repeated_after_an_ambiguous_failure`).
+- M5: `test_only_the_http_module_can_send_a_request` fails if any other
+  module imports an HTTP library, so no call can go around the rule.
 
 ## Known gaps
+
+- The ServiceNow lookup after an unknown outcome assumes a ticket the
+  instance created is visible to the next read. That holds for a single
+  instance database; it has not been tested against a live instance.
+- The Anthropic SDK retries its own calls and is not wrapped. Extraction
+  changes nothing outside the system, so a repeat is safe there anyway.
