@@ -1,6 +1,6 @@
 # M5: Email and ticketing connectors - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M5-REQ-01 to M5-REQ-07
 
 ## Approach

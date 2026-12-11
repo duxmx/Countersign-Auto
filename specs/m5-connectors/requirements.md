@@ -1,6 +1,6 @@
 # M5: Email and ticketing connectors - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R2, JD-Q2, JD-R5
 - **Related ADRs:** ADR-0002, ADR-0006, ADR-0010, ADR-0011 (new)
 
