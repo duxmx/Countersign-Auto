@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M1-T01** `connect()`, `transaction()`, `migrate()` with
+- [x] **M1-T01** `connect()`, `transaction()`, `migrate()` with
       `user_version`; migration 0001 with all three tables, indexes, triggers
       and CHECK constraints; schema tests (M1-REQ-01)
 - [ ] **M1-T02** Audit log: `append_audit()`, `list_audit()`; trigger tests
