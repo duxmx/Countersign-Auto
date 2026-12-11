@@ -5,7 +5,7 @@ completes it.
 
 - [x] **M4-T01** `policy.py`: signals, tiers, floors, `assess()`, rationale
       (M4-REQ-01 to M4-REQ-04)
-- [ ] **M4-T02** `questionnaire.py`: question bank and
+- [x] **M4-T02** `questionnaire.py`: question bank and
       `build_questionnaire()` (M4-REQ-05)
 - [ ] **M4-T03** `docs/risk-policy.md` and the test that keeps it in step
       with the code (M4-REQ-06)
