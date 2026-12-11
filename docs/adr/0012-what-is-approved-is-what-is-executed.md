@@ -22,6 +22,8 @@ single approval.
 
 - An action's kind, payload, request and proposer are fixed once it exists,
   and its decider once set, enforced by a database trigger.
+- An action is never deleted, so a rejected or failed proposal stays as
+  evidence beside its audit entries.
 - The executor sends the stored payload as it is, after validating it
   against the schema for its kind. Nothing is regenerated.
 - Status changes follow one diagram, enforced by a database trigger:

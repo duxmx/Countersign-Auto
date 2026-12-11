@@ -63,6 +63,17 @@ def ingest_request(
     return IngestResult(request, created=True)
 
 
+def list_requests(
+    conn: sqlite3.Connection, status: RequestStatus, *, limit: int = 100
+) -> list[VendorRequest]:
+    """Requests in ``status``, oldest first (served by ix_requests_status)."""
+    rows = conn.execute(
+        "SELECT * FROM vendor_requests WHERE status = ? ORDER BY id LIMIT ?",
+        (RequestStatus(status).value, limit),
+    )
+    return [VendorRequest.from_row(r) for r in rows]
+
+
 def latest_received_at(conn: sqlite3.Connection) -> datetime | None:
     """When the newest stored request was received, or None to fetch all.
 

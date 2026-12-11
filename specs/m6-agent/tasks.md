@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M6-T01** Migration 0005: action lifecycle, transition and content
+- [x] **M6-T01** Migration 0005: action lifecycle, transition and content
       triggers, result columns; claim, finish, resolve and expire in the
       data layer (M6-REQ-02b, M6-REQ-03b, M6-REQ-04, M6-REQ-05)
 - [ ] **M6-T02** Payload schemas and drafts (M6-REQ-01a to M6-REQ-01c,

@@ -229,7 +229,8 @@ def decide(
 def execute(
     conn: sqlite3.Connection, principal: Principal, action_id: int, *, expected_version: int
 ) -> ProposedAction:
-    return _actions.mark_executed(
+    # Claim only, until the executor arrives (M6-T04): records nothing as done.
+    return _actions.claim_action(
         conn, action_id, expected_version=expected_version, actor=principal.name
     )
 

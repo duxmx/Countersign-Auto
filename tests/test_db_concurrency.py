@@ -20,7 +20,8 @@ from countersign.db import (
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 UPDATE = re.compile(r"\bUPDATE\s+\w+\s+SET\b", re.IGNORECASE)
-VERSION_GUARD = re.compile(r"\bWHERE\b[\s\S]*\bversion\s*=\s*\?", re.IGNORECASE)
+# A positional (?) or named (:name) parameter; both bind the caller's version.
+VERSION_GUARD = re.compile(r"\bWHERE\b[\s\S]*\bversion\s*=\s*(\?|:\w+)", re.IGNORECASE)
 
 ROUNDS = 10
 
@@ -160,6 +161,8 @@ def test_every_update_statement_is_version_checked():
         ("UPDATE proposed_actions SET status = 'x' WHERE id = ?", True),
         ("UPDATE proposed_actions SET status = 'x'", True),
         ("UPDATE t SET a = 1 WHERE id = ? AND version = ?", False),
+        ("UPDATE t SET a = 1 WHERE id = :id AND version = :version", False),
+        ("UPDATE t SET version = :version WHERE id = :id", True),
         ("CREATE TRIGGER t BEFORE UPDATE ON audit_log BEGIN SELECT 1; END", False),
     ],
 )
