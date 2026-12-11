@@ -1,6 +1,6 @@
 # M3: Extraction - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-P1, JD-R1, JD-S2
 - **Related ADRs:** ADR-0006, ADR-0007, ADR-0008
 

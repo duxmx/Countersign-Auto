@@ -1,6 +1,6 @@
 # M3: Extraction - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M3-REQ-01 to M3-REQ-08
 
 ## Approach
