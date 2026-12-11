@@ -114,7 +114,7 @@ class Principal:
     updated_at: str
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> Principal:
+    def from_row(cls, row: sqlite3.Row | dict[str, Any]) -> Principal:
         values = dict(row)
         values["active"] = bool(values["active"])
         return cls(**values)

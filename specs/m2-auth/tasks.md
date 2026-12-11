@@ -10,7 +10,7 @@ completes it.
       `require()`; the rule-1 test over every role (M2-REQ-03)
 - [x] **M2-T03** `keys.py` and principal management: bootstrap, create,
       issue, revoke, deactivate; versioned and audited (M2-REQ-01, M2-REQ-06)
-- [ ] **M2-T04** `authenticate()` with uniform refusal and constant-time
+- [x] **M2-T04** `authenticate()` with uniform refusal and constant-time
       comparison (M2-REQ-02)
 - [ ] **M2-T05** `operations.py` with `@requires`; declaration test, the
       operation-by-role matrix, actor test (M2-REQ-04)

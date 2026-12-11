@@ -8,9 +8,10 @@ which has no principal to check: it works only while none exists.
 
 from __future__ import annotations
 
+import hmac
 import sqlite3
 
-from countersign.auth.keys import generate_key, hash_key
+from countersign.auth.keys import generate_key, hash_key, parse_prefix
 from countersign.auth.permissions import Role
 from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
@@ -20,6 +21,42 @@ from countersign.db.models import ApiKey, IssuedKey, Principal
 
 class BootstrapRefused(DataError):
     """Bootstrap was attempted while principals already exist."""
+
+
+class AuthenticationError(Exception):
+    """The key does not identify an active principal.
+
+    One message for every cause, so a caller cannot learn whether a key
+    exists, was revoked, or belongs to someone deactivated.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("invalid API key")
+
+
+def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
+    """The active principal holding ``raw_key``, or AuthenticationError.
+
+    The prefix finds the row; the hash decides. Hashes are compared with
+    ``hmac.compare_digest``, whose time does not depend on where two values
+    first differ, so response timing does not leak the stored hash.
+    """
+    prefix = parse_prefix(raw_key) if isinstance(raw_key, str) else None
+    if prefix is None:
+        raise AuthenticationError()
+    row = conn.execute(
+        "SELECT k.key_hash, k.revoked_at, p.*"
+        " FROM api_keys AS k JOIN principals AS p ON p.id = k.principal_id"
+        " WHERE k.prefix = ?",
+        (prefix,),
+    ).fetchone()
+    if row is None:
+        raise AuthenticationError()
+    matches = hmac.compare_digest(hash_key(raw_key), row["key_hash"])
+    if not matches or row["revoked_at"] is not None or not row["active"]:
+        raise AuthenticationError()
+    values = {k: row[k] for k in row.keys() if k not in ("key_hash", "revoked_at")}
+    return Principal.from_row(values)
 
 
 def get_principal(conn: sqlite3.Connection, principal_id: int) -> Principal:
