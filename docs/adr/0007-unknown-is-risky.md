@@ -27,8 +27,13 @@ to the requester. Some vendors are over-tiered until clarified.
   fields, so no extractor can claim completeness. Tests:
   `test_empty_facts_are_all_unknown`, `test_an_extractor_cannot_claim_completeness`,
   `test_conflicting_hosting_is_unknown`.
-- Planned in M4: `test_unknown_classification_scores_above_public`,
-  `test_incomplete_intake_raises_score`.
+- M4: unknown data scores like confidential, unknown access like write,
+  unknown hosting like vendor cloud, an unnamed vendor adds points, and each
+  missing field adds points and a clarifying question to the requester.
+  Tests: `test_unknown_classification_scores_above_public`,
+  `test_unknown_access_and_hosting_are_not_scored_as_safe`,
+  `test_incomplete_intake_raises_score`, `test_a_vague_request_is_critical`,
+  `test_every_missing_field_gets_a_clarifying_question`.
 
 ## Known gaps
 

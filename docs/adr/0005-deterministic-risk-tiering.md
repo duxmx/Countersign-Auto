@@ -22,9 +22,17 @@ by hand. In return, tiers are testable, explainable and stable.
 
 ## Enforced by
 
-- Planned in M4: tier boundary tests, and a test that the rationale names
-  every contributing signal.
+- M4: `assess()` in `src/countersign/risk/policy.py` is a pure function of
+  the facts, with fixed weights, tier thresholds and floor rules; every
+  assessment records `POLICY_VERSION`. Tests: `test_tier_boundaries` (each
+  edge), `test_rationale_names_every_contributing_signal` (points add up to
+  the score), `test_same_facts_same_assessment`, the floor tests, and
+  `test_sample_emails_get_their_expected_tiers` against hand-computed tiers.
+  `test_policy_document_matches_the_code` keeps `docs/risk-policy.md` in step.
 
 ## Known gaps
 
-None yet.
+- The weights are judgement, not calibrated against real incidents; the
+  policy document says so.
+- A tier is only as good as the facts. A wrong but confident category from
+  extraction gives a wrong tier; only unknowns are handled.

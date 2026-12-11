@@ -12,4 +12,4 @@ completes it.
 - [x] **M4-T04** Sample-set tiers (M4-REQ-08)
 - [x] **M4-T05** Migration 0004, storage, `request.assess` permission and the
       `assess` operation (M4-REQ-07)
-- [ ] **M4-T06** Docs: ADR-0005 and ADR-0007 evidence, traceability, README
+- [x] **M4-T06** Docs: ADR-0005 and ADR-0007 evidence, traceability, README
