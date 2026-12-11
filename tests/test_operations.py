@@ -14,7 +14,10 @@ from countersign.db import (
     list_audit,
     propose_action,
 )
+from countersign.extraction import VendorFacts
+from countersign.extraction.facts import Extraction
 from countersign.extraction.heuristic import HeuristicExtractor
+from countersign.extraction.store import record_extraction
 
 PUBLIC_OPERATIONS = {
     name: fn
@@ -38,6 +41,13 @@ def _request(db):
         received_at="2026-12-11T09:00:00+00:00",
         actor="agent-1",
     ).request
+
+
+def _extracted(db):
+    request_id = _request(db).id
+    record = Extraction(facts=VendorFacts(vendor_name="Acme"), extractor="heuristic")
+    record_extraction(db, request_id, record, actor="agent-1")
+    return request_id
 
 
 def _pending(db):
@@ -68,6 +78,7 @@ SETUPS = {
     ),
     "propose": lambda db, p: ((), {"request_id": _request(db).id, "kind": "k", "payload": {}}),
     "extract": lambda db, p: ((_request(db).id,), {"extractor": HeuristicExtractor()}),
+    "assess": lambda db, p: ((_extracted(db),), {}),
     "decide": lambda db, p: (
         (_pending(db).id,),
         {"expected_version": 1, "decision": ActionStatus.REJECTED},

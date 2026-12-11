@@ -30,6 +30,7 @@ class Role(StrEnum):
 class Permission(StrEnum):
     REQUEST_INGEST = "request.ingest"
     REQUEST_EXTRACT = "request.extract"
+    REQUEST_ASSESS = "request.assess"
     ACTION_PROPOSE = "action.propose"
     ACTION_DECIDE = "action.decide"
     ACTION_EXECUTE = "action.execute"
@@ -46,6 +47,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = MappingProxyType(
             {
                 Permission.REQUEST_INGEST,
                 Permission.REQUEST_EXTRACT,
+                Permission.REQUEST_ASSESS,
                 Permission.ACTION_PROPOSE,
                 Permission.ACTION_EXECUTE,
                 Permission.QUEUE_VIEW,

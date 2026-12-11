@@ -47,13 +47,21 @@ def record_extraction(
 
 
 def latest_extraction(conn: sqlite3.Connection, request_id: int) -> Extraction | None:
+    found = latest_extraction_with_id(conn, request_id)
+    return found[1] if found else None
+
+
+def latest_extraction_with_id(
+    conn: sqlite3.Connection, request_id: int
+) -> tuple[int, Extraction] | None:
+    """The newest extraction and its row id, which an assessment cites."""
     row = conn.execute(
         "SELECT * FROM extractions WHERE request_id = ? ORDER BY id DESC LIMIT 1",
         (request_id,),
     ).fetchone()
     if row is None:
         return None
-    return Extraction(
+    return row["id"], Extraction(
         facts=VendorFacts.model_validate_json(row["facts"]),
         extractor=row["extractor"],
         model=row["model"],

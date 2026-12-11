@@ -53,14 +53,14 @@ JD-xx (posting line)
 | ID | Status | Evidence | Milestone |
 |---|---|---|---|
 | JD-S1 | planned | | M7 |
-| JD-S2 | partial | extraction into a validated schema (`src/countersign/extraction/`); questionnaires (M4) and coordination (M6) to come | M3, M4, M6 |
+| JD-S2 | partial | extraction into a validated schema (`src/countersign/extraction/`); questionnaires generated per tier and facts (`src/countersign/risk/questionnaire.py`); coordination and status monitoring (M6) to come | M3, M4, M6 |
 | JD-S3 | partial | approval is a separate permission no proposing role holds (`auth/permissions.py`), self-approval refused (`test_proposer_cannot_approve_own_proposal_even_with_both_permissions`); the dashboard is M8 | M2, M8 |
-| JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); database operations validated by `tests/test_db_*.py`; email extraction validated against 12 labelled synthetic emails (`tests/data/sample_emails.json`, `test_heuristic_matches_every_label`); questionnaire logic still to come | every milestone |
+| JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); database operations validated by `tests/test_db_*.py`; email extraction validated against 12 labelled synthetic emails (`tests/data/sample_emails.json`, `test_heuristic_matches_every_label`); questionnaire logic validated by `tests/test_risk_questionnaire.py`, and every sample email scored end to end against hand-computed tiers (`test_sample_emails_get_their_expected_tiers`) | every milestone |
 | JD-R2 | planned | | M5 |
 | JD-R3 | planned | | M8 |
 | JD-R4 | done | `src/countersign/db/`: indexed approval queue (`test_queue_query_uses_index_without_sort`), version-checked concurrent writes (`test_two_reviewers_race_and_exactly_one_wins`), idempotent ingestion | M1 |
 | JD-R5 | partial | configuration with safe defaults (`config.py`), CI; authentication with hashed API keys and permission-guarded operations (`src/countersign/auth/`, `operations.py`, `test_operation_matrix`); error handling and logging still to come | M2, M5 |
-| JD-R6 | partial | README, `CLAUDE.md`, ADRs; architecture, deployment and user docs to come | M5 onward |
+| JD-R6 | partial | README, `CLAUDE.md`, ADRs, `docs/risk-policy.md`; architecture, deployment and user docs to come | M5 onward |
 | JD-Q1 | in progress | `src/countersign/db/`: dataclasses, enums, context managers, typed functions | every milestone |
 | JD-Q2 | planned | | M5 (consume), M9 (serve) |
 | JD-Q3 | done | `src/countersign/db/migrations/0001_initial.sql` (keys, constraints, indexes, triggers), raw SQL in `src/countersign/db/`, `EXPLAIN QUERY PLAN` test | M1 |
@@ -69,5 +69,5 @@ JD-xx (posting line)
 | JD-P1 | partial | Claude extractor with structured outputs, refusal handling and a narrow fallback (`extraction/llm.py`, `extraction/pipeline.py`); tested with a stubbed client, not against the live API | M3 |
 | JD-P2 | planned | | M7 (MCP), later agent framework milestone |
 | JD-P3 | planned | | M8, M9 |
-| JD-P4 | partial | separation of duties (ADR-0001, ADR-0010), append-only audit trail (ADR-0004); risk policy is M4 | M2, M4, ADRs |
+| JD-P4 | done | separation of duties (ADR-0001, ADR-0010), append-only audit trail (ADR-0004), deterministic vendor risk policy with written rationale (ADR-0005, ADR-0007, `docs/risk-policy.md`) | M2, M4, ADRs |
 | JD-P5 | in progress | `results.md` per milestone records where plans changed | every milestone |

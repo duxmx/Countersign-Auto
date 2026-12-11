@@ -26,7 +26,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M1 Data layer: schema, idempotent ingestion, version-checked writes, append-only audit log | done |
 | M2 Auth and permissions: hashed API keys, roles, guarded operations | done |
 | M3 Extraction: one validated schema, rule-based and Claude extractors, vendor-name grounding | done |
-| M4 Risk policy and questionnaires | planned |
+| M4 Risk policy and questionnaires: explainable, versioned tiers; questionnaires scaled to tier | done |
 | M5 Email and ticketing connectors | planned |
 | M6 Agent orchestration and approval gate | planned |
 | M7 MCP server | planned |
@@ -40,7 +40,7 @@ code that implements them:
 
 - No one, including the agent, can approve their own proposal.
 - Risk tiers come from explicit rules that explain themselves, not from a
-  language model.
+  language model. The policy is written out in `docs/risk-policy.md`.
 - Missing information counts as risk, not as safety.
 - The database itself rejects any edit or deletion of an audit log entry.
 - Everything runs and is tested with no credentials at all.
