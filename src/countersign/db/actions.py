@@ -99,6 +99,18 @@ def list_actions(
     ]
 
 
+def executed_tickets_on_open_requests(conn: sqlite3.Connection) -> list[ProposedAction]:
+    """Executed ticket actions whose request is still in review: the
+    tickets whose status the agent should check."""
+    rows = conn.execute(
+        "SELECT a.* FROM proposed_actions AS a"
+        " JOIN vendor_requests AS r ON r.id = a.request_id"
+        " WHERE a.status = 'executed' AND a.kind = 'create_ticket' AND r.status = 'in_review'"
+        " ORDER BY a.id"
+    )
+    return [ProposedAction.from_row(r) for r in rows]
+
+
 def get_action(conn: sqlite3.Connection, action_id: int) -> ProposedAction:
     row = conn.execute("SELECT * FROM proposed_actions WHERE id = ?", (action_id,)).fetchone()
     if row is None:

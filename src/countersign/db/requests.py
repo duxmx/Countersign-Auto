@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import UTC, datetime
+from typing import Any
 
 from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
@@ -113,8 +114,11 @@ def set_request_status(
     expected_version: int,
     status: RequestStatus,
     actor: str,
+    reason: dict[str, Any] | None = None,
 ) -> VendorRequest:
     """Move a request to ``status`` if it is still at ``expected_version``.
+
+    ``reason`` is added to the audit entry, to say what prompted the change.
 
     Raises ConflictError if someone changed it since the caller read it, and
     NotFoundError if it does not exist.
@@ -143,6 +147,6 @@ def set_request_status(
             action="request.status_changed",
             entity_type=ENTITY,
             entity_id=request_id,
-            detail={"status": status.value, "version": request.version},
+            detail={"status": status.value, "version": request.version, **(reason or {})},
         )
     return request

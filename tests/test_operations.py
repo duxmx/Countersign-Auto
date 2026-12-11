@@ -135,6 +135,7 @@ SETUPS = {
     ),
     "resolve": lambda db, p: ((_unknown(db).id,), {"expected_version": 4, "happened": True}),
     "recover_stale": lambda db, p: ((), {}),
+    "track": lambda db, p: ((), {"tickets": MockTicketSystem()}),
     "view_queue": lambda db, p: ((), {}),
     "view_audit": lambda db, p: ((), {}),
     "create_principal": lambda db, p: ((), {"name": "new-one", "role": Role.AUDITOR}),

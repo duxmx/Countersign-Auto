@@ -28,9 +28,10 @@ from typing import Any, TypeVar
 from countersign.agent.drafts import draft_email, draft_ticket
 from countersign.agent.executor import execute_action
 from countersign.agent.payloads import ActionKind, parse_payload
+from countersign.agent.tracking import TrackReport, track_tickets
 from countersign.auth import principals as _principals
 from countersign.auth.permissions import Permission, PermissionDenied, Role, require
-from countersign.connectors import Mailbox, RejectedMessage
+from countersign.connectors import Mailbox, RejectedMessage, TicketSystem
 from countersign.connectors.registry import Connectors
 from countersign.db import actions as _actions
 from countersign.db import audit as _audit
@@ -363,6 +364,13 @@ def recover_stale(
     return _actions.expire_claims(
         conn, claimed_before=cutoff.isoformat(timespec="microseconds"), actor=principal.name
     )
+
+
+@requires(Permission.REQUEST_TRACK)
+def track(conn: sqlite3.Connection, principal: Principal, *, tickets: TicketSystem) -> TrackReport:
+    """Read each filed ticket on an open request, and close the request when
+    its ticket is resolved, closed or cancelled (M6-REQ-06)."""
+    return track_tickets(conn, tickets, actor=principal.name)
 
 
 @requires(Permission.QUEUE_VIEW)
