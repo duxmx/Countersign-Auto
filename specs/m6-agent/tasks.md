@@ -13,7 +13,7 @@ completes it.
 - [x] **M6-T04** Executor: `execute`, `resolve`, `recover_stale`
       (M6-REQ-02c, M6-REQ-03a, M6-REQ-04, M6-REQ-05)
 - [x] **M6-T05** Tracking and the `request.track` permission (M6-REQ-06)
-- [ ] **M6-T06** Runner and the end-to-end sample run (M6-REQ-07)
+- [x] **M6-T06** Runner and the end-to-end sample run (M6-REQ-07)
 - [ ] **M6-T07** Entry point (M6-REQ-08)
 - [ ] **M6-T08** Docs: ADR-0012, ADR-0001 and ADR-0002 evidence,
       traceability, README
