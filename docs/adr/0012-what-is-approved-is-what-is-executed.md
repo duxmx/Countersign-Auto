@@ -44,8 +44,31 @@ the status rules into the database.
 
 ## Enforced by
 
-- Planned in M6: raw-SQL tests of both triggers,
+- M6: migration `0005_execution.sql` adds three triggers on
+  `proposed_actions`. Raw-SQL tests in `tests/test_db_execution.py`:
+  `test_the_database_refuses_transitions_outside_the_lifecycle`,
+  `test_what_was_proposed_cannot_change`, `test_who_decided_cannot_change`,
+  `test_an_action_is_never_deleted`, `test_an_executing_action_names_its_claimant`.
+- M6, content: `operations.propose` stores the validated form of a payload
+  and the executor sends it unchanged (`src/countersign/agent/executor.py`).
+  Tests: `test_propose_stores_the_validated_form`,
   `test_executor_sends_the_approved_payload_verbatim`,
-  `test_two_executors_one_send`, `test_a_stale_claim_becomes_unknown`.
+  `test_a_payload_that_no_longer_fits_fails_without_calling_out`.
+- M6, at most once: the claim before the call
+  (`test_two_executors_one_send`, `test_a_released_ticket_is_not_filed_twice`,
+  `test_each_approved_action_is_sent_once`); an ambiguous failure or a stale
+  claim becomes unknown, and only a person settles it
+  (`test_each_connector_error_leads_to_its_status`,
+  `test_our_own_bug_leaves_the_claim_for_recovery`,
+  `test_a_stale_claim_becomes_unknown`, `test_a_person_settles_an_unknown_outcome`).
 
 ## Known gaps
+
+- Mail has no idempotency key at the provider. An email whose send is
+  unknown may or may not have gone; the reviewer has to check the sent
+  folder before settling it. Tickets carry their action ID as a correlation
+  ID, so ServiceNow can be asked.
+- The triggers bind anything that goes through SQLite, not someone who can
+  replace the database file. That is the same boundary as ADR-0004.
+- Until the dashboard (M8), a person settles an unknown action through
+  `operations.resolve`, not through a screen.

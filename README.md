@@ -28,7 +28,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M3 Extraction: one validated schema, rule-based and Claude extractors, vendor-name grounding | done |
 | M4 Risk policy and questionnaires: explainable, versioned tiers; questionnaires scaled to tier | done |
 | M5 Email and ticketing connectors: Microsoft Graph and ServiceNow behind mocks, safe retries, JSON logging | done |
-| M6 Agent orchestration and approval gate | planned |
+| M6 Agent orchestration and approval gate: poll, plan, execute only what was approved, track tickets to closure | done |
 | M7 MCP server | planned |
 | M8 Dashboard | planned |
 | M9 REST API | planned |
@@ -87,6 +87,29 @@ are handled.
 tested against in-memory emulators written from the public API
 documentation, which check every request's shape and drive every failure
 path, but cannot catch a misreading the emulator shares.
+
+### Running the agent
+
+Countersign runs from source, so the commands below need `src` on the path
+(`PYTHONPATH=src` in bash, `$env:PYTHONPATH = "src"` in PowerShell).
+
+```bash
+python -m countersign init --with-demo-principals   # prints each key once
+export COUNTERSIGN_AGENT_API_KEY=<the agent key>     # PowerShell: $env:COUNTERSIGN_AGENT_API_KEY = "..."
+python -m countersign agent --once                  # or --interval 60
+```
+
+Each run polls the mailbox, plans every new request into a questionnaire
+email and a ticket for a reviewer to approve, executes what was approved,
+and closes requests whose tickets are finished. It prints a JSON summary of
+the run and logs as JSON to stderr.
+
+**What you can see today is limited.** With no connectors configured, the
+mailbox and ticketing system are in-memory mocks that start empty and are
+lost when the process exits, so a run finds nothing to do. Approving
+happens through the operations layer until the dashboard (M8). The whole
+workflow, from the twelve sample emails to closed requests, runs in
+`tests/test_agent_run.py`.
 
 ## How it is built
 
