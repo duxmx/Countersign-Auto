@@ -1,6 +1,6 @@
 # M0: Foundation - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R1, JD-R5, JD-R6, JD-Q4, JD-Q5
 - **Related ADRs:** ADR-0001 to ADR-0009 (written in this milestone)
 

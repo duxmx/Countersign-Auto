@@ -55,12 +55,12 @@ JD-xx (posting line)
 | JD-S1 | planned | | M7 |
 | JD-S2 | planned | | M3, M4, M6 |
 | JD-S3 | planned | | M2, M8 |
-| JD-R1 | planned | | every milestone; CI from M0 |
+| JD-R1 | partial | CI runs the suite on every push (`.github/workflows/ci.yml`); no product components to validate yet | every milestone |
 | JD-R2 | planned | | M5 |
 | JD-R3 | planned | | M8 |
 | JD-R4 | planned | | M1 |
-| JD-R5 | planned | | M0 (config, CI), M2 (auth), M5 (retry, logging) |
-| JD-R6 | planned | | M0 onward |
+| JD-R5 | partial | configuration with safe defaults (`config.py`), CI; auth, error handling and logging still to come | M2, M5 |
+| JD-R6 | partial | README, `CLAUDE.md`, ADRs; architecture, deployment and user docs to come | M5 onward |
 | JD-Q1 | planned | | every milestone |
 | JD-Q2 | planned | | M5 (consume), M9 (serve) |
 | JD-Q3 | planned | | M1 |

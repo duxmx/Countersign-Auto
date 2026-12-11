@@ -22,7 +22,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 
 | Milestone | Status |
 |---|---|
-| M0 Foundation: skeleton, configuration, CI, decision records | in progress |
+| M0 Foundation: skeleton, configuration, CI, decision records | done |
 | M1 Data layer | planned |
 | M2 Auth and permissions | planned |
 | M3 Extraction | planned |

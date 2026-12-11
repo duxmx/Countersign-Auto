@@ -11,4 +11,5 @@ completes it.
 - [x] **M0-T04** ADR process and ADR-0001 to ADR-0009 (M0-REQ-05)
 - [x] **M0-T05** README, `CLAUDE.md`, pull request template (M0-REQ-06)
 - [ ] **M0-T06** Manual, on GitHub: protect `main` and require the CI checks
-      before merge
+      before merge. Deferred: needs a public repository or a paid plan; see
+      results.md

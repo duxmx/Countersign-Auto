@@ -1,6 +1,6 @@
 # M0: Foundation - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M0-REQ-01 to M0-REQ-06
 
 ## Approach
