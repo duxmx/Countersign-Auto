@@ -16,7 +16,7 @@ completes it.
       recovery (M5-REQ-03e, M5-REQ-06a, M5-REQ-06c)
 - [x] **M5-T06** Graph connector and emulator, with token cache and
       pagination (M5-REQ-06b, M5-REQ-06c)
-- [ ] **M5-T07** Registry and credential variables (M5-REQ-02)
+- [x] **M5-T07** Registry and credential variables (M5-REQ-02)
 - [ ] **M5-T08** `poll_inbox` operation (M5-REQ-07)
 - [ ] **M5-T09** Docs: ADR-0011, ADR-0002, ADR-0006 and ADR-0010 evidence,
       traceability, README (M5-REQ-06d)

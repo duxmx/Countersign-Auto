@@ -48,6 +48,10 @@ M = TypeVar("M", bound=BaseModel)
 # The service did not act on the request: safe to repeat even a change.
 NOT_ACTED_ON = frozenset({429, 503})
 
+# Re-exported so other modules can name the type without importing the
+# HTTP library, which only this module may do.
+Transport = httpx2.BaseTransport
+
 DEFAULT_TIMEOUT = httpx2.Timeout(15.0, connect=5.0)
 USER_AGENT = "countersign"
 
