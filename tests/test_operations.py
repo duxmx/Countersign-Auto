@@ -1,0 +1,178 @@
+"""The guarded operations layer: who may do what (M2-REQ-04)."""
+
+import dataclasses
+import inspect
+
+import pytest
+
+from countersign import operations as ops
+from countersign.auth import ROLE_PERMISSIONS, PermissionDenied, Role
+from countersign.db import (
+    ActionStatus,
+    decide_action,
+    ingest_request,
+    list_audit,
+    propose_action,
+)
+
+PUBLIC_OPERATIONS = {
+    name: fn
+    for name, fn in inspect.getmembers(ops, inspect.isfunction)
+    if not name.startswith("_") and fn.__module__ == ops.__name__ and name != "requires"
+}
+
+
+def _dump(db):
+    tables = [r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    return {t: [tuple(r) for r in db.execute(f"SELECT * FROM {t} ORDER BY rowid")] for t in tables}
+
+
+def _request(db):
+    return ingest_request(
+        db,
+        source_message_id="<ops@example.com>",
+        sender="s@example.com",
+        subject="s",
+        body="b",
+        received_at="2026-12-11T09:00:00+00:00",
+        actor="agent-1",
+    ).request
+
+
+def _pending(db):
+    return propose_action(
+        db, request_id=_request(db).id, kind="create_ticket", payload={}, proposed_by="agent-1"
+    )
+
+
+def _approved(db):
+    action = _pending(db)
+    return decide_action(
+        db, action.id, expected_version=1, decision=ActionStatus.APPROVED, decided_by="reviewer-1"
+    )
+
+
+# Per operation: arguments after (conn, principal) that make the call succeed
+# when the role is allowed. Built fresh for each test.
+SETUPS = {
+    "ingest": lambda db, p: (
+        (),
+        {
+            "source_message_id": "<new@example.com>",
+            "sender": "s@example.com",
+            "subject": "s",
+            "body": "b",
+            "received_at": "2026-12-11T09:00:00+00:00",
+        },
+    ),
+    "propose": lambda db, p: ((), {"request_id": _request(db).id, "kind": "k", "payload": {}}),
+    "decide": lambda db, p: (
+        (_pending(db).id,),
+        {"expected_version": 1, "decision": ActionStatus.REJECTED},
+    ),
+    "execute": lambda db, p: ((_approved(db).id,), {"expected_version": 2}),
+    "view_queue": lambda db, p: ((), {}),
+    "view_audit": lambda db, p: ((), {}),
+    "create_principal": lambda db, p: ((), {"name": "new-one", "role": Role.AUDITOR}),
+    "issue_key": lambda db, p: ((p["auditor"].principal.id,), {}),
+    "revoke_key": lambda db, p: (
+        (p["auditor"].key.id,),
+        {"expected_version": p["auditor"].key.version},
+    ),
+    "deactivate_principal": lambda db, p: (
+        (p["auditor"].principal.id,),
+        {"expected_version": p["auditor"].principal.version},
+    ),
+}
+
+
+def test_every_operation_declares_a_permission():
+    """Covers: M2-REQ-04a, M2-REQ-04b"""
+    assert PUBLIC_OPERATIONS, "found no operations to check"
+    undeclared = [
+        n for n, fn in PUBLIC_OPERATIONS.items() if not hasattr(fn, "required_permission")
+    ]
+    assert undeclared == []
+
+
+def test_every_operation_has_a_matrix_case():
+    """A new operation cannot slip past the matrix below.
+
+    Covers: M2-REQ-04c
+    """
+    assert set(SETUPS) == set(PUBLIC_OPERATIONS)
+
+
+def test_no_operation_accepts_an_actor():
+    """The actor is always the authenticated principal.
+
+    Covers: M2-REQ-04d
+    """
+    for name, fn in PUBLIC_OPERATIONS.items():
+        params = inspect.signature(fn).parameters
+        assert not {"actor", "proposed_by", "decided_by"} & set(params), name
+
+
+@pytest.mark.parametrize("role", list(Role))
+@pytest.mark.parametrize("operation", sorted(SETUPS))
+def test_operation_matrix(db, principals, operation, role):
+    """Every operation by every role: allowed exactly where the table says,
+    and a refusal writes nothing.
+
+    Covers: M2-REQ-04c, ADR-0001
+    """
+    fn = PUBLIC_OPERATIONS[operation]
+    args, kwargs = SETUPS[operation](db, principals)
+    caller = principals[role.value].principal
+    allowed = fn.required_permission in ROLE_PERMISSIONS[role]
+    if allowed:
+        fn(db, caller, *args, **kwargs)
+    else:
+        before = _dump(db)
+        with pytest.raises(PermissionDenied):
+            fn(db, caller, *args, **kwargs)
+        assert _dump(db) == before
+
+
+def test_operations_record_the_principal_as_actor(db, principals):
+    """Covers: M2-REQ-04d"""
+    agent = principals["agent"].principal
+    request = ops.ingest(
+        db,
+        agent,
+        source_message_id="<actor@example.com>",
+        sender="s@example.com",
+        subject="s",
+        body="b",
+        received_at="t",
+    ).request
+    action = ops.propose(db, agent, request_id=request.id, kind="k", payload={})
+    assert action.proposed_by == agent.name
+    assert list_audit(db, entity_type="action", entity_id=action.id)[0].actor == agent.name
+
+
+def test_a_forged_role_is_ignored(db, principals):
+    """A hand-built Principal claiming admin is judged by its stored role.
+
+    Covers: M2-REQ-04c
+    """
+    agent = principals["agent"].principal
+    forged = dataclasses.replace(agent, role="admin")
+    with pytest.raises(PermissionDenied):
+        ops.create_principal(db, forged, name="sneaky", role=Role.ADMIN)
+
+
+def test_a_forged_name_is_refused(db, principals):
+    """Covers: M2-REQ-04d"""
+    reviewer = principals["reviewer"].principal
+    with pytest.raises(PermissionDenied):
+        ops.view_queue(db, dataclasses.replace(reviewer, name="someone-else"))
+
+
+def test_a_principal_deactivated_after_login_is_refused(db, principals):
+    """Covers: M2-REQ-04c, M2-REQ-06"""
+    reviewer = principals["reviewer"].principal
+    admin = principals["admin"].principal
+    ops.deactivate_principal(db, admin, reviewer.id, expected_version=reviewer.version)
+    with pytest.raises(PermissionDenied):
+        ops.view_queue(db, reviewer)  # the stale object still says active

@@ -1,0 +1,184 @@
+"""The authorized way in: one guarded function per use case (M2-REQ-04).
+
+Every public function here is decorated with ``@requires(<permission>)``.
+The decorator checks the permission table before the body runs, and the
+body records the authenticated principal's name as the actor, so a caller
+can neither skip the check nor claim to be someone else. A test fails if a
+public function here declares no permission.
+
+The guard trusts the database, not the ``Principal`` object it is handed:
+it re-reads the principal's role and active flag by id, so a hand-built
+object claiming ``admin`` gets its real role, and a principal deactivated
+after authenticating is refused on its next call.
+
+Dashboard (M8), MCP server (M7) and REST API (M9) call these, never the
+data layer directly.
+"""
+
+from __future__ import annotations
+
+import functools
+import sqlite3
+from collections.abc import Callable
+from typing import Any, TypeVar
+
+from countersign.auth import principals as _principals
+from countersign.auth.permissions import Permission, PermissionDenied, Role, require
+from countersign.db import actions as _actions
+from countersign.db import audit as _audit
+from countersign.db import requests as _requests
+from countersign.db.errors import NotFoundError
+from countersign.db.models import (
+    ActionStatus,
+    ApiKey,
+    AuditEntry,
+    IngestResult,
+    IssuedKey,
+    Principal,
+    ProposedAction,
+)
+
+R = TypeVar("R")
+
+
+def requires(permission: Permission) -> Callable[[Callable[..., R]], Callable[..., R]]:
+    """Guard an operation with ``permission``; the first two arguments of the
+    operation must be the connection and the acting principal."""
+
+    def decorate(fn: Callable[..., R]) -> Callable[..., R]:
+        @functools.wraps(fn)
+        def guarded(conn: sqlite3.Connection, principal: Principal, *args: Any, **kwargs: Any) -> R:
+            try:
+                current = _principals.get_principal(conn, principal.id)
+            except NotFoundError:
+                raise PermissionDenied(principal.name, permission) from None
+            if current.name != principal.name:
+                raise PermissionDenied(principal.name, permission)
+            require(current, permission)
+            return fn(conn, current, *args, **kwargs)
+
+        guarded.required_permission = permission  # type: ignore[attr-defined]
+        return guarded
+
+    return decorate
+
+
+# Requests and actions ---------------------------------------------------------
+
+
+@requires(Permission.REQUEST_INGEST)
+def ingest(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    *,
+    source_message_id: str,
+    sender: str,
+    subject: str,
+    body: str,
+    received_at: str,
+) -> IngestResult:
+    return _requests.ingest_request(
+        conn,
+        source_message_id=source_message_id,
+        sender=sender,
+        subject=subject,
+        body=body,
+        received_at=received_at,
+        actor=principal.name,
+    )
+
+
+@requires(Permission.ACTION_PROPOSE)
+def propose(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    *,
+    request_id: int,
+    kind: str,
+    payload: dict[str, Any],
+) -> ProposedAction:
+    return _actions.propose_action(
+        conn, request_id=request_id, kind=kind, payload=payload, proposed_by=principal.name
+    )
+
+
+@requires(Permission.ACTION_DECIDE)
+def decide(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    action_id: int,
+    *,
+    expected_version: int,
+    decision: ActionStatus,
+    note: str | None = None,
+) -> ProposedAction:
+    """Approve or reject. A principal deciding its own proposal is refused by
+    the database whatever its role (ADR-0001 rule 2)."""
+    return _actions.decide_action(
+        conn,
+        action_id,
+        expected_version=expected_version,
+        decision=decision,
+        decided_by=principal.name,
+        note=note,
+    )
+
+
+@requires(Permission.ACTION_EXECUTE)
+def execute(
+    conn: sqlite3.Connection, principal: Principal, action_id: int, *, expected_version: int
+) -> ProposedAction:
+    return _actions.mark_executed(
+        conn, action_id, expected_version=expected_version, actor=principal.name
+    )
+
+
+@requires(Permission.QUEUE_VIEW)
+def view_queue(
+    conn: sqlite3.Connection, principal: Principal, *, limit: int = 100
+) -> list[ProposedAction]:
+    return _actions.list_pending_actions(conn, limit=limit)
+
+
+@requires(Permission.AUDIT_VIEW)
+def view_audit(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    *,
+    entity_type: str | None = None,
+    entity_id: int | None = None,
+) -> list[AuditEntry]:
+    return _audit.list_audit(conn, entity_type=entity_type, entity_id=entity_id)
+
+
+# Principals and keys ----------------------------------------------------------
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def create_principal(
+    conn: sqlite3.Connection, principal: Principal, *, name: str, role: Role
+) -> Principal:
+    return _principals.create_principal(conn, name=name, role=role, actor=principal.name)
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def issue_key(conn: sqlite3.Connection, principal: Principal, principal_id: int) -> IssuedKey:
+    return _principals.issue_key(conn, principal_id, actor=principal.name)
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def revoke_key(
+    conn: sqlite3.Connection, principal: Principal, key_id: int, *, expected_version: int
+) -> ApiKey:
+    return _principals.revoke_key(
+        conn, key_id, expected_version=expected_version, actor=principal.name
+    )
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def deactivate_principal(
+    conn: sqlite3.Connection, principal: Principal, principal_id: int, *, expected_version: int
+) -> Principal:
+    return _principals.deactivate_principal(
+        conn, principal_id, expected_version=expected_version, actor=principal.name
+    )
