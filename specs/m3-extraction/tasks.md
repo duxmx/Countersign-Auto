@@ -10,7 +10,7 @@ completes it.
       (M3-REQ-02, M3-REQ-07)
 - [x] **M3-T04** Settings and credential registration; LLM extractor with a
       fake client; adds anthropic (M3-REQ-03, M3-REQ-06)
-- [ ] **M3-T05** `FallbackExtractor` and `build_extractor` (M3-REQ-05,
+- [x] **M3-T05** `FallbackExtractor` and `build_extractor` (M3-REQ-05,
       M3-REQ-06b)
 - [ ] **M3-T06** Migration 0003, extraction storage, `request.extract`
       permission and the `extract` operation (M3-REQ-08)
