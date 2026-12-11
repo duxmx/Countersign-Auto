@@ -32,9 +32,9 @@ CREATE TABLE proposed_actions (
     created_at    TEXT    NOT NULL,
     updated_at    TEXT    NOT NULL,
     -- ADR-0001: the floor under the permission checks. Holds even for raw SQL.
-    CHECK (decided_by IS NULL OR decided_by <> proposed_by),
+    CONSTRAINT no_self_approval CHECK (decided_by IS NULL OR decided_by <> proposed_by),
     -- A pending action carries no decision; any other status carries one.
-    CHECK (
+    CONSTRAINT decision_matches_status CHECK (
         (status = 'pending' AND decided_by IS NULL AND decided_at IS NULL)
         OR (status <> 'pending' AND decided_by IS NOT NULL AND decided_at IS NOT NULL)
     )

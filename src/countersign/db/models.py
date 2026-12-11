@@ -75,3 +75,26 @@ class IngestResult:
 
     request: VendorRequest
     created: bool
+
+
+@dataclass(frozen=True)
+class ProposedAction:
+    id: int
+    request_id: int
+    kind: str
+    payload: dict[str, Any]
+    status: ActionStatus
+    proposed_by: str
+    decided_by: str | None
+    decided_at: str | None
+    decision_note: str | None
+    version: int
+    created_at: str
+    updated_at: str
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> ProposedAction:
+        values = dict(row)
+        values["status"] = ActionStatus(values["status"])
+        values["payload"] = json.loads(values["payload"])
+        return cls(**values)

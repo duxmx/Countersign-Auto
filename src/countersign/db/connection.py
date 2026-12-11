@@ -117,10 +117,12 @@ def raise_for_unmatched_update(
     """Explain why a version-checked UPDATE matched no row, by raising.
 
     Called only after an UPDATE changed nothing: the row is either missing
-    (NotFoundError) or no longer in the state the caller read (ConflictError).
+    (NotFoundError) or no longer in the state the caller read (ConflictError):
+    a newer version, or the same version in a status the change does not
+    allow, such as executing an action that was never approved.
     ``table`` is always a constant from this package, never caller input.
     """
-    row = conn.execute(f"SELECT version FROM {table} WHERE id = ?", (entity_id,)).fetchone()
+    row = conn.execute(f"SELECT version, status FROM {table} WHERE id = ?", (entity_id,)).fetchone()
     if row is None:
         raise NotFoundError(entity_type, entity_id)
-    raise ConflictError(entity_type, entity_id, expected_version, row["version"])
+    raise ConflictError(entity_type, entity_id, expected_version, row["version"], row["status"])

@@ -37,13 +37,33 @@ class ConflictError(DataError):
     """
 
     def __init__(
-        self, entity_type: str, entity_id: int, expected_version: int, current_version: int
+        self,
+        entity_type: str,
+        entity_id: int,
+        expected_version: int,
+        current_version: int,
+        current_status: str | None = None,
     ) -> None:
-        super().__init__(
-            f"{entity_type} {entity_id} was at version {current_version}, "
-            f"not the expected {expected_version}"
-        )
+        if current_version != expected_version:
+            reason = f"is at version {current_version}, not the expected {expected_version}"
+        else:
+            reason = f"is {current_status}, which does not allow this change"
+        super().__init__(f"{entity_type} {entity_id} {reason}")
         self.entity_type = entity_type
         self.entity_id = entity_id
         self.expected_version = expected_version
         self.current_version = current_version
+        self.current_status = current_status
+
+
+class SelfApprovalError(DataError):
+    """A principal tried to decide its own proposal (ADR-0001).
+
+    Raised from the database's ``no_self_approval`` constraint, which holds
+    even when the permission checks above it are wrong.
+    """
+
+    def __init__(self, action_id: int, principal: str) -> None:
+        super().__init__(f"{principal} proposed action {action_id} and cannot also decide it")
+        self.action_id = action_id
+        self.principal = principal

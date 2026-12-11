@@ -11,7 +11,7 @@ completes it.
 - [x] **M1-T03** Requests: `ingest_request()` (idempotent, audited),
       `get_request()`, `set_request_status()` (version-checked); errors module
       (M1-REQ-02, M1-REQ-03a, 03c, 03e, M1-REQ-04c, 04d)
-- [ ] **M1-T04** Actions: `propose_action()`, `decide_action()`,
+- [x] **M1-T04** Actions: `propose_action()`, `decide_action()`,
       `mark_executed()`, all version-checked and audited; self-approval and
       consistency CHECK tests (M1-REQ-03a, 03c, 03e, M1-REQ-06)
 - [ ] **M1-T05** Concurrency proof: the threaded race test and the UPDATE
