@@ -47,3 +47,31 @@ class AuditEntry:
             entity_id=row["entity_id"],
             detail=json.loads(row["detail"]),
         )
+
+
+@dataclass(frozen=True)
+class VendorRequest:
+    id: int
+    source_message_id: str
+    sender: str
+    subject: str
+    body: str
+    received_at: str
+    status: RequestStatus
+    version: int
+    created_at: str
+    updated_at: str
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> VendorRequest:
+        values = dict(row)
+        values["status"] = RequestStatus(values["status"])
+        return cls(**values)
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    """What ``ingest_request`` did: the stored request, and whether it is new."""
+
+    request: VendorRequest
+    created: bool

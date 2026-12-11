@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 
-from countersign.db.errors import SchemaTooNewError
+from countersign.db.errors import ConflictError, NotFoundError, SchemaTooNewError
 
 # How long a writer waits for another writer before giving up.
 BUSY_TIMEOUT_MS = 5_000
@@ -104,3 +104,23 @@ def migrate(conn: sqlite3.Connection) -> int:
 def utc_now() -> str:
     """Current time as a UTC ISO-8601 string; these sort correctly as text."""
     return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
+def raise_for_unmatched_update(
+    conn: sqlite3.Connection,
+    *,
+    table: str,
+    entity_type: str,
+    entity_id: int,
+    expected_version: int,
+) -> None:
+    """Explain why a version-checked UPDATE matched no row, by raising.
+
+    Called only after an UPDATE changed nothing: the row is either missing
+    (NotFoundError) or no longer in the state the caller read (ConflictError).
+    ``table`` is always a constant from this package, never caller input.
+    """
+    row = conn.execute(f"SELECT version FROM {table} WHERE id = ?", (entity_id,)).fetchone()
+    if row is None:
+        raise NotFoundError(entity_type, entity_id)
+    raise ConflictError(entity_type, entity_id, expected_version, row["version"])
