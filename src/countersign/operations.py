@@ -41,6 +41,7 @@ from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
 from countersign.extraction.pipeline import Extractor, extract_email
 from countersign.extraction.store import record_extraction
+from countersign.risk.store import AssessmentRecord, assess_request
 
 R = TypeVar("R")
 
@@ -106,6 +107,16 @@ def extract(
     record = extract_email(extractor, email)
     record_extraction(conn, request_id, record, actor=principal.name)
     return record
+
+
+@requires(Permission.REQUEST_ASSESS)
+def assess(conn: sqlite3.Connection, principal: Principal, request_id: int) -> AssessmentRecord:
+    """Score the latest extraction and build its questionnaire (ADR-0005).
+
+    Raises NotExtractedError if the request has not been extracted yet.
+    """
+    _requests.get_request(conn, request_id)  # NotFoundError for a missing request
+    return assess_request(conn, request_id, actor=principal.name)
 
 
 @requires(Permission.ACTION_PROPOSE)
