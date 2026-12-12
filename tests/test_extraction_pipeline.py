@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import anthropic
@@ -95,6 +99,36 @@ def test_no_key_means_no_client(monkeypatch):
 
     monkeypatch.setattr(anthropic, "Anthropic", explode)
     assert isinstance(build_extractor(Settings()), HeuristicExtractor)
+
+
+def test_the_sdk_is_not_even_imported_without_a_key():
+    """Importing the SDK costs seconds at every start of every command; a
+    run that cannot use it must not pay. Checked in a fresh interpreter,
+    since this test process has imported it already.
+
+    Covers: M3-REQ-06b, ADR-0006
+    """
+    src = Path(__file__).resolve().parents[1] / "src"
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    env["PYTHONPATH"] = str(src)
+    code = (
+        "import sys\n"
+        "from countersign import operations\n"
+        "from countersign.config import Settings\n"
+        "from countersign.extraction.pipeline import build_extractor\n"
+        "build_extractor(Settings())\n"
+        "print('anthropic' in sys.modules)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "False"
 
 
 def test_key_is_passed_to_the_client_explicitly(monkeypatch):

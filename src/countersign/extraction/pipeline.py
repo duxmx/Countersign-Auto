@@ -11,8 +11,6 @@ import logging
 from collections.abc import Callable
 from typing import Any, Protocol
 
-import anthropic
-
 from countersign.config import Settings
 from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
@@ -43,6 +41,10 @@ class FallbackExtractor:
         self.name = primary.name
 
     def extract(self, email: EmailText) -> Extraction:
+        # Imported on use, as in build_extractor: this class exists only when
+        # a key is set.
+        import anthropic
+
         try:
             return self._primary.extract(email)
         except (anthropic.AnthropicError, ValueError) as exc:
@@ -72,6 +74,10 @@ def build_extractor(
     """
     if not settings.anthropic_api_key:
         return HeuristicExtractor()
+    # The SDK takes seconds to import, so only a run that will use it pays
+    # for it: every command starts faster with no key set.
+    import anthropic
+
     factory = client_factory or (lambda key: anthropic.Anthropic(api_key=key))
     llm = LlmExtractor(factory(settings.anthropic_api_key), model=settings.llm_model)
     return FallbackExtractor(llm, HeuristicExtractor())
