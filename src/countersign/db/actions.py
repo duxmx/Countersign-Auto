@@ -40,6 +40,7 @@ QUEUE_SQL = (
 # Actions in one status, oldest first. Served by ix_actions_queue like the
 # approval queue; the agent reads approved actions with it.
 STATUS_SQL = "SELECT * FROM proposed_actions WHERE status = ? ORDER BY created_at, id LIMIT ?"
+REQUEST_SQL = "SELECT * FROM proposed_actions WHERE request_id = ? ORDER BY id"
 
 DECISIONS = frozenset({ActionStatus.APPROVED, ActionStatus.REJECTED})
 
@@ -97,6 +98,11 @@ def list_actions(
         ProposedAction.from_row(r)
         for r in conn.execute(STATUS_SQL, (ActionStatus(status).value, limit))
     ]
+
+
+def actions_for_request(conn: sqlite3.Connection, request_id: int) -> list[ProposedAction]:
+    """Every action proposed for one request, in the order proposed."""
+    return [ProposedAction.from_row(r) for r in conn.execute(REQUEST_SQL, (request_id,))]
 
 
 def executed_tickets_on_open_requests(conn: sqlite3.Connection) -> list[ProposedAction]:

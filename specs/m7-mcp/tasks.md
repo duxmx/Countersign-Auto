@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M7-T01** Dependency, `assistant.serve` permission, `view_request`
+- [x] **M7-T01** Dependency, `assistant.serve` permission, `view_request`
       and `view_action` operations (M7-REQ-01c, M7-REQ-02b)
 - [ ] **M7-T02** Server skeleton: per-call connection and authentication,
       error mapping, read-only tools (M7-REQ-01, M7-REQ-02, M7-REQ-04,
