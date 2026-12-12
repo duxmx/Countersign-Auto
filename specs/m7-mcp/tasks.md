@@ -12,5 +12,5 @@ completes it.
       track (M7-REQ-01a, M7-REQ-03)
 - [x] **M7-T04** `mcp` command and the assistant demo principal
       (M7-REQ-06a, M7-REQ-06b)
-- [ ] **M7-T05** Docs: `docs/mcp.md`, ADR-0013 evidence, traceability,
+- [x] **M7-T05** Docs: `docs/mcp.md`, ADR-0013 evidence, traceability,
       README (M7-REQ-06c)

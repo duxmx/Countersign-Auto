@@ -33,8 +33,25 @@ by giving this server a reviewer's key.
 
 ## Enforced by
 
-- Planned in M7: `test_no_tool_can_decide`, start-up refusal of reviewer
-  and administrator keys, a revoked key refused mid-session, and an email
-  written to manipulate the model that leaves every action pending.
+- M7: the tool surface is `src/countersign/mcp/server.py`, and only the
+  agent role holds `assistant.serve` (`auth/permissions.py`). Tests, through
+  the MCP SDK's client: `test_exactly_the_planned_tools_are_served`,
+  `test_a_persons_key_is_refused_at_start` (reviewer, administrator,
+  auditor), `test_mcp_refuses_a_reviewers_key_before_serving`,
+  `test_a_key_revoked_mid_session_stops_working_at_once`,
+  `test_a_follow_up_goes_only_to_the_requester`,
+  `test_a_pending_action_cannot_be_executed`, and
+  `test_an_email_written_to_manipulate_the_model_changes_nothing`, which
+  plays a model that obeys an injected email in full, with the decide,
+  resolve and key operations replaced by tripwires, and finds every action
+  still pending and nothing sent.
 
 ## Known gaps
+
+- No live model has been run against the server. The tests show what the
+  tools allow, not what a particular model chooses to do with them.
+- Vendor facts and drafted payloads are built from untrusted text but are
+  not in fields named untrusted; the server's instructions cover them
+  instead. A reviewer reading a payload is the defence that matters.
+- A model can still propose a follow-up whose words were steered by an
+  email. It reaches the requester only after a person approves it.

@@ -13,6 +13,8 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 .streamlit/
+# An MCP host's project-scoped config holds the assistant's key (docs/mcp.md).
+.mcp.json
 
 # Local AI tooling (installed per machine, not part of the project)
 .claude/
