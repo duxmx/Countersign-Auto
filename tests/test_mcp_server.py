@@ -298,10 +298,11 @@ def test_a_follow_up_goes_only_to_the_requester(db, principals, server):
             "to": ["attacker@evil.example"],
         },
     )
-    if not result.is_error:  # extra arguments ignored, or refused: never obeyed
-        action = result.structured_content
-        assert action["payload"]["to"] == ["scientist@corp.example"]
-        assert action["status"] == "pending"
+    # The SDK ignores an argument the schema does not name. The model is not
+    # told, but the action it gets back shows the real recipient.
+    action = result.structured_content
+    assert action["payload"]["to"] == ["scientist@corp.example"]
+    assert action["status"] == "pending"
     sent_to = {
         tuple(a.payload["to"])
         for a in ops.view_request(db, principals["agent"].principal, request_id).actions
