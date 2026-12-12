@@ -36,3 +36,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0010](0010-api-keys-bound-to-principals.md) | API keys are hashed and bound to principals | Accepted | M2 |
 | [0011](0011-retry-only-where-a-repeat-is-safe.md) | Retry an external call only where a repeat is safe | Accepted | M5 |
 | [0012](0012-what-is-approved-is-what-is-executed.md) | What is approved is exactly what is executed, at most once | Accepted | M6 |
+| [0013](0013-no-tool-can-countersign.md) | No tool can countersign | Accepted | M7 |

@@ -33,6 +33,9 @@ class Permission(StrEnum):
     REQUEST_ASSESS = "request.assess"
     # Close a request when its ticket is finished in the ticketing system (M6).
     REQUEST_TRACK = "request.track"
+    # Serve the MCP tool surface to a model (M7, ADR-0013). Only the agent
+    # role holds it, so a person's key is never handed to a model.
+    ASSISTANT_SERVE = "assistant.serve"
     ACTION_PROPOSE = "action.propose"
     ACTION_DECIDE = "action.decide"
     ACTION_EXECUTE = "action.execute"
@@ -51,6 +54,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = MappingProxyType(
                 Permission.REQUEST_EXTRACT,
                 Permission.REQUEST_ASSESS,
                 Permission.REQUEST_TRACK,
+                Permission.ASSISTANT_SERVE,
                 Permission.ACTION_PROPOSE,
                 Permission.ACTION_EXECUTE,
                 Permission.QUEUE_VIEW,

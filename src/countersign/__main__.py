@@ -7,6 +7,10 @@
 ``agent``
     Run the agent once (``--once``, the default) or every ``--interval``
     seconds, as the principal holding ``COUNTERSIGN_AGENT_API_KEY``.
+``mcp``
+    Serve the agent's tools to a model over stdio (M7), as the principal
+    holding ``COUNTERSIGN_ASSISTANT_API_KEY``. Logs go to stderr; stdout
+    carries the protocol.
 
 Keys are printed once, at creation, and never stored in clear (ADR-0010).
 """
@@ -54,10 +58,13 @@ def main(
     when = agent.add_mutually_exclusive_group()
     when.add_argument("--once", action="store_true", help="run once and exit (default)")
     when.add_argument("--interval", type=float, metavar="SECONDS", help="run repeatedly")
+    commands.add_parser("mcp", help="serve the agent's tools to a model over stdio")
     args = parser.parse_args(argv)
     settings = settings or get_settings()
     if args.command == "init":
         return _init(settings, args.admin_name, args.with_demo_principals)
+    if args.command == "mcp":
+        return _mcp(settings)
     return _agent(settings, args.interval, sleep)
 
 
@@ -73,7 +80,8 @@ def _init(settings: Settings, admin_name: str, demo: bool) -> int:
         print("Keys are shown once. Store them now.")
         print(f"{admin.principal.name} (admin): {admin.raw_key}")
         if demo:
-            for name, role in (("agent", Role.AGENT), ("reviewer", Role.REVIEWER)):
+            demo = (("agent", Role.AGENT), ("assistant", Role.AGENT), ("reviewer", Role.REVIEWER))
+            for name, role in demo:
                 principal = ops.create_principal(conn, admin.principal, name=name, role=role)
                 issued = ops.issue_key(conn, admin.principal, principal.id)
                 print(f"{name} ({role.value}): {issued.raw_key}")
@@ -117,6 +125,29 @@ def _agent(settings: Settings, interval: float | None, sleep: Callable[[float], 
                 return 0
     finally:
         conn.close()
+
+
+def _mcp(settings: Settings) -> int:
+    # Imported here: the MCP SDK takes seconds to import, and init and agent
+    # do not need it.
+    from countersign.mcp.server import StartRefused, build_server
+
+    configure_logging(settings.log_level, secrets=settings.secret_values())
+    if not settings.assistant_api_key:
+        print("error: set COUNTERSIGN_ASSISTANT_API_KEY to the assistant's key", file=sys.stderr)
+        return 2
+    try:
+        server = build_server(
+            db_path=settings.db_path,
+            raw_key=settings.assistant_api_key,
+            connectors=build_connectors(settings),
+            extractor=build_extractor(settings),
+        )
+    except (ConfigurationError, StartRefused) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    server.run("stdio")
+    return 0
 
 
 if __name__ == "__main__":

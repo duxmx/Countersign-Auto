@@ -52,7 +52,7 @@ from countersign.db.models import (
 from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
 from countersign.extraction.pipeline import Extractor, extract_email
-from countersign.extraction.store import get_extraction, record_extraction
+from countersign.extraction.store import get_extraction, latest_extraction, record_extraction
 from countersign.risk.store import (
     AssessmentRecord,
     NotAssessedError,
@@ -385,6 +385,34 @@ def view_actions(
     conn: sqlite3.Connection, principal: Principal, *, status: ActionStatus, limit: int = 100
 ) -> list[ProposedAction]:
     return _actions.list_actions(conn, status, limit=limit)
+
+
+@dataclass(frozen=True)
+class RequestDetail:
+    """One request with what is known about it: its latest extraction and
+    assessment, if any, and every action proposed for it."""
+
+    request: VendorRequest
+    extraction: Extraction | None
+    assessment: AssessmentRecord | None
+    actions: tuple[ProposedAction, ...]
+
+
+@requires(Permission.QUEUE_VIEW)
+def view_request(conn: sqlite3.Connection, principal: Principal, request_id: int) -> RequestDetail:
+    """Raises NotFoundError for a missing request (M7-REQ-01c)."""
+    return RequestDetail(
+        request=_requests.get_request(conn, request_id),
+        extraction=latest_extraction(conn, request_id),
+        assessment=latest_assessment(conn, request_id),
+        actions=tuple(_actions.actions_for_request(conn, request_id)),
+    )
+
+
+@requires(Permission.QUEUE_VIEW)
+def view_action(conn: sqlite3.Connection, principal: Principal, action_id: int) -> ProposedAction:
+    """Raises NotFoundError for a missing action (M7-REQ-01c)."""
+    return _actions.get_action(conn, action_id)
 
 
 @requires(Permission.QUEUE_VIEW)

@@ -29,7 +29,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M4 Risk policy and questionnaires: explainable, versioned tiers; questionnaires scaled to tier | done |
 | M5 Email and ticketing connectors: Microsoft Graph and ServiceNow behind mocks, safe retries, JSON logging | done |
 | M6 Agent orchestration and approval gate: poll, plan, execute only what was approved, track tickets to closure | done |
-| M7 MCP server | planned |
+| M7 MCP server: the agent's tools for a language model, none of which can approve | done |
 | M8 Dashboard | planned |
 | M9 REST API | planned |
 
@@ -44,6 +44,8 @@ code that implements them:
 - Missing information counts as risk, not as safety.
 - The database itself rejects any edit or deletion of an audit log entry.
 - Everything runs and is tested with no credentials at all.
+- A language model given Countersign's tools can propose but never
+  approve, however a vendor email tries to persuade it.
 - An action that reaches another system is never repeated blindly: if a
   failure leaves it unclear whether a mail went or a ticket opened, the
   system checks, or reports the outcome as unknown, rather than risk doing
@@ -110,6 +112,19 @@ lost when the process exits, so a run finds nothing to do. Approving
 happens through the operations layer until the dashboard (M8). The whole
 workflow, from the twelve sample emails to closed requests, runs in
 `tests/test_agent_run.py`.
+
+### Giving a model the tools (MCP)
+
+`python -m countersign mcp` serves the agent's work to a language model as
+MCP tools: read requests and actions, check the inbox, assess and plan,
+propose a follow-up email, carry out approved actions and track tickets.
+There is no tool to approve anything, a person's key is refused, and a
+model-written email can only go to the requester. `docs/mcp.md` lists the
+tools and says how to connect a host such as Claude Code.
+
+**No live model has been run against it in this project's checks.** It is
+tested with the MCP SDK's own client, which sends exactly what a host
+sends, so the tests show what the tools allow, not what a model chooses.
 
 ## How it is built
 

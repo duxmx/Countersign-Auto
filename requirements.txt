@@ -6,3 +6,5 @@ anthropic>=2.20,<3
 # HTTP for the live connectors (M5). Already installed with the SDK above;
 # pinned here because Countersign now imports it directly.
 httpx2>=2.18,<3
+# The MCP server (M7): the official SDK, 2.x, where FastMCP became MCPServer.
+mcp>=2.3,<3

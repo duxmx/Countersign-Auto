@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from countersign.db.actions import (
     Outcome,
+    actions_for_request,
     claim_action,
     decide_action,
     expire_claims,
@@ -58,6 +59,7 @@ __all__ = [
     "SchemaTooNewError",
     "SelfApprovalError",
     "VendorRequest",
+    "actions_for_request",
     "append_audit",
     "claim_action",
     "connect",

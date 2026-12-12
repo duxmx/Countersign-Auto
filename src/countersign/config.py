@@ -36,7 +36,10 @@ CREDENTIAL_ENV_VARS: tuple[str, ...] = (
 # Countersign's own secrets. They switch on no external service, so they are
 # not credentials in the ADR-0006 sense, but the test suite clears them too:
 # a key exported in a developer's shell must not change what a test sees.
-SECRET_ENV_VARS: tuple[str, ...] = ("COUNTERSIGN_AGENT_API_KEY",)
+SECRET_ENV_VARS: tuple[str, ...] = (
+    "COUNTERSIGN_AGENT_API_KEY",
+    "COUNTERSIGN_ASSISTANT_API_KEY",
+)
 
 DEFAULT_LLM_MODEL = "claude-opus-5-5"
 
@@ -93,6 +96,11 @@ class Settings:
     agent_api_key: str | None = field(
         default_factory=lambda: os.getenv("COUNTERSIGN_AGENT_API_KEY") or None, repr=False
     )
+    # The key the MCP server serves a model under (M7): an agent-role
+    # principal of its own, so the audit trail tells a model's actions apart.
+    assistant_api_key: str | None = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_ASSISTANT_API_KEY") or None, repr=False
+    )
 
     def secret_values(self) -> list[str]:
         """The secrets that are set, for ``logs.configure_logging`` to strip
@@ -102,6 +110,7 @@ class Settings:
             self.servicenow_password,
             self.graph_client_secret,
             self.agent_api_key,
+            self.assistant_api_key,
         )
         return [value for value in candidates if value]
 
