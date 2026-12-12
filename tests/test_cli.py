@@ -99,10 +99,13 @@ def test_init_refuses_a_second_time(settings, capsys):
 
 
 def test_init_with_demo_principals_prints_an_agent_and_a_reviewer(settings, capsys):
-    """Covers: M6-REQ-08a"""
+    """Covers: M6-REQ-08a, M7-REQ-06b"""
     keys = initialise(settings, capsys, "--with-demo-principals")
-    assert set(keys) == {"admin", "agent", "reviewer"}
+    assert set(keys) == {"admin", "agent", "assistant", "reviewer"}
     assert principal_for(settings, keys["agent"]).role == Role.AGENT
+    # Same role as the agent, its own name: the audit trail tells a model's
+    # actions apart (M7-REQ-06b).
+    assert principal_for(settings, keys["assistant"]).role == Role.AGENT
     assert principal_for(settings, keys["reviewer"]).role == Role.REVIEWER
 
 
@@ -216,3 +219,21 @@ def test_python_dash_m_runs_the_entry_point(tmp_path):
     assert done.returncode == 0, done.stderr
     assert list(keys_from(done.stdout)) == ["admin"]
     assert (tmp_path / "cli.db").exists()
+
+
+def with_assistant_key(settings: Settings, key: str | None) -> Settings:
+    return Settings(db_path=settings.db_path, assistant_api_key=key)
+
+
+def test_mcp_without_a_key_says_which_variable_to_set(settings, demo, capsys):
+    """Covers: M7-REQ-06a"""
+    assert cli.main(["mcp"], settings=with_assistant_key(settings, None)) == 2
+    assert "COUNTERSIGN_ASSISTANT_API_KEY" in capsys.readouterr().err
+
+
+def test_mcp_refuses_a_reviewers_key_before_serving(settings, demo, capsys):
+    """Covers: M7-REQ-02b, M7-REQ-06a, ADR-0013"""
+    assert cli.main(["mcp"], settings=with_assistant_key(settings, demo["reviewer"])) == 2
+    captured = capsys.readouterr()
+    assert "assistant.serve" in captured.err
+    assert captured.out == ""
