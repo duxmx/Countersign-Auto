@@ -127,6 +127,25 @@ class RequestView(RequestSummary):
         )
 
 
+class InboxCheck(_Result):
+    new_request_ids: list[int]
+    already_stored: int
+    unreadable: list[str]
+
+
+class TicketState(_Result):
+    request_id: int
+    action_id: int
+    ticket_number: str
+    status: str
+    request_closed: bool
+
+
+class TrackingView(_Result):
+    tickets: list[TicketState]
+    skipped: list[str]
+
+
 class RequestList(_Result):
     requests: list[RequestSummary]
 

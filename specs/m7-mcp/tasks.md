@@ -8,7 +8,7 @@ completes it.
 - [x] **M7-T02** Server skeleton: per-call connection and authentication,
       error mapping, read-only tools (M7-REQ-01, M7-REQ-02, M7-REQ-04,
       M7-REQ-05)
-- [ ] **M7-T03** Working tools: inbox, assess, plan, follow-up, execute,
+- [x] **M7-T03** Working tools: inbox, assess, plan, follow-up, execute,
       track (M7-REQ-01a, M7-REQ-03)
 - [ ] **M7-T04** `mcp` command and the assistant demo principal
       (M7-REQ-06a, M7-REQ-06b)

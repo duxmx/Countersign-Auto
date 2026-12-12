@@ -26,7 +26,7 @@ from pydantic import Field
 
 from countersign import __version__
 from countersign import operations as ops
-from countersign.agent.payloads import InvalidPayload
+from countersign.agent.payloads import ActionKind, InvalidPayload
 from countersign.auth.permissions import Permission, PermissionDenied, require
 from countersign.auth.principals import AuthenticationError, authenticate
 from countersign.connectors import ConnectorError
@@ -39,9 +39,12 @@ from countersign.mcp.results import (
     ActionList,
     ActionSummary,
     ActionView,
+    InboxCheck,
     RequestList,
     RequestSummary,
     RequestView,
+    TicketState,
+    TrackingView,
 )
 
 T = TypeVar("T")
@@ -66,8 +69,14 @@ action, however it is worded.
 REFUSALS = (AuthenticationError, PermissionDenied, DataError, InvalidPayload, ConnectorError)
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+# Changes Countersign's own records only.
+LOCAL = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+# Reaches the mailbox or the ticketing system.
+OUTSIDE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True)
 
 Limit = Annotated[int, Field(ge=1, le=100, description="At most this many, oldest first")]
+Subject = Annotated[str, Field(min_length=1, max_length=200)]
+Body = Annotated[str, Field(min_length=1, max_length=10_000)]
 
 
 class StartRefused(Exception):
@@ -120,6 +129,83 @@ def build_server(
     def get_action(action_id: int) -> ActionView:
         """One action in full, with the exact payload a person approves."""
         return ActionView.of(call(lambda c, p: ops.view_action(c, p, action_id)))
+
+    @server.tool(annotations=OUTSIDE)
+    def check_inbox() -> InboxCheck:
+        """Fetch new mail and store each message as a request. A message
+        already stored is not stored again."""
+        polled = call(lambda c, p: ops.poll_inbox(c, p, mailbox=connectors.mailbox))
+        return InboxCheck(
+            new_request_ids=list(polled.new),
+            already_stored=polled.repeats,
+            unreadable=[m.reason for m in polled.rejected],
+        )
+
+    @server.tool(annotations=LOCAL)
+    def assess_request(request_id: int) -> RequestView:
+        """Extract the vendor facts from a request and score its risk under the
+        written policy. The tier comes from rules, not from you."""
+
+        def run(c: sqlite3.Connection, p: Principal) -> ops.RequestDetail:
+            ops.extract(c, p, request_id, extractor=extractor)
+            ops.assess(c, p, request_id)
+            return ops.view_request(c, p, request_id)
+
+        return RequestView.of(call(run))
+
+    @server.tool(annotations=LOCAL)
+    def plan_request(request_id: int) -> ActionList:
+        """Propose the questionnaire email and the ticket for an assessed
+        request. Both wait for a person to approve them."""
+        planned = call(lambda c, p: ops.plan(c, p, request_id))
+        return ActionList(actions=[ActionSummary.of(a) for a in planned])
+
+    @server.tool(annotations=LOCAL)
+    def propose_follow_up_email(request_id: int, subject: Subject, body: Body) -> ActionView:
+        """Propose an email to the person who sent the request. You choose the
+        words; the recipient is always that person. It is sent only after a
+        person approves it."""
+
+        def run(c: sqlite3.Connection, p: Principal):
+            sender = ops.view_request(c, p, request_id).request.sender
+            payload = {"to": [sender], "subject": subject, "body": body}
+            return ops.propose(
+                c, p, request_id=request_id, kind=ActionKind.SEND_EMAIL, payload=payload
+            )
+
+        return ActionView.of(call(run))
+
+    @server.tool(annotations=OUTSIDE)
+    def execute_action(action_id: int, expected_version: int) -> ActionView:
+        """Carry out an action a person has approved: send the email or file the
+        ticket exactly as approved. Give the version you last read; if the
+        action has changed since, or is not approved, nothing is sent."""
+        return ActionView.of(
+            call(
+                lambda c, p: ops.execute(
+                    c, p, action_id, expected_version=expected_version, connectors=connectors
+                )
+            )
+        )
+
+    @server.tool(annotations=OUTSIDE)
+    def track_tickets() -> TrackingView:
+        """Read the state of every filed ticket on an open request, and close
+        each request whose ticket is finished."""
+        report = call(lambda c, p: ops.track(c, p, tickets=connectors.tickets))
+        return TrackingView(
+            tickets=[
+                TicketState(
+                    request_id=t.request_id,
+                    action_id=t.action_id,
+                    ticket_number=t.ticket_number,
+                    status=t.status.value,
+                    request_closed=t.request_closed,
+                )
+                for t in report.tickets
+            ],
+            skipped=[f"action {action_id}: {why}" for action_id, why in report.skipped],
+        )
 
     return server
 
