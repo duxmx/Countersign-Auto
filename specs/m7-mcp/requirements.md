@@ -1,6 +1,6 @@
 # M7: MCP server - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-S1, JD-P2, JD-S3, JD-P4
 - **Related ADRs:** ADR-0001, ADR-0010, ADR-0012, ADR-0013 (new)
 

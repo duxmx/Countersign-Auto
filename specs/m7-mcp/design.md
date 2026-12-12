@@ -1,6 +1,6 @@
 # M7: MCP server - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M7-REQ-01 to M7-REQ-06
 
 ## Approach
