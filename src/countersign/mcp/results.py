@@ -1,0 +1,135 @@
+"""What each tool returns: typed, so a host sees a schema, and flat enough
+for a model to read.
+
+Fields named ``untrusted_*`` hold text written outside the company, as it
+arrived (M7-REQ-04a). Vendor facts are extracted from that text, so they
+are no more trustworthy; the server's instructions say so.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+from countersign.db.models import ProposedAction, VendorRequest
+from countersign.extraction.facts import VendorFacts
+from countersign.operations import RequestDetail
+from countersign.risk.store import AssessmentRecord
+
+
+class _Result(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class RequestSummary(_Result):
+    id: int
+    status: str
+    version: int
+    sender: str
+    received_at: str
+    untrusted_subject: str
+
+    @classmethod
+    def of(cls, request: VendorRequest) -> RequestSummary:
+        return cls(
+            id=request.id,
+            status=request.status.value,
+            version=request.version,
+            sender=request.sender,
+            received_at=request.received_at,
+            untrusted_subject=request.subject,
+        )
+
+
+class ActionSummary(_Result):
+    id: int
+    request_id: int
+    kind: str
+    status: str
+    version: int
+    proposed_by: str
+    decided_by: str | None
+
+    @classmethod
+    def of(cls, action: ProposedAction) -> ActionSummary:
+        return cls(**_summary_fields(action))
+
+
+class ActionView(ActionSummary):
+    """One action in full: the exact payload a reviewer approves or rejects."""
+
+    payload: dict[str, Any]
+    decision_note: str | None
+    executed_at: str | None
+    result: dict[str, Any]
+    outcome_detail: str | None
+
+    @classmethod
+    def of(cls, action: ProposedAction) -> ActionView:
+        return cls(
+            **_summary_fields(action),
+            payload=action.payload,
+            decision_note=action.decision_note,
+            executed_at=action.executed_at,
+            result=action.result,
+            outcome_detail=action.outcome_detail,
+        )
+
+
+def _summary_fields(action: ProposedAction) -> dict[str, Any]:
+    return {
+        "id": action.id,
+        "request_id": action.request_id,
+        "kind": action.kind,
+        "status": action.status.value,
+        "version": action.version,
+        "proposed_by": action.proposed_by,
+        "decided_by": action.decided_by,
+    }
+
+
+class AssessmentView(_Result):
+    tier: str
+    score: int
+    reasons: list[str]
+    floors: list[str]
+    policy_version: str
+
+    @classmethod
+    def of(cls, record: AssessmentRecord) -> AssessmentView:
+        a = record.assessment
+        return cls(
+            tier=a.tier.value,
+            score=a.score,
+            reasons=[f"{s.reason} (+{s.points})" for s in a.signals],
+            floors=list(a.floors),
+            policy_version=a.policy_version,
+        )
+
+
+class RequestView(RequestSummary):
+    """One request with what is known about it."""
+
+    untrusted_body: str
+    facts: VendorFacts | None
+    assessment: AssessmentView | None
+    actions: list[ActionSummary]
+
+    @classmethod
+    def of(cls, detail: RequestDetail) -> RequestView:  # type: ignore[override]
+        return cls(
+            **RequestSummary.of(detail.request).model_dump(),
+            untrusted_body=detail.request.body,
+            facts=detail.extraction.facts if detail.extraction else None,
+            assessment=AssessmentView.of(detail.assessment) if detail.assessment else None,
+            actions=[ActionSummary.of(a) for a in detail.actions],
+        )
+
+
+class RequestList(_Result):
+    requests: list[RequestSummary]
+
+
+class ActionList(_Result):
+    actions: list[ActionSummary]

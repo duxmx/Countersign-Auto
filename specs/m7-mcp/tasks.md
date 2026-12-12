@@ -5,7 +5,7 @@ completes it.
 
 - [x] **M7-T01** Dependency, `assistant.serve` permission, `view_request`
       and `view_action` operations (M7-REQ-01c, M7-REQ-02b)
-- [ ] **M7-T02** Server skeleton: per-call connection and authentication,
+- [x] **M7-T02** Server skeleton: per-call connection and authentication,
       error mapping, read-only tools (M7-REQ-01, M7-REQ-02, M7-REQ-04,
       M7-REQ-05)
 - [ ] **M7-T03** Working tools: inbox, assess, plan, follow-up, execute,
