@@ -1,6 +1,6 @@
 # M8: Dashboard - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M8-REQ-01 to M8-REQ-07
 
 ## Approach

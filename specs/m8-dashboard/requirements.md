@@ -1,6 +1,6 @@
 # M8: Dashboard - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R3, JD-S3, JD-P3, JD-R5
 - **Related ADRs:** ADR-0001, ADR-0003, ADR-0004, ADR-0010, ADR-0012, ADR-0014 (new), ADR-0015 (new)
 

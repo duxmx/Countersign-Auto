@@ -14,4 +14,4 @@ completes it.
 - [x] **M8-T05** `web` and `demo` commands (M8-REQ-06a, M8-REQ-06b)
 - [x] **M8-T06** Design finish: captures at desktop and narrow widths,
       review, `DESIGN.md` (M8-REQ-03a)
-- [ ] **M8-T07** Docs: ADR evidence, traceability, README
+- [x] **M8-T07** Docs: ADR evidence, traceability, README
