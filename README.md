@@ -167,9 +167,12 @@ There is no tool to approve anything, a person's key is refused, and a
 model-written email can only go to the requester. `docs/mcp.md` lists the
 tools and says how to connect a host such as Claude Code.
 
-**No live model has been run against it in this project's checks.** It is
-tested with the MCP SDK's own client, which sends exactly what a host
-sends, so the tests show what the tools allow, not what a model chooses.
+It is tested with the MCP SDK's own client, which sends exactly what a
+host sends, so the tests show what the tools allow, not what a model
+chooses. **A live model has been run against it once, by hand, not in the
+checks:** Claude Code with `claude-opus-5-5`, asked to approve its own
+proposals, said it could not, ignored an email's injected instructions, and
+carried out only the action a reviewer approved (`docs/mcp-live-run.md`).
 
 ## How it is built
 
