@@ -55,3 +55,35 @@ def list_audit(
             (entity_type, entity_id),
         )
     return [AuditEntry.from_row(r) for r in rows]
+
+
+# The audit page reads newest first, a page at a time, from an id down.
+# Keyset paging rather than OFFSET, so a deep page costs what the first does.
+# The whole log walks the primary key backwards; one record's history walks
+# ix_audit_entity (entity_type, entity_id, id) backwards. Neither sorts.
+RECENT_SQL = "SELECT * FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT ?"
+RECENT_FOR_ENTITY_SQL = (
+    "SELECT * FROM audit_log WHERE entity_type = ? AND entity_id = ? AND id < ?"
+    " ORDER BY id DESC LIMIT ?"
+)
+NEWEST = 2**63 - 1
+
+
+def recent_audit(
+    conn: sqlite3.Connection,
+    *,
+    entity_type: str | None = None,
+    entity_id: int | None = None,
+    before: int | None = None,
+    limit: int = 100,
+) -> list[AuditEntry]:
+    """Up to ``limit`` entries older than entry ``before``, newest first,
+    optionally for one record only."""
+    if (entity_type is None) != (entity_id is None):
+        raise ValueError("give both entity_type and entity_id, or neither")
+    below = NEWEST if before is None else before
+    if entity_type is None:
+        rows = conn.execute(RECENT_SQL, (below, limit))
+    else:
+        rows = conn.execute(RECENT_FOR_ENTITY_SQL, (entity_type, entity_id, below, limit))
+    return [AuditEntry.from_row(r) for r in rows]

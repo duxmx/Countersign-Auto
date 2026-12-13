@@ -2,7 +2,8 @@
 
 Plain templates over the stored request, its facts and its assessment. No
 model writes this text: the reviewer approves exactly what is sent, and the
-reasons given are the policy's own rationale (ADR-0005).
+reasons given are the policy's own signals, in the same plain words the
+reviewer reads on the decision screen (ADR-0005).
 
 The email goes to the requester, not the vendor. The request names a vendor
 but not a contact at it, and inventing an address is the kind of guess
@@ -15,8 +16,10 @@ from countersign.agent.payloads import CreateTicketPayload, SendEmailPayload
 from countersign.connectors.models import TicketPriority
 from countersign.db.models import VendorRequest
 from countersign.extraction.facts import UNKNOWN, VendorFacts
+from countersign.refs import request_ref
 from countersign.risk.policy import Tier
 from countersign.risk.store import AssessmentRecord
+from countersign.risk.wording import floor_text, signal_label
 
 PRIORITY: dict[Tier, TicketPriority] = {
     Tier.CRITICAL: TicketPriority.HIGH,
@@ -89,13 +92,14 @@ def draft_ticket(
     vendor_count = len(record.questionnaire.for_audience("vendor"))
     requester_count = len(record.questionnaire.for_audience("requester"))
     questionnaire_line = (
-        f"Questionnaire: {vendor_count} question(s) for the vendor, {requester_count} "
-        "for the requester, sent to the requester."
+        f"Questionnaire: emailed to the requester, with {_count(vendor_count, 'question')} "
+        f"to forward to the vendor and {_count(requester_count, 'question')} for the "
+        "requester."
     )
     lines = [
         f"Vendor: {vendor}",
         f"Requested by: {request.sender}",
-        f'Request: "{request.subject}" (Countersign request {request.id})',
+        f'Request: "{request.subject}" ({request_ref(request.id)})',
         tier_line,
         "",
         "Rationale:",
@@ -114,9 +118,13 @@ def draft_ticket(
 
 
 def _reasons(record: AssessmentRecord) -> list[str]:
-    lines = [f"- {s.reason} (+{s.points})" for s in record.assessment.signals]
-    lines += [f"- minimum tier applied: {floor}" for floor in record.assessment.floors]
+    lines = [f"- {signal_label(s)} (+{s.points})" for s in record.assessment.signals]
+    lines += [f"- Minimum tier applied: {floor_text(f)}" for f in record.assessment.floors]
     return lines
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
 def _numbered(texts) -> list[str]:

@@ -1,0 +1,101 @@
+{% extends "layout.html" %}
+{% from "_case.html" import tier_block, came_in %}
+{% block title %}{{ ref }} {{ headline }}{% endblock %}
+{% block main %}
+<header class="case-head">
+  <div class="case-title">
+    <p class="accession mono">{{ request_ref }} · {{ ref }} · version {{ action.version }}</p>
+    <h1>{{ headline }}</h1>
+    <ul class="case-meta">
+      <li>Proposed by <b>{{ action.proposed_by }}</b></li>
+      <li>{{ action.created_at | when }}</li>
+      <li>Status <b>{{ status_label }}</b></li>
+      {% if assessment %}<li>Policy <b>{{ assessment.policy_version }}</b></li>{% endif %}
+      {% if synthetic(vendor_request.sender) %}<li><span class="tag-synthetic">Synthetic sample data</span></li>{% endif %}
+    </ul>
+  </div>
+  {{ tier_block(assessment) }}
+</header>
+
+{% if message %}
+<p class="notice notice-refused case-message" role="alert">{{ message }}</p>
+{% endif %}
+
+<div class="halves">
+  <section class="half half-in" aria-labelledby="in-title">
+    <h2 id="in-title" class="half-title">What came in <span class="half-note">Pink marks text from outside the company</span></h2>
+    {{ came_in(vendor_request, request_ref, facts, assessment, signals, floors, thresholds) }}
+  </section>
+
+  <section class="half half-out" aria-labelledby="out-title">
+    <h2 id="out-title" class="half-title">What will go out <span class="half-note">{% if out.email %}Sent exactly as shown, once{% elif out.ticket %}Filed exactly as shown, once{% endif %}</span></h2>
+    {% if out.email %}
+    <div class="outgoing">
+      <dl class="outgoing-head">
+        <dt>To</dt><dd>{{ out.email.to | join(", ") }}</dd>
+        <dt>Subject</dt><dd>{{ out.email.subject }}</dd>
+      </dl>
+      <div class="outgoing-body">{{ out.email.body }}</div>
+    </div>
+    {% elif out.ticket %}
+    <div class="outgoing">
+      <dl class="outgoing-head">
+        <dt>Summary</dt><dd>{{ out.ticket.summary }}</dd>
+        <dt>Priority</dt><dd>{{ out.ticket.priority.value | capitalize }}</dd>
+      </dl>
+      <div class="outgoing-body">{{ out.ticket.description }}</div>
+    </div>
+    {% else %}
+    <p class="notice notice-refused">This proposal no longer fits its schema, so it would be recorded as failed, not carried out: {{ out.problem }}</p>
+    <div class="outgoing"><div class="outgoing-body">{{ action.payload | tojson(indent=2) }}</div></div>
+    {% endif %}
+
+    {% if can_decide %}
+    <form class="countersign" method="post" action="/actions/{{ action.id }}/decision">
+      <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+      <input type="hidden" name="version" value="{{ action.version }}">
+      <div class="countersign-note">
+        <label for="note">Note for the record (optional)</label>
+        <input id="note" name="note" type="text" maxlength="2000" autocomplete="off">
+      </div>
+      <button class="secondary" type="submit" name="decision" value="rejected">Reject</button>
+      <button class="primary" type="submit" name="decision" value="approved">{{ approve_label }}</button>
+      <p class="countersign-terms">Signs as {{ session.principal.name }} at version {{ action.version }}. If anyone changes this proposal first, your decision is refused, not applied.</p>
+    </form>
+    {% elif own_proposal %}
+    <p class="notice">You proposed this action, so someone else has to countersign it.</p>
+    {% elif read_only %}
+    <p class="notice">Your role can read this proposal but not decide it.</p>
+    {% endif %}
+
+    {% if action.decided_by %}
+    <dl class="record">
+      <dt>{{ "Rejected" if action.status.value == "rejected" else "Approved" }} by</dt><dd>{{ action.decided_by }}, {{ action.decided_at | when }}</dd>
+      {% if action.decision_note %}<dt>Note</dt><dd>{{ action.decision_note }}</dd>{% endif %}
+      {% if action.executed_at %}<dt>Carried out</dt><dd>{{ action.executed_at | when }}</dd>{% endif %}
+      {% for key, value in action.result.items() %}<dt>{{ key | replace("_", " ") | capitalize }}</dt><dd>{{ value }}</dd>{% endfor %}
+      {% if action.outcome_detail %}<dt>Detail</dt><dd>{{ action.outcome_detail }}</dd>{% endif %}
+    </dl>
+    {% endif %}
+
+    {% if can_settle %}
+    <form class="settle" method="post" action="/actions/{{ action.id }}/settlement">
+      <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+      <input type="hidden" name="version" value="{{ action.version }}">
+      <h3 class="sub-title">Did it happen?</h3>
+      <p>The agent called the other system but could not tell whether it worked. Check {{ "the mailbox's sent items" if action.kind == "send_email" else "the ticketing system" }}, then record what you found. If it did not happen, the agent will carry it out again.</p>
+      <div class="countersign-note">
+        <label for="settle-note">What you checked (optional)</label>
+        <input id="settle-note" name="note" type="text" maxlength="2000" autocomplete="off">
+      </div>
+      <button class="secondary" type="submit" name="happened" value="no">It did not happen</button>
+      <button class="primary" type="submit" name="happened" value="yes">It happened</button>
+    </form>
+    {% endif %}
+
+    <p class="next">
+      {% if following %}<a href="/actions/{{ following.id }}">Next waiting: <span class="mono">A-{{ "%04d" | format(following.id) }}</span></a> · {% endif %}<a href="/queue">Back to the queue</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

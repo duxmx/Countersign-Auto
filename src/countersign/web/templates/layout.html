@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body_class %}shell{% endblock %}
+{% block body %}
+<a class="skip" href="#content">Skip to content</a>
+<nav class="rail" aria-label="Main">
+  <a class="mark" href="/">Countersign<small>Vendor risk review</small></a>
+  <ul class="rail-links">
+    {% for item in nav %}
+    <li><a href="{{ item.href }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ item.label }}{% if item.key == "queue" and queue_count %} <span class="rail-count"><span class="visually-hidden">, </span>{{ queue_count }}<span class="visually-hidden"> waiting</span></span>{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+  <div class="who">
+    <span class="who-name">{{ session.principal.name }}</span>
+    <span class="who-role">{{ session.principal.role | capitalize }}</span>
+    <form method="post" action="/sign-out">
+      <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+      <button class="quiet-on-rail" type="submit">Sign out</button>
+    </form>
+  </div>
+</nav>
+<main id="content" class="page" tabindex="-1">
+{% block main %}{% endblock %}
+</main>
+{% endblock %}

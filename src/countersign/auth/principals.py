@@ -39,7 +39,13 @@ class AuthenticationError(Exception):
 
 
 def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
-    """The active principal holding ``raw_key``, or AuthenticationError.
+    """The active principal holding ``raw_key``, or AuthenticationError."""
+    return authenticate_key(conn, raw_key)[0]
+
+
+def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Principal, int]:
+    """The active principal holding ``raw_key`` and the key's ID, or
+    AuthenticationError. The dashboard binds a session to the key (ADR-0015).
 
     The prefix finds the row; the hash decides. Hashes are compared with
     ``hmac.compare_digest``, whose time does not depend on where two values
@@ -49,7 +55,7 @@ def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
     if prefix is None:
         _refuse("malformed", None)
     row = conn.execute(
-        "SELECT k.key_hash, k.revoked_at, p.*"
+        "SELECT k.id AS key_id, k.key_hash, k.revoked_at, p.*"
         " FROM api_keys AS k JOIN principals AS p ON p.id = k.principal_id"
         " WHERE k.prefix = ?",
         (prefix,),
@@ -62,8 +68,8 @@ def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
         _refuse("revoked", prefix)
     if not row["active"]:
         _refuse("inactive_principal", prefix)
-    values = {k: row[k] for k in row.keys() if k not in ("key_hash", "revoked_at")}
-    return Principal.from_row(values)
+    values = {k: row[k] for k in row.keys() if k not in ("key_id", "key_hash", "revoked_at")}
+    return Principal.from_row(values), row["key_id"]
 
 
 def _refuse(reason: str, prefix: str | None) -> NoReturn:

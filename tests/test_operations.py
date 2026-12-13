@@ -124,6 +124,7 @@ SETUPS = {
     "view_requests": lambda db, p: ((), {"status": RequestStatus.RECEIVED}),
     "view_actions": lambda db, p: ((), {"status": ActionStatus.APPROVED}),
     "view_request": lambda db, p: ((_request(db).id,), {}),
+    "view_monitor": lambda db, p: ((), {}),
     "view_action": lambda db, p: ((_pending(db).id,), {}),
     "extract": lambda db, p: ((_request(db).id,), {"extractor": HeuristicExtractor()}),
     "assess": lambda db, p: ((_extracted(db),), {}),
@@ -140,6 +141,7 @@ SETUPS = {
     "track": lambda db, p: ((), {"tickets": MockTicketSystem()}),
     "view_queue": lambda db, p: ((), {}),
     "view_audit": lambda db, p: ((), {}),
+    "view_recent_audit": lambda db, p: ((), {}),
     "create_principal": lambda db, p: ((), {"name": "new-one", "role": Role.AUDITOR}),
     "issue_key": lambda db, p: ((p["auditor"].principal.id,), {}),
     "revoke_key": lambda db, p: (

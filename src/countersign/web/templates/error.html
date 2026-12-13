@@ -1,0 +1,13 @@
+{% extends "layout.html" if session else "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body_class %}{% if session %}shell{% else %}door{% endif %}{% endblock %}
+{% macro panel() %}
+  <section class="problem" aria-labelledby="problem-title">
+    <h1 id="problem-title">{{ title }}</h1>
+    <p>{{ message }}</p>
+    <p class="problem-code">HTTP {{ code }}</p>
+    <p><a href="/">Back to the dashboard</a></p>
+  </section>
+{% endmacro %}
+{% block main %}{{ panel() }}{% endblock %}
+{% block body %}{% if session %}{{ super() }}{% else %}<main class="door-sheet">{{ panel() }}</main>{% endif %}{% endblock %}

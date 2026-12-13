@@ -1,15 +1,11 @@
-import json
-from pathlib import Path
-
 import pytest
 
+from countersign.demo import load_samples
 from countersign.extraction import UNKNOWN, DataCategory, SystemAccess
 from countersign.extraction.email import EmailText
 from countersign.extraction.heuristic import HeuristicExtractor
 
-SAMPLES = json.loads(
-    (Path(__file__).parent / "data" / "sample_emails.json").read_text(encoding="utf-8")
-)["emails"]
+SAMPLES = load_samples()
 
 
 def _email(sample):

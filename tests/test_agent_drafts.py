@@ -20,6 +20,7 @@ from countersign.extraction.facts import VendorFacts
 from countersign.risk.policy import Assessment, Tier, assess
 from countersign.risk.questionnaire import build_questionnaire
 from countersign.risk.store import AssessmentRecord
+from countersign.risk.wording import floor_text, signal_label
 
 KNOWN = VendorFacts(
     vendor_name="Acme Labs",
@@ -136,7 +137,9 @@ def test_the_email_gives_the_tier_and_every_reason(request_row):
     tier = record.assessment.tier.value
     assert f"assessed as {tier} risk (score {record.assessment.score}" in body
     for signal in record.assessment.signals:
-        assert f"- {signal.reason} (+{signal.points})" in body
+        # The words the reviewer reads on the decision screen, not enum values.
+        assert f"- {signal_label(signal)} (+{signal.points})" in body
+    assert "vendor_cloud" not in body
 
 
 def test_vendor_and_requester_questions_are_separate_and_complete(request_row):
@@ -172,7 +175,8 @@ def test_a_floor_is_named_in_the_email(request_row):
     assert record.assessment.floors
     body = draft_email(request_row, facts, record).body
     for floor in record.assessment.floors:
-        assert f"- minimum tier applied: {floor}" in body
+        assert f"- Minimum tier applied: {floor_text(floor)}" in body
+    assert "Admin access to company systems is at least HIGH." in body
 
 
 def test_drafts_are_deterministic(request_row):
@@ -214,9 +218,19 @@ def test_the_ticket_carries_the_rationale_and_the_request(request_row):
     record = record_for(KNOWN)
     description = draft_ticket(request_row, KNOWN, record).description
     assert "Requested by: scientist@corp.example" in description
-    assert f"Countersign request {request_row.id}" in description
+    # The same reference the dashboard prints, so the two can be matched.
+    assert f"(VR-{request_row.id:04d})" in description
     for signal in record.assessment.signals:
-        assert signal.reason in description
+        assert signal_label(signal) in description
+
+
+def test_the_ticket_counts_questions_in_plain_words(request_row):
+    """Covers: M6-REQ-01a"""
+    record = record_for(VAGUE)
+    description = draft_ticket(request_row, VAGUE, record).description
+    vendor = len(record.questionnaire.for_audience("vendor"))
+    assert f"emailed to the requester, with {vendor} questions to forward" in description
+    assert "question(s)" not in description
 
 
 def test_a_long_vendor_name_still_fits_the_summary(request_row):

@@ -30,7 +30,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M5 Email and ticketing connectors: Microsoft Graph and ServiceNow behind mocks, safe retries, JSON logging | done |
 | M6 Agent orchestration and approval gate: poll, plan, execute only what was approved, track tickets to closure | done |
 | M7 MCP server: the agent's tools for a language model, none of which can approve | done |
-| M8 Dashboard | planned |
+| M8 Dashboard: approval queue, decision screen, request monitoring, audit trail | done |
 | M9 REST API | planned |
 
 ## Design principles
@@ -106,12 +106,38 @@ email and a ticket for a reviewer to approve, executes what was approved,
 and closes requests whose tickets are finished. It prints a JSON summary of
 the run and logs as JSON to stderr.
 
-**What you can see today is limited.** With no connectors configured, the
-mailbox and ticketing system are in-memory mocks that start empty and are
-lost when the process exits, so a run finds nothing to do. Approving
-happens through the operations layer until the dashboard (M8). The whole
-workflow, from the twelve sample emails to closed requests, runs in
-`tests/test_agent_run.py`.
+With no connectors configured, the mailbox and ticketing system are
+in-memory mocks that start empty and are lost when the process exits, so a
+plain run finds nothing to do. The demo below fills the queue instead.
+
+### Trying the dashboard
+
+```bash
+python -m countersign init --with-demo-principals   # agent, assistant, reviewer, auditor keys
+export COUNTERSIGN_AGENT_API_KEY=<the agent key>
+python -m countersign demo                          # the twelve sample emails, 24 proposals
+python -m countersign web                           # http://127.0.0.1:8000/
+```
+
+Sign in with the reviewer's key to work the queue: each proposal opens on
+one screen with the email as received, the facts read from it, every risk
+signal with its points, and the exact email or ticket that would go out,
+with Approve and Reject after all of it. Sign in with the auditor's key to
+see the same pages with no decision controls, and the audit trail. Run
+`python -m countersign agent --once` afterwards to carry out what was
+approved, through the mocks. The mocks keep nothing between runs, so a
+later run cannot find a ticket an earlier one filed: it reports that as a
+problem in its summary and leaves the request open.
+
+**All demo data is synthetic.** Every sample address is on the reserved
+`.example` domain, and the dashboard labels such requests as synthetic
+wherever they appear. `demo` always uses rule-based extraction and the
+mocks, so it calls no model and sends nothing, whatever keys are set.
+
+The dashboard serves 127.0.0.1 only, over plain HTTP, and has no option to
+listen elsewhere: its session cookie cannot be marked `Secure` without
+HTTPS (ADR-0015). It uses no JavaScript. It is tested through Starlette's
+test client; no browser runs in CI.
 
 ### Giving a model the tools (MCP)
 

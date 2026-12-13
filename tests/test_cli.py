@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from fakes.inbox import sample_inbox
+from starlette.testclient import TestClient
 
 from countersign import __main__ as cli
 from countersign.auth import Role
@@ -101,12 +102,14 @@ def test_init_refuses_a_second_time(settings, capsys):
 def test_init_with_demo_principals_prints_an_agent_and_a_reviewer(settings, capsys):
     """Covers: M6-REQ-08a, M7-REQ-06b"""
     keys = initialise(settings, capsys, "--with-demo-principals")
-    assert set(keys) == {"admin", "agent", "assistant", "reviewer"}
+    assert set(keys) == {"admin", "agent", "assistant", "reviewer", "auditor"}
     assert principal_for(settings, keys["agent"]).role == Role.AGENT
     # Same role as the agent, its own name: the audit trail tells a model's
     # actions apart (M7-REQ-06b).
     assert principal_for(settings, keys["assistant"]).role == Role.AGENT
     assert principal_for(settings, keys["reviewer"]).role == Role.REVIEWER
+    # Read-only, to try the dashboard without decision controls (M8).
+    assert principal_for(settings, keys["auditor"]).role == Role.AUDITOR
 
 
 @pytest.fixture
@@ -237,3 +240,94 @@ def test_mcp_refuses_a_reviewers_key_before_serving(settings, demo, capsys):
     captured = capsys.readouterr()
     assert "assistant.serve" in captured.err
     assert captured.out == ""
+
+
+# web and demo (M8) ---------------------------------------------------------
+
+
+def test_web_serves_the_dashboard_on_loopback_only(settings, capsys):
+    """Covers: M8-REQ-06a, ADR-0015"""
+    initialise(settings, capsys)
+    served = []
+    assert cli.main(["web"], settings=settings, serve=lambda *a: served.append(a)) == 0
+    ((app, host, port),) = served
+    assert (host, port) == ("127.0.0.1", 8000)
+    assert "http://127.0.0.1:8000/" in capsys.readouterr().out
+    with TestClient(app) as client:
+        response = client.get("/sign-in")
+    assert response.status_code == 200
+    assert "default-src 'none'" in response.headers["content-security-policy"]
+
+
+def test_web_takes_a_port_but_not_a_host(settings, capsys):
+    """Covers: M8-REQ-06a, ADR-0015"""
+    initialise(settings, capsys)
+    served = []
+    assert (
+        cli.main(["web", "--port", "9001"], settings=settings, serve=lambda *a: served.append(a))
+        == 0
+    )
+    assert served[0][1:] == ("127.0.0.1", 9001)
+    with pytest.raises(SystemExit):
+        cli.main(["web", "--host", "0.0.0.0"], settings=settings, serve=lambda *a: None)
+
+
+def test_web_before_init_says_what_to_run(settings, capsys):
+    """Covers: M8-REQ-06a"""
+    served = []
+    assert cli.main(["web"], settings=settings, serve=lambda *a: served.append(a)) == 2
+    assert "run `python -m countersign init` first" in capsys.readouterr().err
+    assert served == []
+
+
+def counts(settings):
+    conn = connect(settings.db_path)
+    try:
+        return {
+            "requests": conn.execute("SELECT COUNT(*) FROM vendor_requests").fetchone()[0],
+            "pending": conn.execute(
+                "SELECT COUNT(*) FROM proposed_actions WHERE status = 'pending'"
+            ).fetchone()[0],
+            "senders": {r[0] for r in conn.execute("SELECT sender FROM vendor_requests")},
+            "extractors": {r[0] for r in conn.execute("SELECT extractor FROM extractions")},
+        }
+    finally:
+        conn.close()
+
+
+def test_demo_leaves_the_twelve_samples_waiting_for_review(settings, capsys):
+    """Covers: M8-REQ-06b, M8-REQ-06c"""
+    keys = initialise(settings, capsys, "--with-demo-principals")
+    assert cli.main(["demo"], settings=with_key(settings, keys["agent"])) == 0
+    summary = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert (summary["new_requests"], summary["planned"]) == (12, 12)
+    seen = counts(settings)
+    assert (seen["requests"], seen["pending"]) == (12, 24)
+    assert all(sender.endswith(".example") for sender in seen["senders"])
+
+
+def test_demo_twice_adds_nothing(settings, capsys):
+    """Covers: M8-REQ-06b, ADR-0002"""
+    keys = initialise(settings, capsys, "--with-demo-principals")
+    assert cli.main(["demo"], settings=with_key(settings, keys["agent"])) == 0
+    assert cli.main(["demo"], settings=with_key(settings, keys["agent"])) == 0
+    assert (counts(settings)["requests"], counts(settings)["pending"]) == (12, 24)
+
+
+def test_demo_calls_no_model_even_with_a_key_set(settings, capsys):
+    """Covers: M8-REQ-06b, ADR-0006"""
+    keys = initialise(settings, capsys, "--with-demo-principals")
+    live = Settings(
+        db_path=settings.db_path, agent_api_key=keys["agent"], anthropic_api_key="sk-ant-test"
+    )
+    assert cli.main(["demo"], settings=live) == 0
+    assert counts(settings)["extractors"] == {"heuristic"}
+
+
+@pytest.mark.parametrize("who", [None, "reviewer", "cs_not-a-real-key"])
+def test_demo_without_the_agents_key_does_nothing(settings, capsys, who):
+    """Covers: M8-REQ-06b"""
+    keys = initialise(settings, capsys, "--with-demo-principals")
+    key = keys.get(who, who)
+    assert cli.main(["demo"], settings=with_key(settings, key)) == 2
+    assert counts(settings)["requests"] == 0

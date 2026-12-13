@@ -49,6 +49,7 @@ from countersign.db.models import (
     RequestStatus,
     VendorRequest,
 )
+from countersign.db.monitor import Monitor, monitor
 from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
 from countersign.extraction.pipeline import Extractor, extract_email
@@ -416,6 +417,13 @@ def view_action(conn: sqlite3.Connection, principal: Principal, action_id: int) 
 
 
 @requires(Permission.QUEUE_VIEW)
+def view_monitor(conn: sqlite3.Connection, principal: Principal) -> Monitor:
+    """Requests by status, open requests by tier, and how long the oldest
+    pending proposal has waited (M8-REQ-04a)."""
+    return monitor(conn)
+
+
+@requires(Permission.QUEUE_VIEW)
 def view_queue(
     conn: sqlite3.Connection, principal: Principal, *, limit: int = 100
 ) -> list[ProposedAction]:
@@ -431,6 +439,22 @@ def view_audit(
     entity_id: int | None = None,
 ) -> list[AuditEntry]:
     return _audit.list_audit(conn, entity_type=entity_type, entity_id=entity_id)
+
+
+@requires(Permission.AUDIT_VIEW)
+def view_recent_audit(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    *,
+    entity_type: str | None = None,
+    entity_id: int | None = None,
+    before: int | None = None,
+    limit: int = 100,
+) -> list[AuditEntry]:
+    """The audit log newest first, a page at a time (M8-REQ-05a)."""
+    return _audit.recent_audit(
+        conn, entity_type=entity_type, entity_id=entity_id, before=before, limit=limit
+    )
 
 
 # Principals and keys ----------------------------------------------------------

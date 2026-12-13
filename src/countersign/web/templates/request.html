@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% from "_case.html" import tier_block, came_in, detail %}
+{% block title %}{{ request_ref }}{% endblock %}
+{% block main %}
+<header class="case-head">
+  <div class="case-title">
+    <p class="accession mono">{{ request_ref }} · version {{ vendor_request.version }}</p>
+    <h1>{{ vendor or "Vendor not named" }}</h1>
+    <ul class="case-meta">
+      <li>Received {{ vendor_request.received_at | when }}</li>
+      <li>Status <b>{{ status_label }}</b></li>
+      {% if assessment %}<li>Policy <b>{{ assessment.policy_version }}</b></li>{% endif %}
+      {% if synthetic(vendor_request.sender) %}<li><span class="tag-synthetic">Synthetic sample data</span></li>{% endif %}
+    </ul>
+  </div>
+  {{ tier_block(assessment) }}
+</header>
+
+<div class="halves">
+  <section class="half half-in" aria-labelledby="in-title">
+    <h2 id="in-title" class="half-title">What came in <span class="half-note">Pink marks text from outside the company</span></h2>
+    {{ came_in(vendor_request, request_ref, facts, assessment, signals, floors, thresholds, link=False) }}
+  </section>
+
+  <section class="half half-out" aria-labelledby="out-title">
+    <h2 id="out-title" class="half-title">Proposals</h2>
+    {% if actions %}
+    <table class="ledger">
+      <thead><tr><th scope="col">Proposal</th><th scope="col">Action</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        {% for row in actions %}
+        <tr>
+          <td class="mono"><a href="/actions/{{ row.action.id }}">{{ row.ref }}</a></td>
+          <td>{{ row.kind }}</td>
+          <td>{{ row.status }}{% if row.action.decided_by %}, by {{ row.action.decided_by }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">Nothing has been proposed for this request yet.</p>
+    {% endif %}
+
+    <h2 class="half-title">History <span class="half-note">Oldest first, from the audit trail</span></h2>
+    {% if history is none %}
+    <p class="notice">Your role cannot read the audit trail.</p>
+    {% else %}
+    <ol class="history">
+      {% for row in history %}
+      <li>
+        <span class="history-when">{{ row.when }}</span>
+        <span class="history-what"><b>{{ row.actor }}</b> <span class="mono">{{ row.action }}</span>{% if row.entity_type == "action" %} on {{ row.entity_label | lower }} <a class="mono" href="{{ row.href }}">{{ row.entity_ref }}</a>{% endif %}</span>
+        {% if row.detail %}<span class="history-detail">{{ detail(row) }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
