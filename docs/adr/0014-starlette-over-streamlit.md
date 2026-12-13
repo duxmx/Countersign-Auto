@@ -35,7 +35,21 @@ remains a reasonable choice for a read-only analytics view beside this.
 
 ## Enforced by
 
-- Planned in M8: the dashboard tests drive every route through
-  Starlette's test client.
+- M8: the dashboard is `src/countersign/web/`, and every route is driven
+  through Starlette's test client with no browser (`tests/test_web_app.py`,
+  `tests/test_web_queue.py`, `tests/test_web_requests.py`). The governed
+  write is pinned by `test_a_stale_decision_is_refused_and_changes_nothing`,
+  `test_a_decision_at_a_version_the_action_is_not_at_is_refused`,
+  `test_deciding_twice_from_the_same_page_is_refused_the_second_time` and
+  `test_a_role_that_cannot_decide_sees_no_controls_and_cannot_forge_one`.
+- No script: `test_the_dashboard_ships_no_script`, and a policy with no
+  script source on every response
+  (`test_every_response_carries_the_security_headers`).
 
 ## Known gaps
+
+- No browser runs in CI. Layout, contrast and narrow screens were checked
+  by rendering each page and reading the captures, not by an automated
+  visual or accessibility test.
+- No charts. Monitoring is counts and lists; trends over time would need
+  either hand-written SVG or a separate read-only view.
