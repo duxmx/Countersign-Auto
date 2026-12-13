@@ -35,7 +35,7 @@ from countersign.db import connect
 from countersign.db.errors import DataError
 from countersign.db.models import ActionStatus, Principal, RequestStatus
 from countersign.extraction.pipeline import Extractor
-from countersign.mcp.results import (
+from countersign.results import (
     ActionList,
     ActionSummary,
     ActionView,

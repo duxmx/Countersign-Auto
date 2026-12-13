@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M9-T01** Response shapes move to `countersign/results.py`; FastAPI
+- [x] **M9-T01** Response shapes move to `countersign/results.py`; FastAPI
       dependency (M9-REQ-02d)
 - [ ] **M9-T02** API skeleton: bearer key, per-request connection, problem
       responses, body limit, health, mounted under `/api/v1`

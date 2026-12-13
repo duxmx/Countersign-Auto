@@ -1,9 +1,13 @@
-"""What each tool returns: typed, so a host sees a schema, and flat enough
-for a model to read.
+"""What the MCP server's tools and the REST API return: typed, so a client
+sees a schema, and flat enough for a model to read.
+
+One set of shapes for both surfaces (M9-REQ-02d), so a request reads the
+same whichever one returns it.
 
 Fields named ``untrusted_*`` hold text written outside the company, as it
 arrived (M7-REQ-04a). Vendor facts are extracted from that text, so they
-are no more trustworthy; the server's instructions say so.
+are no more trustworthy; the MCP server's instructions and ``docs/api.md``
+say so.
 """
 
 from __future__ import annotations
