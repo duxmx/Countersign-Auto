@@ -31,7 +31,7 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M6 Agent orchestration and approval gate: poll, plan, execute only what was approved, track tickets to closure | done |
 | M7 MCP server: the agent's tools for a language model, none of which can approve | done |
 | M8 Dashboard: approval queue, decision screen, request monitoring, audit trail | done |
-| M9 REST API | planned |
+| M9 REST API: intake, reads, monitoring and audit export for other systems, none of it able to approve | done |
 
 ## Design principles
 
@@ -138,6 +138,25 @@ The dashboard serves 127.0.0.1 only, over plain HTTP, and has no option to
 listen elsewhere: its session cookie cannot be marked `Secure` without
 HTTPS (ADR-0015). It uses no JavaScript. It is tested through Starlette's
 test client; no browser runs in CI.
+
+### Calling the REST API
+
+The same `web` server serves a REST API at `/api/v1` for other systems: a
+portal can file vendor requests, a status board can read the queue and the
+counts, a compliance tool can export the audit log a page at a time.
+
+```bash
+curl -H "Authorization: Bearer <a key>" http://127.0.0.1:8000/api/v1/queue
+```
+
+**It cannot approve anything.** There is no endpoint that decides,
+settles or carries out an action; a person does that on the dashboard,
+where the exact payload is shown first (ADR-0016). Filing a request is
+idempotent on its ID, every error is an RFC 9457 problem, and the OpenAPI
+contract is committed as `docs/openapi.json` and kept equal to what the
+server serves. `docs/api.md` documents every endpoint, with examples run
+against a real server. Like the dashboard it listens on 127.0.0.1 only,
+over plain HTTP.
 
 ### Giving a model the tools (MCP)
 

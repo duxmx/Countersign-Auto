@@ -25,7 +25,7 @@ a rule that a previous prototype of this project only partly enforced; the
 | ADR | Title | Status | Enforced in |
 |---|---|---|---|
 | [0001](0001-agent-cannot-approve-its-own-proposals.md) | No principal can approve its own proposal | Accepted | M1 (database floor), M2, M6 (rule 3) |
-| [0002](0002-idempotent-ingestion.md) | Idempotent ingestion via unique source message ID | Accepted | M1, M5, M6 |
+| [0002](0002-idempotent-ingestion.md) | Idempotent ingestion via unique source message ID | Accepted | M1, M5, M6, M9 |
 | [0003](0003-optimistic-locking-on-every-write.md) | Optimistic locking on every write to a mutable row | Accepted | M1 |
 | [0004](0004-append-only-audit-log.md) | The audit log is append-only, enforced by the database | Accepted | M1 |
 | [0005](0005-deterministic-risk-tiering.md) | Risk tiering is deterministic policy, not model output | Accepted | M4 |

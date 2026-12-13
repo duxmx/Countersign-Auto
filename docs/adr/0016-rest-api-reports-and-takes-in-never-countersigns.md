@@ -45,12 +45,28 @@ FastAPI sits on the same Starlette the dashboard uses.
 
 ## Enforced by
 
-- Planned in M9: a test that compares every route and method the API
-  serves with the planned set, and one that posts a decision to the API
-  and finds the action still pending.
+- M9: the API is `src/countersign/api/`, mounted in `web/app.py`.
+  `test_the_api_serves_exactly_the_planned_routes` compares every route
+  and method served with the planned set, so an endpoint that moves an
+  action cannot arrive unnoticed, and
+  `test_no_key_can_move_an_action_through_the_api` posts decisions,
+  settlements and edits with a reviewer's key and finds 404 or 405, the
+  action still pending at its version and no audit entry written.
+- Bearer keys on every request, never cookies:
+  `test_every_way_a_key_fails_gets_the_same_401`,
+  `test_a_key_revoked_between_requests_is_refused_on_the_next`,
+  `test_a_dashboard_session_grants_nothing`, and the role-by-endpoint
+  matrix `test_each_role_gets_what_the_table_grants`.
+- The contract is generated from the code and committed:
+  `test_the_committed_contract_is_the_one_served`.
 
 ## Known gaps
 
 - Nothing stops a reviewer scripting the dashboard's forms with their own
   key. The audit trail names them for every decision; that is
   accountability, not prevention.
+- An intake system needs a key whose role holds `request.ingest`, which
+  only the agent role does, so it can also propose and execute through
+  the agent's other surfaces. An intake-only role needs a migration that
+  rebuilds the principals table's role check.
+- No HTTPS: the API, like the dashboard, listens on 127.0.0.1 only.

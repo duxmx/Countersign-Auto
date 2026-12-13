@@ -38,6 +38,11 @@ derived key, such as a hash of sender, timestamp and body.
   emails plus a deliberate resend of the first, and two agent runs over it
   store twelve requests (`test_ingest_twice_creates_no_duplicates` in
   `tests/test_agent_run.py`).
+- M9, over HTTP: `POST /api/v1/requests` goes through the same insert, so
+  a client retrying after a timeout gets 200 and the stored request with
+  nothing written (`test_the_same_request_again_is_200_and_writes_nothing`),
+  and an ID reused with other content is refused with 409, unchanged
+  (`test_the_same_id_with_other_content_is_409_and_changes_nothing`).
 
 ## Known gaps
 
