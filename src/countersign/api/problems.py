@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
@@ -46,6 +47,75 @@ def problem(
 
 
 TOO_LARGE = f"The request body is larger than {MAX_BODY_BYTES // 1024} KiB."
+
+
+# The shapes, for the contract and for tests that check real responses
+# against it.
+
+
+class Problem(BaseModel):
+    """An RFC 9457 problem."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    title: str
+    status: int
+    detail: str
+
+
+class FieldProblem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    location: list[str | int]
+    reason: str
+
+
+class ValidationProblem(Problem):
+    """Each problem's location and reason; never the value submitted."""
+
+    errors: list[FieldProblem]
+
+
+class ConflictProblem(Problem):
+    """``existing`` is the URL of the request already stored under the ID."""
+
+    existing: str
+
+
+MODELS: dict[int, type[Problem]] = {409: ConflictProblem, 422: ValidationProblem}
+
+DESCRIPTIONS = {
+    401: "No key, or one that is not accepted",
+    403: "The key's role does not allow this",
+    404: "No such record",
+    409: "The source message ID is stored with other content",
+    413: "The body is larger than 256 KiB",
+    422: "The input did not pass validation",
+    500: "An unexpected error, logged",
+    503: "The database is not answering",
+}
+
+
+def refusals(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """The ``responses`` an endpoint documents for the problems it can
+    answer with."""
+    return {
+        status: {"model": MODELS.get(status, Problem), "description": DESCRIPTIONS[status]}
+        for status in statuses
+    }
+
+
+def as_problem_media(schema: dict[str, Any]) -> dict[str, Any]:
+    """Document every 4xx and 5xx response as ``application/problem+json``,
+    which is what the API sends. FastAPI would label them plain JSON."""
+    for path in schema.get("paths", {}).values():
+        for operation in path.values():
+            for status, response in operation.get("responses", {}).items():
+                content = response.get("content", {})
+                if status[0] in "45" and "application/json" in content:
+                    response["content"] = {PROBLEM_TYPE: content["application/json"]}
+    return schema
 
 
 class BodyLimit:

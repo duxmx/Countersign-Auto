@@ -31,7 +31,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, Query, Request
@@ -43,7 +43,7 @@ from starlette.responses import JSONResponse, Response
 from countersign import __version__
 from countersign import operations as ops
 from countersign.api.bodies import IntakeBody
-from countersign.api.problems import BodyLimit, problem
+from countersign.api.problems import BodyLimit, as_problem_media, problem, refusals
 from countersign.auth.permissions import PermissionDenied
 from countersign.auth.principals import AuthenticationError, authenticate
 from countersign.config import Settings, get_settings
@@ -91,6 +91,10 @@ Limit = Annotated[int, Query(ge=1, le=200, description="At most this many")]
 
 # The audit filter's kinds of record, as an enum so the contract lists them.
 EntityType = StrEnum("EntityType", {kind.upper(): kind for kind in ENTITY_TYPES})
+
+# What a keyed read can answer besides success; one record adds 404.
+READ = refusals(401, 403, 422, 500)
+ONE = refusals(401, 403, 404, 422, 500)
 
 STATUS_DETAIL = {
     404: "There is no such endpoint.",
@@ -152,7 +156,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         finally:
             conn.close()
 
-    @api.get("/health", tags=["service"])
+    @api.get("/health", tags=["service"], responses=refusals(503, 500))
     def health() -> Health:
         """Whether the database answers. Needs no key, and says nothing else
         (M9-REQ-07c)."""
@@ -160,14 +164,14 @@ def create_api(settings: Settings | None = None) -> FastAPI:
             raise _Unavailable
         return Health(status="ok")
 
-    @api.get("/monitor", tags=["monitoring"])
+    @api.get("/monitor", tags=["monitoring"], responses=refusals(401, 403, 500))
     def get_monitor(principal: Acting) -> MonitorView:
         """Requests by status, open requests by tier, and the pending queue's
         size and oldest wait: the dashboard's counts."""
         with opened() as conn:
             return MonitorView.of(ops.view_monitor(conn, principal))
 
-    @api.get("/requests", tags=["requests"])
+    @api.get("/requests", tags=["requests"], responses=READ)
     def list_requests(
         principal: Acting, status: RequestStatus, limit: Limit = DEFAULT_LIMIT
     ) -> RequestList:
@@ -182,7 +186,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         status_code=201,
         responses={
             200: {"description": "Already stored under this ID", "model": RequestSummary},
-            409: {"description": "This ID is stored with other content"},
+            **refusals(401, 403, 409, 413, 422, 500),
         },
     )
     def take_in(principal: Acting, intake: IntakeBody, response: Response) -> RequestSummary:
@@ -208,14 +212,14 @@ def create_api(settings: Settings | None = None) -> FastAPI:
             response.status_code = 200
         return RequestSummary.of(stored)
 
-    @api.get("/requests/{request_id}", tags=["requests"])
+    @api.get("/requests/{request_id}", tags=["requests"], responses=ONE)
     def get_request(principal: Acting, request_id: int) -> RequestView:
         """One request: the email as received, the facts extracted from it, its
         risk assessment, and every action proposed for it."""
         with opened() as conn:
             return RequestView.of(ops.view_request(conn, principal, request_id))
 
-    @api.get("/actions", tags=["actions"])
+    @api.get("/actions", tags=["actions"], responses=READ)
     def list_actions(
         principal: Acting, status: ActionStatus, limit: Limit = DEFAULT_LIMIT
     ) -> ActionList:
@@ -224,21 +228,21 @@ def create_api(settings: Settings | None = None) -> FastAPI:
             found = ops.view_actions(conn, principal, status=status, limit=limit)
         return ActionList(actions=[ActionSummary.of(a) for a in found])
 
-    @api.get("/actions/{action_id}", tags=["actions"])
+    @api.get("/actions/{action_id}", tags=["actions"], responses=ONE)
     def get_action(principal: Acting, action_id: int) -> ActionView:
         """One action in full, with the exact payload a reviewer approves or
         rejects on the dashboard."""
         with opened() as conn:
             return ActionView.of(ops.view_action(conn, principal, action_id))
 
-    @api.get("/queue", tags=["actions"])
+    @api.get("/queue", tags=["actions"], responses=READ)
     def get_queue(principal: Acting, limit: Limit = DEFAULT_LIMIT) -> ActionList:
         """Proposals waiting for a person, oldest first."""
         with opened() as conn:
             found = ops.view_queue(conn, principal, limit=limit)
         return ActionList(actions=[ActionSummary.of(a) for a in found])
 
-    @api.get("/audit", tags=["audit"])
+    @api.get("/audit", tags=["audit"], responses=READ)
     def get_audit(
         principal: Acting,
         entity_type: EntityType | None = None,
@@ -284,6 +288,15 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         return AuditPage(entries=[AuditEntryView.of(e) for e in page], next=following)
 
     _handle_errors(api)
+    generate = api.openapi
+
+    def contract() -> dict[str, Any]:
+        """The OpenAPI document, with problems labelled as what they are."""
+        if api.openapi_schema is None:
+            api.openapi_schema = as_problem_media(generate())
+        return api.openapi_schema
+
+    api.openapi = contract  # type: ignore[method-assign]
     return api
 
 

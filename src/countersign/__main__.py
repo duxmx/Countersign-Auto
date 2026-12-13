@@ -12,9 +12,14 @@
     holding ``COUNTERSIGN_ASSISTANT_API_KEY``. Logs go to stderr; stdout
     carries the protocol.
 ``web``
-    Serve the dashboard (M8) on 127.0.0.1 only: the session cookie is not
-    marked Secure, because there is no HTTPS, so the dashboard must not be
-    reachable from another machine (ADR-0015).
+    Serve the dashboard (M8), and the REST API (M9) at ``/api/v1``, on
+    127.0.0.1 only: the session cookie is not marked Secure, because there
+    is no HTTPS, so neither must be reachable from another machine
+    (ADR-0015).
+``openapi``
+    Print the REST API's OpenAPI document, or write it to ``--out``. The
+    copy in ``docs/openapi.json`` is this command's output, and a test
+    keeps the two in step.
 ``demo``
     Run the agent once, as the principal holding
     ``COUNTERSIGN_AGENT_API_KEY``, over a mock inbox of the twelve synthetic
@@ -81,6 +86,8 @@ def main(
     web = commands.add_parser("web", help="serve the dashboard on 127.0.0.1")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)
     commands.add_parser("demo", help="run the agent once over the synthetic sample emails")
+    contract = commands.add_parser("openapi", help="print the REST API's OpenAPI document")
+    contract.add_argument("--out", metavar="PATH", help="write it here, as UTF-8, instead")
     args = parser.parse_args(argv)
     settings = settings or get_settings()
     if args.command == "init":
@@ -91,6 +98,8 @@ def main(
         return _web(settings, args.port, serve or _uvicorn)
     if args.command == "demo":
         return _demo(settings)
+    if args.command == "openapi":
+        return _openapi(settings, args.out)
     return _agent(settings, args.interval, sleep)
 
 
@@ -199,6 +208,19 @@ def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) 
         return 2
     print(f"Dashboard: http://{HOST}:{port}/ (Ctrl+C to stop)", flush=True)
     serve(create_app(settings), HOST, port)
+    return 0
+
+
+def _openapi(settings: Settings, out: str | None) -> int:
+    from countersign.api import create_api
+
+    document = json.dumps(create_api(settings).openapi(), indent=2) + "\n"
+    if out is None:
+        sys.stdout.write(document)
+    else:
+        # A file, not a shell redirect: PowerShell 5.1 would write UTF-16.
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(document)
     return 0
 
 
