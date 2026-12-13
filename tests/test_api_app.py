@@ -6,6 +6,7 @@ import asyncio
 import logging
 
 import pytest
+from fakes.api import assert_problem, bearer
 from fakes.web import browser, planned
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -19,8 +20,6 @@ from countersign.auth.principals import deactivate_principal, revoke_key
 from countersign.config import Settings
 from countersign.web import create_app
 
-PROBLEM = "application/problem+json"
-
 
 @pytest.fixture
 def app(db, tmp_path):
@@ -31,21 +30,6 @@ def app(db, tmp_path):
 def client(app):
     with TestClient(app) as client:
         yield client
-
-
-def bearer(issued) -> dict[str, str]:
-    return {"Authorization": f"Bearer {issued.raw_key}"}
-
-
-def assert_problem(response, status):
-    assert response.status_code == status, response.text
-    assert response.headers["content-type"] == PROBLEM
-    body = response.json()
-    assert body["type"] == "about:blank"
-    assert body["status"] == status
-    assert body["title"]
-    assert body["detail"]
-    return body
 
 
 # Health -----------------------------------------------------------------------

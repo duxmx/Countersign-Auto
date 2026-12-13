@@ -17,6 +17,7 @@ from countersign.agent.payloads import (
     SendEmailPayload,
     parse_payload,
 )
+from countersign.db.audit import ENTITY_TYPES, OUTSIDE_DETAIL_KEYS
 from countersign.db.models import (
     ActionStatus,
     AuditEntry,
@@ -176,7 +177,6 @@ def vendor_of(facts: VendorFacts | None) -> str | None:
 
 
 # Records the audit log can name, and where the dashboard shows each.
-ENTITY_TYPES = ("request", "action", "principal", "api_key", "web_session")
 ENTITY_LABELS = {
     "request": "Request",
     "action": "Proposal",
@@ -184,12 +184,6 @@ ENTITY_LABELS = {
     "api_key": "API key",
     "web_session": "Session",
 }
-
-
-# Audit detail values that came from outside the company: a message ID is
-# a header the sender chose, and a rejected vendor name is what a model
-# read from the email before the grounding check refused it (ADR-0008).
-OUTSIDE_DETAIL_KEYS = frozenset({"source_message_id", "rejected_vendor_name"})
 
 
 @dataclass(frozen=True)

@@ -16,7 +16,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from countersign.db.models import ProposedAction, VendorRequest
+from countersign.db.audit import OUTSIDE_DETAIL_KEYS
+from countersign.db.models import AuditEntry, ProposedAction, VendorRequest
 from countersign.db.monitor import Monitor
 from countersign.extraction.facts import VendorFacts
 from countersign.operations import RequestDetail
@@ -179,3 +180,38 @@ class MonitorView(_Result):
 
 class Health(_Result):
     status: str
+
+
+class AuditEntryView(_Result):
+    """One audit entry. ``untrusted_detail_keys`` names the keys of ``detail``
+    whose values were written outside the company."""
+
+    id: int
+    occurred_at: str
+    actor: str
+    action: str
+    entity_type: str
+    entity_id: int
+    detail: dict[str, Any]
+    untrusted_detail_keys: list[str]
+
+    @classmethod
+    def of(cls, entry: AuditEntry) -> AuditEntryView:
+        return cls(
+            id=entry.id,
+            occurred_at=entry.occurred_at,
+            actor=entry.actor,
+            action=entry.action,
+            entity_type=entry.entity_type,
+            entity_id=entry.entity_id,
+            detail=entry.detail,
+            untrusted_detail_keys=sorted(OUTSIDE_DETAIL_KEYS & entry.detail.keys()),
+        )
+
+
+class AuditPage(_Result):
+    """Entries newest first. ``next`` is the URL of the following page, or
+    null on the last."""
+
+    entries: list[AuditEntryView]
+    next: str | None

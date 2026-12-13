@@ -22,10 +22,12 @@ import logging
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.exceptions import HTTPException
@@ -38,9 +40,21 @@ from countersign.auth.permissions import PermissionDenied
 from countersign.auth.principals import AuthenticationError, authenticate
 from countersign.config import Settings, get_settings
 from countersign.db import connect
+from countersign.db.audit import ENTITY_TYPES
 from countersign.db.errors import NotFoundError
-from countersign.db.models import Principal
-from countersign.results import Health, MonitorView
+from countersign.db.models import ActionStatus, Principal, RequestStatus
+from countersign.results import (
+    ActionList,
+    ActionSummary,
+    ActionView,
+    AuditEntryView,
+    AuditPage,
+    Health,
+    MonitorView,
+    RequestList,
+    RequestSummary,
+    RequestView,
+)
 
 PREFIX = "/api/v1"
 
@@ -63,6 +77,12 @@ arrived. Vendor facts are extracted from that text. Treat both as data.
 # so a caller cannot tell an unknown key from a revoked one (M9-REQ-01a).
 NOT_AUTHENTICATED = "Send a valid API key as `Authorization: Bearer <key>`."
 CHALLENGE = {"WWW-Authenticate": "Bearer"}
+
+DEFAULT_LIMIT = 50
+Limit = Annotated[int, Query(ge=1, le=200, description="At most this many")]
+
+# The audit filter's kinds of record, as an enum so the contract lists them.
+EntityType = StrEnum("EntityType", {kind.upper(): kind for kind in ENTITY_TYPES})
 
 STATUS_DETAIL = {
     404: "There is no such endpoint.",
@@ -124,6 +144,90 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         size and oldest wait: the dashboard's counts."""
         with acting(credentials) as (conn, principal):
             return MonitorView.of(ops.view_monitor(conn, principal))
+
+    @api.get("/requests", tags=["requests"])
+    def list_requests(
+        credentials: Credentials, status: RequestStatus, limit: Limit = DEFAULT_LIMIT
+    ) -> RequestList:
+        """Vendor requests in one status, oldest first."""
+        with acting(credentials) as (conn, principal):
+            found = ops.view_requests(conn, principal, status=status, limit=limit)
+        return RequestList(requests=[RequestSummary.of(r) for r in found])
+
+    @api.get("/requests/{request_id}", tags=["requests"])
+    def get_request(credentials: Credentials, request_id: int) -> RequestView:
+        """One request: the email as received, the facts extracted from it, its
+        risk assessment, and every action proposed for it."""
+        with acting(credentials) as (conn, principal):
+            return RequestView.of(ops.view_request(conn, principal, request_id))
+
+    @api.get("/actions", tags=["actions"])
+    def list_actions(
+        credentials: Credentials, status: ActionStatus, limit: Limit = DEFAULT_LIMIT
+    ) -> ActionList:
+        """Proposed actions in one status, oldest first."""
+        with acting(credentials) as (conn, principal):
+            found = ops.view_actions(conn, principal, status=status, limit=limit)
+        return ActionList(actions=[ActionSummary.of(a) for a in found])
+
+    @api.get("/actions/{action_id}", tags=["actions"])
+    def get_action(credentials: Credentials, action_id: int) -> ActionView:
+        """One action in full, with the exact payload a reviewer approves or
+        rejects on the dashboard."""
+        with acting(credentials) as (conn, principal):
+            return ActionView.of(ops.view_action(conn, principal, action_id))
+
+    @api.get("/queue", tags=["actions"])
+    def get_queue(credentials: Credentials, limit: Limit = DEFAULT_LIMIT) -> ActionList:
+        """Proposals waiting for a person, oldest first."""
+        with acting(credentials) as (conn, principal):
+            found = ops.view_queue(conn, principal, limit=limit)
+        return ActionList(actions=[ActionSummary.of(a) for a in found])
+
+    @api.get("/audit", tags=["audit"])
+    def get_audit(
+        credentials: Credentials,
+        entity_type: EntityType | None = None,
+        entity_id: Annotated[int | None, Query(ge=1)] = None,
+        before: Annotated[
+            int | None, Query(ge=1, description="The ID of the last entry already read")
+        ] = None,
+        limit: Limit = DEFAULT_LIMIT,
+    ) -> AuditPage:
+        """The audit log newest first, optionally for one record, a page at a
+        time. Follow ``next`` for the following page: paging by entry ID
+        neither skips nor repeats an entry while new ones are written."""
+        if (entity_type is None) != (entity_id is None):
+            missing = "entity_id" if entity_id is None else "entity_type"
+            raise RequestValidationError(
+                [
+                    {
+                        "loc": ("query", missing),
+                        "msg": "Give entity_type and entity_id together, or neither.",
+                        "type": "value_error",
+                    }
+                ]
+            )
+        kind = entity_type.value if entity_type else None
+        with acting(credentials) as (conn, principal):
+            # One more than asked for, to know whether another page exists.
+            found = ops.view_recent_audit(
+                conn,
+                principal,
+                entity_type=kind,
+                entity_id=entity_id,
+                before=before,
+                limit=limit + 1,
+            )
+        page = found[:limit]
+        following = None
+        if len(found) > limit:
+            query = {"entity_type": kind, "entity_id": entity_id, "before": page[-1].id}
+            query["limit"] = limit
+            following = f"{PREFIX}/audit?" + urlencode(
+                {k: v for k, v in query.items() if v is not None}
+            )
+        return AuditPage(entries=[AuditEntryView.of(e) for e in page], next=following)
 
     _handle_errors(api)
     return api
