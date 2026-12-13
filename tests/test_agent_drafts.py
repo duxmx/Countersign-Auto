@@ -229,8 +229,20 @@ def test_the_ticket_counts_questions_in_plain_words(request_row):
     record = record_for(VAGUE)
     description = draft_ticket(request_row, VAGUE, record).description
     vendor = len(record.questionnaire.for_audience("vendor"))
-    assert f"emailed to the requester, with {vendor} questions to forward" in description
+    assert f"email to the requester, with {vendor} questions to forward" in description
     assert "question(s)" not in description
+
+
+def test_the_ticket_does_not_claim_the_questionnaire_was_sent(request_row):
+    """The ticket is drafted with the email but decided apart from it, so a
+    reviewer can file the ticket and reject the email. A live model run
+    found the ticket then said the questionnaire had been emailed.
+
+    Covers: M6-REQ-01a"""
+    description = draft_ticket(request_row, KNOWN, record_for(KNOWN)).description
+    assert "emailed" not in description
+    assert "proposed separately as an email to the requester" in description
+    assert "sent only if a reviewer approves it" in description
 
 
 def test_a_long_vendor_name_still_fits_the_summary(request_row):

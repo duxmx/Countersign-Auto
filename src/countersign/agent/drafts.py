@@ -91,10 +91,15 @@ def draft_ticket(
     )
     vendor_count = len(record.questionnaire.for_audience("vendor"))
     requester_count = len(record.questionnaire.for_audience("requester"))
+    # The ticket and the email are separate proposals, each decided on its
+    # own, and a filed ticket is never rewritten. So it says only what is
+    # true whatever the email's fate: it was proposed, and goes out only if
+    # approved. "Emailed" was false whenever the email was rejected.
     questionnaire_line = (
-        f"Questionnaire: emailed to the requester, with {_count(vendor_count, 'question')} "
-        f"to forward to the vendor and {_count(requester_count, 'question')} for the "
-        "requester."
+        "Questionnaire: proposed separately as an email to the requester, with "
+        f"{_count(vendor_count, 'question')} to forward to the vendor and "
+        f"{_count(requester_count, 'question')} for the requester. It is sent only "
+        "if a reviewer approves it."
     )
     lines = [
         f"Vendor: {vendor}",
