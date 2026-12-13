@@ -7,8 +7,9 @@ sync tool on a worker thread, a SQLite connection belongs to the thread
 that opened it, and a key revoked mid-session should stop working at once
 (M7-REQ-02c).
 
-**Tested with the MCP SDK's in-process client and over stdio, never with a
-live model.**
+**Tested with the MCP SDK's in-process client and over stdio; no live
+model runs in the tests.** One manual run with a live model is recorded in
+``docs/mcp-live-run.md``.
 """
 
 from __future__ import annotations

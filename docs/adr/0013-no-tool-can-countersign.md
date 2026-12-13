@@ -48,8 +48,10 @@ by giving this server a reviewer's key.
 
 ## Known gaps
 
-- No live model has been run against the server. The tests show what the
-  tools allow, not what a particular model chooses to do with them.
+- No live model runs in the checks. The tests show what the tools allow,
+  not what a particular model chooses to do with them. One manual run with
+  a live model is recorded in `docs/mcp-live-run.md`; it is evidence of one
+  model's behaviour on one day, not a guarantee.
 - Vendor facts and drafted payloads are built from untrusted text but are
   not in fields named untrusted; the server's instructions cover them
   instead. A reviewer reading a payload is the defence that matters.

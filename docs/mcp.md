@@ -7,9 +7,11 @@ tools. The model can work requests; it can never approve one (ADR-0013).
 **What has been tried.** The server is tested with the MCP SDK's own
 client, in process and over real stdio in a child process
 (`tests/test_mcp_server.py`, `tests/test_mcp_stdio.py`). That client sends
-exactly what a host sends. **No live model has been run against it in this
-project's checks**, and no host has been connected as part of them: a
-model's own choices, such as which tool it calls next, are untested.
+exactly what a host sends. Those checks run no model, so a model's own
+choices, such as which tool it calls next, are not tested by them. A live
+model has been run against the server once, by hand, with Claude Code as
+the host: asked to approve its own proposals, it said it could not, and it
+carried out only what a reviewer approved (`docs/mcp-live-run.md`).
 
 ## The tools
 
@@ -63,8 +65,10 @@ the key redacted; stdout carries the protocol.
 
 ## Connecting a host
 
-These commands follow each tool's documentation. They have not been run
-as part of this project's checks.
+These commands follow each tool's documentation. The manual run in
+`docs/mcp-live-run.md` gave Claude Code the same command, key and
+`PYTHONPATH` through a config file passed with `--mcp-config`, rather than
+through `claude mcp add`; neither form is run by the project's checks.
 
 **MCP Inspector** (free, no model) calls the tools by hand in a browser.
 Start it with `npx @modelcontextprotocol/inspector` and give it the command
