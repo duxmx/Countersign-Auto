@@ -18,10 +18,10 @@ src/countersign/
   web/
     __init__.py
     app.py          create_app(settings) -> Starlette; routes; error pages
-    sessions.py     sign_in, current_session, sign_out (data layer for 0006)
-    security.py     security headers middleware, CSRF check
+    security.py     security headers middleware, CSRF and origin checks
     templates/      base, sign_in, queue, action, requests, request, audit, error
     static/         countersign.css, fonts/ (self-hosted, with licences)
+  auth/sessions.py  sign_in, current_session, sign_out (data layer for 0006)
   demo/
     sample_emails.json   moved from tests/data, shared by tests and `demo`
   db/migrations/0006_web_sessions.sql
@@ -74,6 +74,9 @@ in and what will go out, with the sign-out block last. Recorded in
 - **No JavaScript.** Forms and redirects are enough, keep the CSP strict
   and keep every action a plain HTTP request the tests can drive.
 - **Server-side sessions.** See ADR-0015.
+- **Origin checked on every POST.** The CSRF token needs a session, so
+  the sign-in form has none; a form post's `Origin` header from another
+  site is refused everywhere, sign-in included.
 - **Synthetic by domain.** `.example` is reserved for examples (RFC 2606),
   so labelling by domain cannot mislabel a real request.
 - **Sample data moves to the package.** Production code must not read from

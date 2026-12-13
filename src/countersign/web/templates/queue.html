@@ -1,0 +1,8 @@
+{% extends "layout.html" %}
+{% block title %}Queue{% endblock %}
+{% block main %}
+<header class="page-head">
+  <h1>Queue</h1>
+  <p class="page-meta">{{ pending | length }} proposal{{ "" if pending | length == 1 else "s" }} waiting for a decision</p>
+</header>
+{% endblock %}

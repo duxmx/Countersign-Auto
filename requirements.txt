@@ -8,3 +8,8 @@ anthropic>=2.20,<3
 httpx2>=2.18,<3
 # The MCP server (M7): the official SDK, 2.x, where FastMCP became MCPServer.
 mcp>=2.3,<3
+# The dashboard (M8). Starlette and the form parser already arrive with the
+# MCP SDK; pinned here because Countersign now imports them directly.
+starlette>=1.0,<2
+python-multipart>=0.0.20
+jinja2>=3.1,<4
