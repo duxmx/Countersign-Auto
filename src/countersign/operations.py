@@ -441,6 +441,22 @@ def view_audit(
     return _audit.list_audit(conn, entity_type=entity_type, entity_id=entity_id)
 
 
+@requires(Permission.AUDIT_VIEW)
+def view_recent_audit(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    *,
+    entity_type: str | None = None,
+    entity_id: int | None = None,
+    before: int | None = None,
+    limit: int = 100,
+) -> list[AuditEntry]:
+    """The audit log newest first, a page at a time (M8-REQ-05a)."""
+    return _audit.recent_audit(
+        conn, entity_type=entity_type, entity_id=entity_id, before=before, limit=limit
+    )
+
+
 # Principals and keys ----------------------------------------------------------
 
 

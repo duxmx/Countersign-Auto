@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
+from urllib.parse import urlencode
 
 import jinja2
 from starlette.applications import Starlette
@@ -43,8 +44,8 @@ from countersign.auth.sessions import WebSession
 from countersign.config import Settings, get_settings
 from countersign.db import connect
 from countersign.db.errors import ConflictError, NotFoundError, SelfApprovalError
-from countersign.db.models import ActionStatus, Principal, ProposedAction
-from countersign.risk.policy import TIER_THRESHOLDS
+from countersign.db.models import ActionStatus, Principal, ProposedAction, RequestStatus
+from countersign.risk.policy import TIER_THRESHOLDS, Tier
 from countersign.web import views
 from countersign.web.security import SecurityHeaders, csrf_matches, same_origin
 
@@ -56,6 +57,9 @@ STATIC = HERE / "static"
 # A decision note is a sentence or two for the record, not a document.
 NOTE_MAX = 2000
 QUEUE_LIMIT = 200
+LIST_LIMIT = 200
+AUDIT_PAGE = 100
+NOT_ASSESSED = "NOT ASSESSED"
 
 R = TypeVar("R")
 
@@ -150,6 +154,22 @@ def _note(form: FormData) -> tuple[bool, str | None]:
     if not isinstance(raw, str) or len(raw) > NOTE_MAX:
         return False, None
     return True, raw.strip() or None
+
+
+def _case(detail: ops.RequestDetail) -> dict[str, Any]:
+    """What the case report shows of a request, on any page that shows it."""
+    facts = detail.extraction.facts if detail.extraction else None
+    assessment = detail.assessment.assessment if detail.assessment else None
+    return {
+        "vendor_request": detail.request,
+        "request_ref": views.request_ref(detail.request),
+        "vendor": views.vendor_of(facts),
+        "facts": views.facts_of(facts) if facts else None,
+        "assessment": assessment,
+        "signals": views.signals_of(assessment) if assessment else (),
+        "floors": views.floors_of(assessment) if assessment else (),
+        "thresholds": {t.value: points for t, points in TIER_THRESHOLDS.items()},
+    }
 
 
 def create_app(
@@ -349,8 +369,7 @@ def create_app(
     ) -> Response:
         action = ops.view_action(visit.conn, visit.principal, action_id)
         detail = ops.view_request(visit.conn, visit.principal, action.request_id)
-        facts = detail.extraction.facts if detail.extraction else None
-        assessment = detail.assessment.assessment if detail.assessment else None
+        case = _case(detail)
         pending = action.status is ActionStatus.PENDING
         own = action.proposed_by == visit.principal.name
         may_decide = visit.may(Permission.ACTION_DECIDE)
@@ -365,15 +384,9 @@ def create_app(
             message=message,
             action=action,
             ref=views.action_ref(action),
-            vendor_request=detail.request,
-            request_ref=views.request_ref(detail.request),
-            headline=views.headline(action, views.vendor_of(facts)),
+            headline=views.headline(action, case["vendor"]),
             status_label=views.ACTION_STATUS_LABELS[action.status],
-            facts=views.facts_of(facts) if facts else None,
-            assessment=assessment,
-            signals=views.signals_of(assessment) if assessment else (),
-            floors=views.floors_of(assessment) if assessment else (),
-            thresholds={t.value: points for t, points in TIER_THRESHOLDS.items()},
+            **case,
             out=views.outgoing(action),
             approve_label=views.APPROVE_LABELS.get(action.kind, "Approve"),
             can_decide=pending and may_decide and not own,
@@ -432,6 +445,124 @@ def create_app(
             return action_page(visit, action_id, status=409, message=message)
         return RedirectResponse(f"/actions/{action_id}", status_code=303)
 
+    # Requests ------------------------------------------------------------
+
+    def requests_page(visit: Visit) -> Response:
+        raw = visit.request.query_params.get("status", RequestStatus.IN_REVIEW.value)
+        try:
+            status = RequestStatus(raw)
+        except ValueError:
+            return error(visit.request, 404, visit=visit)
+        seen = ops.view_monitor(visit.conn, visit.principal)
+        requests = ops.view_requests(visit.conn, visit.principal, status=status, limit=LIST_LIMIT)
+        rows = []
+        for vendor_request in requests:
+            detail = ops.view_request(visit.conn, visit.principal, vendor_request.id)
+            facts = detail.extraction.facts if detail.extraction else None
+            rows.append(
+                {
+                    "request": vendor_request,
+                    "ref": views.request_ref(vendor_request),
+                    "vendor": views.vendor_of(facts),
+                    "tier": detail.assessment.assessment.tier.value if detail.assessment else None,
+                    "pending": sum(a.status is ActionStatus.PENDING for a in detail.actions),
+                }
+            )
+        tiers = [*(t.value for t in reversed(Tier)), NOT_ASSESSED]
+        return render(
+            visit.request,
+            "requests.html",
+            visit=visit,
+            active="requests",
+            monitor=seen,
+            statuses=[(s, views.REQUEST_STATUS_LABELS[s]) for s in RequestStatus],
+            current_status=status,
+            status_label=views.REQUEST_STATUS_LABELS[status],
+            open_by_tier=[(t, seen.open_by_tier.get(t, 0)) for t in tiers],
+            oldest_waited=views.waited(seen.oldest_pending_at, clock())
+            if seen.oldest_pending_at
+            else None,
+            rows=rows,
+            limit=LIST_LIMIT,
+        )
+
+    def request_page(visit: Visit) -> Response:
+        request_id = visit.request.path_params["request_id"]
+        detail = ops.view_request(visit.conn, visit.principal, request_id)
+        history = None
+        if visit.may(Permission.AUDIT_VIEW):
+            entries = ops.view_audit(
+                visit.conn, visit.principal, entity_type="request", entity_id=request_id
+            )
+            for action in detail.actions:
+                entries += ops.view_audit(
+                    visit.conn, visit.principal, entity_type="action", entity_id=action.id
+                )
+            history = [views.audit_row(e) for e in sorted(entries, key=lambda e: e.id)]
+        case = _case(detail)
+        return render(
+            visit.request,
+            "request.html",
+            visit=visit,
+            active="requests",
+            status_label=views.REQUEST_STATUS_LABELS[detail.request.status],
+            actions=[
+                {
+                    "action": a,
+                    "ref": views.action_ref(a),
+                    "kind": views.KIND_LABELS.get(a.kind, a.kind),
+                    "status": views.ACTION_STATUS_LABELS[a.status],
+                }
+                for a in detail.actions
+            ],
+            history=history,
+            **case,
+        )
+
+    # The audit trail -------------------------------------------------------
+
+    def audit_page(visit: Visit) -> Response:
+        query = visit.request.query_params
+        entity_type = query.get("entity_type") or None
+        entity_id = _int(query.get("entity_id") or None)
+        before = _int(query.get("before") or None)
+        if (entity_type is None) != (entity_id is None) or (
+            entity_type is not None and entity_type not in views.ENTITY_TYPES
+        ):
+            entries, problem = [], "Choose a kind of record and give its number, or neither."
+        else:
+            entries = ops.view_recent_audit(
+                visit.conn,
+                visit.principal,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                before=before,
+                limit=AUDIT_PAGE + 1,
+            )
+            problem = None
+        more = len(entries) > AUDIT_PAGE
+        entries = entries[:AUDIT_PAGE]
+        older = None
+        if more:
+            params = {"before": entries[-1].id}
+            if entity_type is not None:
+                params |= {"entity_type": entity_type, "entity_id": entity_id}
+            older = "/audit?" + urlencode(params)
+        return render(
+            visit.request,
+            "audit.html",
+            visit=visit,
+            active="audit",
+            rows=[views.audit_row(e) for e in entries],
+            entity_types=views.ENTITY_TYPES,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            filtered=entity_type is not None,
+            paged=before is not None,
+            problem=problem,
+            older=older,
+        )
+
     # Errors raised outside a signed-in page: unknown routes, wrong methods
     # and anything unexpected. The last is logged by the server and shown
     # without detail.
@@ -456,6 +587,9 @@ def create_app(
             Route("/actions/{action_id:int}", signed_in(show_action), methods=["GET"]),
             Route("/actions/{action_id:int}/decision", signed_in(decide), methods=["POST"]),
             Route("/actions/{action_id:int}/settlement", signed_in(settle), methods=["POST"]),
+            Route("/requests", signed_in(requests_page), methods=["GET"]),
+            Route("/requests/{request_id:int}", signed_in(request_page), methods=["GET"]),
+            Route("/audit", signed_in(audit_page), methods=["GET"]),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
         ],
         exception_handlers={HTTPException: http_error, Exception: server_error},

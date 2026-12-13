@@ -1,8 +1,6 @@
 {% extends "layout.html" %}
+{% from "_case.html" import tier_badge %}
 {% block title %}Queue{% endblock %}
-{% macro tier_badge(tier) %}
-{% if tier %}<span class="tier-badge tier-{{ tier | lower }}">{{ tier }}</span>{% else %}<span class="tier-badge tier-none">Not assessed</span>{% endif %}
-{% endmacro %}
 {% macro vendor_cell(row) %}
 <a href="/actions/{{ row.action.id }}">{{ row.vendor or "Vendor not named" }}</a>
 {% if synthetic(row.sender) %} <span class="tag-synthetic">Synthetic</span>{% endif %}

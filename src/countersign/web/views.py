@@ -3,6 +3,7 @@ so the wording and the arithmetic are tested without a browser."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -14,7 +15,13 @@ from countersign.agent.payloads import (
     SendEmailPayload,
     parse_payload,
 )
-from countersign.db.models import ActionStatus, ProposedAction, RequestStatus, VendorRequest
+from countersign.db.models import (
+    ActionStatus,
+    AuditEntry,
+    ProposedAction,
+    RequestStatus,
+    VendorRequest,
+)
 from countersign.extraction.facts import UNKNOWN, VendorFacts
 from countersign.risk.policy import DATA_POINTS, FLOORS, Assessment, Signal
 
@@ -65,8 +72,10 @@ RAMP_MAX = max(DATA_POINTS.values())
 
 
 def request_ref(request: VendorRequest) -> str:
-    """An accession number for a request, as a lab would print it."""
-    return f"VR-{request.received_at[2:4]}-{request.id:04d}"
+    """An accession number for a request, as a lab would print it. Built
+    from the ID alone, so the audit trail, which has only the ID, prints
+    the same number."""
+    return f"VR-{request.id:04d}"
 
 
 def action_ref(action: ProposedAction) -> str:
@@ -213,3 +222,50 @@ def vendor_of(facts: VendorFacts | None) -> str | None:
     if facts is None or facts.vendor_name == UNKNOWN:
         return None
     return facts.vendor_name
+
+
+# Records the audit log can name, and where the dashboard shows each.
+ENTITY_TYPES = ("request", "action", "principal", "api_key", "web_session")
+ENTITY_LABELS = {
+    "request": "Request",
+    "action": "Proposal",
+    "principal": "Principal",
+    "api_key": "API key",
+    "web_session": "Session",
+}
+
+
+@dataclass(frozen=True)
+class AuditRow:
+    id: int
+    when: str
+    actor: str
+    action: str
+    entity: str
+    href: str | None
+    detail: str
+
+
+def audit_row(entry: AuditEntry) -> AuditRow:
+    """One audit entry as the trail shows it. The detail is every recorded
+    key and value, in the order recorded, with nothing left out."""
+    label = ENTITY_LABELS.get(entry.entity_type, entry.entity_type)
+    if entry.entity_type == "request":
+        entity, href = f"{label} VR-{entry.entity_id:04d}", f"/requests/{entry.entity_id}"
+    elif entry.entity_type == "action":
+        entity, href = f"{label} A-{entry.entity_id:04d}", f"/actions/{entry.entity_id}"
+    else:
+        entity, href = f"{label} {entry.entity_id}", None
+    parts = []
+    for key, value in entry.detail.items():
+        shown = value if isinstance(value, str) else json.dumps(value)
+        parts.append(f"{key}: {shown}")
+    return AuditRow(
+        id=entry.id,
+        when=when(entry.occurred_at),
+        actor=entry.actor,
+        action=entry.action,
+        entity=entity,
+        href=href,
+        detail="; ".join(parts),
+    )

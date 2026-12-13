@@ -1037,3 +1037,156 @@ label {
     overflow-x: auto;
   }
 }
+
+/* Text from outside the company inside a ledger: no room for the full
+   stain, so it takes the stain's ink. */
+.outside-inline {
+  color: var(--eosin);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Monitoring tallies: plain counts in hairline modules, not hero numbers. */
+
+.tallies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+}
+
+.tally-group .section-title {
+  font-size: 14px;
+  color: var(--ink-2);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--rule);
+  gap: 1px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tally div {
+  background: var(--sheet);
+  padding: 7px 14px 8px;
+  min-width: 96px;
+}
+
+.tally dt {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.tally dd {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Tabs: links, one marked as the current page. */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.tabs a {
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--sheet);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.tabs a:hover {
+  border-color: var(--field);
+}
+
+.tabs a[aria-current="page"] {
+  background: var(--hema);
+  border-color: var(--hema);
+  color: #ffffff;
+}
+
+.tab-count {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+/* A request's history. */
+
+.history {
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.history li {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 2px 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.history li:first-child {
+  border-top: 0;
+}
+
+.history-when {
+  color: var(--ink-2);
+}
+
+.history-detail {
+  grid-column: 2;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* The audit filter. */
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+
+.filter input {
+  width: 9em;
+}
+
+.filter-clear {
+  align-self: center;
+  font-size: 14.5px;
+}
+
+.ledger .detail {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  min-width: 16em;
+}
+
+@media (max-width: 860px) {
+  .history li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .history-detail {
+    grid-column: 1;
+  }
+}

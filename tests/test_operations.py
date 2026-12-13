@@ -141,6 +141,7 @@ SETUPS = {
     "track": lambda db, p: ((), {"tickets": MockTicketSystem()}),
     "view_queue": lambda db, p: ((), {}),
     "view_audit": lambda db, p: ((), {}),
+    "view_recent_audit": lambda db, p: ((), {}),
     "create_principal": lambda db, p: ((), {"name": "new-one", "role": Role.AUDITOR}),
     "issue_key": lambda db, p: ((p["auditor"].principal.id,), {}),
     "revoke_key": lambda db, p: (

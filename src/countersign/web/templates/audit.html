@@ -1,0 +1,52 @@
+{% extends "layout.html" %}
+{% block title %}Audit trail{% endblock %}
+{% block main %}
+<header class="page-head">
+  <h1>Audit trail</h1>
+  <p class="page-meta">Every change, newest first. The database refuses to edit or delete an entry, so a mistake is corrected by a new one.</p>
+</header>
+<div class="page-body">
+  <form class="filter" method="get" action="/audit">
+    <div>
+      <label for="entity_type">Record</label>
+      <select id="entity_type" name="entity_type">
+        <option value="">Any record</option>
+        {% for kind in entity_types %}
+        <option value="{{ kind }}"{% if kind == entity_type %} selected{% endif %}>{{ kind | replace("_", " ") | capitalize }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="entity_id">Number</label>
+      <input id="entity_id" name="entity_id" type="text" inputmode="numeric" pattern="[0-9]*" value="{{ entity_id if entity_id is not none else '' }}">
+    </div>
+    <button class="secondary" type="submit">Show</button>
+    {% if filtered or paged %}<a class="filter-clear" href="/audit">Show everything, newest first</a>{% endif %}
+  </form>
+
+  {% if problem %}
+  <p class="notice notice-refused" role="alert">{{ problem }}</p>
+  {% elif rows %}
+  <table class="ledger">
+    <thead>
+      <tr><th scope="col">Entry</th><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Record</th><th scope="col">Detail</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="mono">{{ row.id }}</td>
+        <td class="nowrap">{{ row.when }}</td>
+        <td>{{ row.actor }}</td>
+        <td class="mono">{{ row.action }}</td>
+        <td class="nowrap">{% if row.href %}<a href="{{ row.href }}">{{ row.entity }}</a>{% else %}{{ row.entity }}{% endif %}</td>
+        <td class="detail">{{ row.detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if older %}<p class="next"><a href="{{ older }}">Older entries</a></p>{% endif %}
+  {% else %}
+  <p class="empty">No entries{% if filtered %} for this record{% endif %}.</p>
+  {% endif %}
+</div>
+{% endblock %}

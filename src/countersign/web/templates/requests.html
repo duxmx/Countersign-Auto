@@ -1,0 +1,63 @@
+{% extends "layout.html" %}
+{% from "_case.html" import tier_badge %}
+{% block title %}Requests{% endblock %}
+{% block main %}
+<header class="page-head">
+  <h1>Requests</h1>
+  <p class="page-meta">Every request the agent has read, where each one stands, and how risky the open ones are.</p>
+</header>
+<div class="page-body">
+  <section class="tallies" aria-label="Counts">
+    <div class="tally-group">
+      <h2 class="section-title">By status</h2>
+      <dl class="tally">
+        {% for value, label in statuses %}
+        <div><dt>{{ label }}</dt><dd>{{ monitor.by_status[value.value] }}</dd></div>
+        {% endfor %}
+      </dl>
+    </div>
+    <div class="tally-group">
+      <h2 class="section-title">Open requests by tier</h2>
+      <dl class="tally">
+        {% for tier, count in open_by_tier %}
+        <div><dt>{{ tier_badge(None if tier == "NOT ASSESSED" else tier) }}</dt><dd>{{ count }}</dd></div>
+        {% endfor %}
+      </dl>
+    </div>
+  </section>
+  <p class="section-note">
+    {% if oldest_waited %}The oldest proposal in the <a href="/queue">queue</a> has waited {{ oldest_waited }}.{% else %}No proposal is waiting for a decision.{% endif %}
+  </p>
+
+  <section aria-labelledby="list-title">
+    <h2 id="list-title" class="visually-hidden">{{ status_label }}</h2>
+    <nav class="tabs" aria-label="Requests by status">
+      {% for value, label in statuses %}
+      <a href="/requests?status={{ value.value }}"{% if value == current_status %} aria-current="page"{% endif %}>{{ label }} <span class="tab-count">{{ monitor.by_status[value.value] }}</span></a>
+      {% endfor %}
+    </nav>
+    {% if rows %}
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Request</th><th scope="col">Vendor</th><th scope="col">Tier</th><th scope="col">Subject</th><th scope="col">Received</th><th scope="col">Waiting</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="mono"><a href="/requests/{{ row.request.id }}">{{ row.ref }}</a></td>
+          <td>{{ row.vendor or "Vendor not named" }}{% if synthetic(row.request.sender) %} <span class="tag-synthetic">Synthetic</span>{% endif %}</td>
+          <td>{{ tier_badge(row.tier) }}</td>
+          <td><span class="outside-inline">{{ row.request.subject }}</span></td>
+          <td>{{ row.request.received_at | when }}</td>
+          <td>{% if row.pending %}{{ row.pending }} proposal{{ "" if row.pending == 1 else "s" }}{% else %}Nothing{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="section-note">Subjects in pink are text from outside the company.{% if rows | length >= limit %} Showing the first {{ limit }}.{% endif %}</p>
+    {% else %}
+    <p class="empty">No requests are {{ status_label | lower }}.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
