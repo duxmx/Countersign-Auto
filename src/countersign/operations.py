@@ -49,6 +49,7 @@ from countersign.db.models import (
     RequestStatus,
     VendorRequest,
 )
+from countersign.db.monitor import Monitor, monitor
 from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
 from countersign.extraction.pipeline import Extractor, extract_email
@@ -413,6 +414,13 @@ def view_request(conn: sqlite3.Connection, principal: Principal, request_id: int
 def view_action(conn: sqlite3.Connection, principal: Principal, action_id: int) -> ProposedAction:
     """Raises NotFoundError for a missing action (M7-REQ-01c)."""
     return _actions.get_action(conn, action_id)
+
+
+@requires(Permission.QUEUE_VIEW)
+def view_monitor(conn: sqlite3.Connection, principal: Principal) -> Monitor:
+    """Requests by status, open requests by tier, and how long the oldest
+    pending proposal has waited (M8-REQ-04a)."""
+    return monitor(conn)
 
 
 @requires(Permission.QUEUE_VIEW)

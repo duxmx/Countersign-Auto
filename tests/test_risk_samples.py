@@ -4,22 +4,15 @@ Expected tiers were worked out by hand from docs/risk-policy.md, so this
 checks the code against an independent calculation, not against itself.
 """
 
-import json
-from pathlib import Path
-
 import pytest
 
+from countersign.demo import load_samples
 from countersign.extraction.email import EmailText
 from countersign.extraction.heuristic import HeuristicExtractor
 from countersign.extraction.pipeline import extract_email
 from countersign.risk import Tier, assess
 
-SAMPLES = {
-    s["id"]: s
-    for s in json.loads(
-        (Path(__file__).parent / "data" / "sample_emails.json").read_text(encoding="utf-8")
-    )["emails"]
-}
+SAMPLES = {s["id"]: s for s in load_samples()}
 
 # id: (score, tier), computed by hand.
 EXPECTED = {

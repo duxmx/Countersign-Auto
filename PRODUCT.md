@@ -82,7 +82,7 @@ log cannot be edited or deleted, even with raw SQL.
 ## Evidence on Hand
 
 - Twelve synthetic sample vendor-request emails with hand-checked labels
-  (`tests/data/sample_emails.json`). They are the demo data; they must be
+  (`src/countersign/demo/sample_emails.json`). They are the demo data; they must be
   labelled as synthetic.
 - No real users, vendors, testimonials, metrics or deployments exist. None
   may be invented.

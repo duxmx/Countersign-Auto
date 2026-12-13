@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M8-T01** Sample data into the package; migration 0006 and the
+- [x] **M8-T01** Sample data into the package; migration 0006 and the
       session data layer; `view_monitor` (M8-REQ-01, M8-REQ-04a)
 - [ ] **M8-T02** App skeleton: sign in and out, CSRF, security headers,
       base layout, stylesheet and fonts, error pages (M8-REQ-01, M8-REQ-07)

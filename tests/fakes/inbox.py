@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 from countersign.connectors import InboundEmail
 from countersign.connectors.mock import MockMailbox
+from countersign.demo import load_samples
 
-SAMPLES = json.loads(
-    (Path(__file__).parents[1] / "data" / "sample_emails.json").read_text(encoding="utf-8")
-)["emails"]
+SAMPLES = load_samples()
 T0 = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
 
 
