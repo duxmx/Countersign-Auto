@@ -4,13 +4,19 @@ It takes vendor requests in and reports on them; it never decides,
 settles or executes an action. Countersigning happens on the dashboard,
 where the reviewer is shown the exact payload first.
 
-Each endpoint is a plain function, which FastAPI runs on a worker thread.
-It opens its own connection there, authenticates the key and calls one
-guarded operation, as the MCP server does. The connection is never opened
-in a dependency: FastAPI may run a dependency and its endpoint on
-different threads, and a SQLite connection belongs to the thread that
-opened it. Checking the key on every request means a revoked key stops
-working on the next one (M9-REQ-01b).
+The key is checked on every request, so a revoked key stops working on
+the next one (M9-REQ-01b). The check is a dependency, so it runs before
+any query or body is validated: a caller without a valid key gets 401,
+never a 422 describing the endpoint's input. The dependency opens and
+closes a short connection of its own.
+
+Each endpoint is a plain function, which FastAPI runs on a worker thread,
+and opens its own connection there for its one guarded operation. FastAPI
+may run a dependency and its endpoint on different threads, and a SQLite
+connection belongs to the thread that opened it, so no connection is
+handed from one to the other. The operation re-reads the principal by ID
+(``operations.requires``), so one deactivated between the two still
+fails.
 
 The API reads only the ``Authorization`` header, never a cookie, so a
 dashboard session in the same browser grants nothing here (M9-REQ-01c).
@@ -22,6 +28,7 @@ import logging
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -35,6 +42,7 @@ from starlette.responses import JSONResponse, Response
 
 from countersign import __version__
 from countersign import operations as ops
+from countersign.api.bodies import IntakeBody
 from countersign.api.problems import BodyLimit, problem
 from countersign.auth.permissions import PermissionDenied
 from countersign.auth.principals import AuthenticationError, authenticate
@@ -42,7 +50,7 @@ from countersign.config import Settings, get_settings
 from countersign.db import connect
 from countersign.db.audit import ENTITY_TYPES
 from countersign.db.errors import NotFoundError
-from countersign.db.models import ActionStatus, Principal, RequestStatus
+from countersign.db.models import ActionStatus, Principal, RequestStatus, VendorRequest
 from countersign.results import (
     ActionList,
     ActionSummary,
@@ -100,6 +108,22 @@ class NotAuthenticated(Exception):
     """No bearer credentials were sent."""
 
 
+def acting(request: Request, credentials: Credentials) -> Principal:
+    """The key's principal, checked before any input is validated, so a
+    caller without a valid key learns nothing about the endpoint. Its own
+    short connection, opened and closed on this thread."""
+    if credentials is None:
+        raise NotAuthenticated
+    conn = connect(request.app.state.db_path)
+    try:
+        return authenticate(conn, credentials.credentials)
+    finally:
+        conn.close()
+
+
+Acting = Annotated[Principal, Depends(acting)]
+
+
 def create_api(settings: Settings | None = None) -> FastAPI:
     """The API as an ASGI app, reading the database in ``settings``. The
     dashboard mounts it at ``PREFIX``."""
@@ -116,17 +140,15 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         docs_url=None,
         redoc_url=None,
     )
+    api.state.db_path = db_path
     api.add_middleware(BodyLimit)
 
     @contextmanager
-    def acting(
-        credentials: HTTPAuthorizationCredentials | None,
-    ) -> Iterator[tuple[sqlite3.Connection, Principal]]:
-        if credentials is None:
-            raise NotAuthenticated
+    def opened() -> Iterator[sqlite3.Connection]:
+        """The endpoint's connection, on the endpoint's own thread."""
         conn = connect(db_path)
         try:
-            yield conn, authenticate(conn, credentials.credentials)
+            yield conn
         finally:
             conn.close()
 
@@ -139,54 +161,86 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         return Health(status="ok")
 
     @api.get("/monitor", tags=["monitoring"])
-    def get_monitor(credentials: Credentials) -> MonitorView:
+    def get_monitor(principal: Acting) -> MonitorView:
         """Requests by status, open requests by tier, and the pending queue's
         size and oldest wait: the dashboard's counts."""
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             return MonitorView.of(ops.view_monitor(conn, principal))
 
     @api.get("/requests", tags=["requests"])
     def list_requests(
-        credentials: Credentials, status: RequestStatus, limit: Limit = DEFAULT_LIMIT
+        principal: Acting, status: RequestStatus, limit: Limit = DEFAULT_LIMIT
     ) -> RequestList:
         """Vendor requests in one status, oldest first."""
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             found = ops.view_requests(conn, principal, status=status, limit=limit)
         return RequestList(requests=[RequestSummary.of(r) for r in found])
 
+    @api.post(
+        "/requests",
+        tags=["requests"],
+        status_code=201,
+        responses={
+            200: {"description": "Already stored under this ID", "model": RequestSummary},
+            409: {"description": "This ID is stored with other content"},
+        },
+    )
+    def take_in(principal: Acting, intake: IntakeBody, response: Response) -> RequestSummary:
+        """Store a vendor request from another system, as the inbox stores an
+        email. A new request is 201 with its location. The same ID again is
+        200 with the stored request, and nothing new is written (ADR-0002).
+        The same ID with other content is 409, and nothing changes."""
+        with opened() as conn:
+            result = ops.ingest(
+                conn,
+                principal,
+                source_message_id=intake.source_message_id,
+                sender=intake.sender,
+                subject=intake.subject,
+                body=intake.body,
+                received_at=intake.received_at_utc(),
+            )
+        stored = result.request
+        response.headers["Location"] = f"{PREFIX}/requests/{stored.id}"
+        if not result.created:
+            if not _same_request(stored, intake):
+                raise _DifferentContent(stored.id)
+            response.status_code = 200
+        return RequestSummary.of(stored)
+
     @api.get("/requests/{request_id}", tags=["requests"])
-    def get_request(credentials: Credentials, request_id: int) -> RequestView:
+    def get_request(principal: Acting, request_id: int) -> RequestView:
         """One request: the email as received, the facts extracted from it, its
         risk assessment, and every action proposed for it."""
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             return RequestView.of(ops.view_request(conn, principal, request_id))
 
     @api.get("/actions", tags=["actions"])
     def list_actions(
-        credentials: Credentials, status: ActionStatus, limit: Limit = DEFAULT_LIMIT
+        principal: Acting, status: ActionStatus, limit: Limit = DEFAULT_LIMIT
     ) -> ActionList:
         """Proposed actions in one status, oldest first."""
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             found = ops.view_actions(conn, principal, status=status, limit=limit)
         return ActionList(actions=[ActionSummary.of(a) for a in found])
 
     @api.get("/actions/{action_id}", tags=["actions"])
-    def get_action(credentials: Credentials, action_id: int) -> ActionView:
+    def get_action(principal: Acting, action_id: int) -> ActionView:
         """One action in full, with the exact payload a reviewer approves or
         rejects on the dashboard."""
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             return ActionView.of(ops.view_action(conn, principal, action_id))
 
     @api.get("/queue", tags=["actions"])
-    def get_queue(credentials: Credentials, limit: Limit = DEFAULT_LIMIT) -> ActionList:
+    def get_queue(principal: Acting, limit: Limit = DEFAULT_LIMIT) -> ActionList:
         """Proposals waiting for a person, oldest first."""
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             found = ops.view_queue(conn, principal, limit=limit)
         return ActionList(actions=[ActionSummary.of(a) for a in found])
 
     @api.get("/audit", tags=["audit"])
     def get_audit(
-        credentials: Credentials,
+        principal: Acting,
         entity_type: EntityType | None = None,
         entity_id: Annotated[int | None, Query(ge=1)] = None,
         before: Annotated[
@@ -209,7 +263,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
                 ]
             )
         kind = entity_type.value if entity_type else None
-        with acting(credentials) as (conn, principal):
+        with opened() as conn:
             # One more than asked for, to know whether another page exists.
             found = ops.view_recent_audit(
                 conn,
@@ -235,6 +289,25 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
 class _Unavailable(Exception):
     """The database did not answer the health check."""
+
+
+class _DifferentContent(Exception):
+    """A source message ID already stored, sent again with other content."""
+
+    def __init__(self, request_id: int) -> None:
+        super().__init__(request_id)
+        self.request_id = request_id
+
+
+def _same_request(stored: VendorRequest, intake: IntakeBody) -> bool:
+    """Whether a repeat is the request already stored. Times compare as
+    instants, so the same moment written in another zone is the same."""
+    return (
+        stored.sender == intake.sender
+        and stored.subject == intake.subject
+        and stored.body == intake.body
+        and datetime.fromisoformat(stored.received_at) == intake.received_at
+    )
 
 
 def _answers(db_path: Path) -> bool:
@@ -278,6 +351,19 @@ def _handle_errors(api: FastAPI) -> None:
         detail = STATUS_DETAIL.get(exc.status_code, str(exc.detail))
         return problem(exc.status_code, detail, headers=exc.headers)
 
+    async def different(request: Request, exc: Exception) -> Response:
+        # A client reusing an ID for another request has a bug; returning
+        # the stored request as if it were the new one would hide it.
+        assert isinstance(exc, _DifferentContent)
+        location = f"{PREFIX}/requests/{exc.request_id}"
+        return problem(
+            409,
+            "A request with this source_message_id is already stored with other content."
+            " Nothing was changed.",
+            headers={"Location": location},
+            existing=location,
+        )
+
     async def unavailable(request: Request, exc: Exception) -> Response:
         return problem(503, "The database is not answering.")
 
@@ -297,5 +383,6 @@ def _handle_errors(api: FastAPI) -> None:
     api.add_exception_handler(NotFoundError, not_found)
     api.add_exception_handler(RequestValidationError, invalid)
     api.add_exception_handler(HTTPException, http_error)
+    api.add_exception_handler(_DifferentContent, different)
     api.add_exception_handler(_Unavailable, unavailable)
     api.add_exception_handler(Exception, unexpected)

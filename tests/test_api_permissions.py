@@ -21,7 +21,20 @@ ENDPOINTS = [
     ("GET", "/api/v1/actions/1", Permission.QUEUE_VIEW),
     ("GET", "/api/v1/queue", Permission.QUEUE_VIEW),
     ("GET", "/api/v1/audit", Permission.AUDIT_VIEW),
+    ("POST", "/api/v1/requests", Permission.REQUEST_INGEST),
 ]
+
+# A valid body for each endpoint that takes one, so only the role decides.
+BODIES = {
+    "/api/v1/requests": {
+        "source_message_id": "PORTAL-1",
+        "sender": "clinops@pharma.example",
+        "subject": "New vendor",
+        "body": "Please onboard Contoso Clinical.",
+        "received_at": "2026-12-12T09:30:00+00:00",
+    }
+}
+SUCCESS = {"GET": 200, "POST": 201}
 
 
 @pytest.fixture
@@ -35,8 +48,10 @@ def client(db, tmp_path, principals):
 @pytest.mark.parametrize(("method", "path", "permission"), ENDPOINTS)
 def test_each_role_gets_what_the_table_grants(client, principals, role, method, path, permission):
     """Covers: M9-REQ-01d"""
-    response = client.request(method, path, headers=bearer(principals[role.value]))
+    response = client.request(
+        method, path, json=BODIES.get(path), headers=bearer(principals[role.value])
+    )
     if can(role, permission):
-        assert response.status_code == 200, response.text
+        assert response.status_code == SUCCESS[method], response.text
     else:
         assert permission.value in assert_problem(response, 403)["detail"]
