@@ -17,6 +17,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from countersign.db.models import ProposedAction, VendorRequest
+from countersign.db.monitor import Monitor
 from countersign.extraction.facts import VendorFacts
 from countersign.operations import RequestDetail
 from countersign.risk.store import AssessmentRecord
@@ -156,3 +157,25 @@ class RequestList(_Result):
 
 class ActionList(_Result):
     actions: list[ActionSummary]
+
+
+class MonitorView(_Result):
+    """The dashboard's counts (M8-REQ-04a, M9-REQ-02c)."""
+
+    requests_by_status: dict[str, int]
+    open_requests_by_tier: dict[str, int]
+    pending_actions: int
+    oldest_pending_at: str | None
+
+    @classmethod
+    def of(cls, counts: Monitor) -> MonitorView:
+        return cls(
+            requests_by_status=counts.by_status,
+            open_requests_by_tier=counts.open_by_tier,
+            pending_actions=counts.pending_actions,
+            oldest_pending_at=counts.oldest_pending_at,
+        )
+
+
+class Health(_Result):
+    status: str

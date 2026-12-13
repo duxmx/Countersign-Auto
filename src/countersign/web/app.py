@@ -37,6 +37,8 @@ from starlette.templating import Jinja2Templates
 from starlette.types import ASGIApp
 
 from countersign import operations as ops
+from countersign.api import PREFIX as API_PREFIX
+from countersign.api import create_api
 from countersign.auth import sessions
 from countersign.auth.permissions import Permission, PermissionDenied, can
 from countersign.auth.principals import AuthenticationError
@@ -597,6 +599,8 @@ def create_app(
             Route("/requests/{request_id:int}", signed_in(request_page), methods=["GET"]),
             Route("/audit", signed_in(audit_page), methods=["GET"]),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
+            # The REST API (M9): its own errors and key checks, the same headers.
+            Mount(API_PREFIX, create_api(settings)),
         ],
         exception_handlers={HTTPException: http_error, Exception: server_error},
     )
