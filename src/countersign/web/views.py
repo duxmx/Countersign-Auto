@@ -7,6 +7,7 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from countersign import refs
 from countersign.agent.payloads import (
     ActionKind,
     CreateTicketPayload,
@@ -23,7 +24,8 @@ from countersign.db.models import (
     VendorRequest,
 )
 from countersign.extraction.facts import UNKNOWN, VendorFacts
-from countersign.risk.policy import DATA_POINTS, FLOORS, Assessment, Signal
+from countersign.risk.policy import DATA_POINTS, Assessment
+from countersign.risk.wording import signal_label
 
 KIND_LABELS = {
     ActionKind.SEND_EMAIL.value: "Questionnaire email",
@@ -47,24 +49,6 @@ REQUEST_STATUS_LABELS = {
     RequestStatus.IN_REVIEW: "In review",
     RequestStatus.CLOSED: "Closed",
 }
-FIELD_LABELS = {
-    "vendor_name": "vendor",
-    "vendor_website": "website",
-    "service_summary": "service",
-    "data_categories": "data",
-    "system_access": "access",
-    "hosting": "hosting",
-}
-ACCESS_PHRASES = {
-    "none": "No access to our systems",
-    "read": "Read access to our systems",
-    "write": "Write access to our systems",
-    "admin": "Admin access to our systems",
-}
-HOSTING_PHRASES = {
-    "vendor_cloud": "Runs in the vendor's cloud",
-    "on_premises": "Runs on our premises",
-}
 # Every signal is drawn on one fixed scale, so a bar's length means the
 # same number of points on every screen. The largest single signal is the
 # most sensitive data category.
@@ -72,14 +56,11 @@ RAMP_MAX = max(DATA_POINTS.values())
 
 
 def request_ref(request: VendorRequest) -> str:
-    """An accession number for a request, as a lab would print it. Built
-    from the ID alone, so the audit trail, which has only the ID, prints
-    the same number."""
-    return f"VR-{request.id:04d}"
+    return refs.request_ref(request.id)
 
 
 def action_ref(action: ProposedAction) -> str:
-    return f"A-{action.id:04d}"
+    return refs.action_ref(action.id)
 
 
 def is_synthetic(sender: str) -> bool:
@@ -146,31 +127,6 @@ class SignalRow:
     ramp: int  # percent of RAMP_MAX, 0 to 100
 
 
-def signal_label(signal: Signal) -> str:
-    """One signal in plain words. Unknowns say what they were scored as,
-    because unknown is risky, not safe (ADR-0007)."""
-    value = signal.value
-    if signal.name == "data":
-        if value == "unknown":
-            return "Data not stated, scored as confidential"
-        return f"{value.capitalize()} data"
-    if signal.name == "system_access":
-        if value == "unknown":
-            return "Access not stated, scored as write"
-        return ACCESS_PHRASES.get(value, signal.reason)
-    if signal.name == "hosting":
-        if value == "unknown":
-            return "Hosting not stated, scored as the vendor's cloud"
-        return HOSTING_PHRASES.get(value, signal.reason)
-    if signal.name == "vendor_identified":
-        return "Vendor not named, so it cannot be checked"
-    if signal.name == "incomplete_intake":
-        fields = [FIELD_LABELS.get(f.strip(), f.strip()) for f in value.split(",")]
-        noun = "field" if len(fields) == 1 else "fields"
-        return f"{len(fields)} {noun} not stated: {', '.join(fields)}"
-    return signal.reason
-
-
 def signals_of(assessment: Assessment) -> tuple[SignalRow, ...]:
     return tuple(
         SignalRow(
@@ -180,12 +136,6 @@ def signals_of(assessment: Assessment) -> tuple[SignalRow, ...]:
         )
         for s in sorted(assessment.signals, key=lambda s: -s.points)
     )
-
-
-def floors_of(assessment: Assessment) -> tuple[str, ...]:
-    """Each floor that raised the tier, as its rule reads."""
-    rules = {rule.name: rule.description for rule in FLOORS}
-    return tuple(rules.get(name, name) for name in assessment.floors)
 
 
 @dataclass(frozen=True)

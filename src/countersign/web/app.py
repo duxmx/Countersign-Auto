@@ -45,6 +45,7 @@ from countersign.config import Settings, get_settings
 from countersign.db import connect
 from countersign.db.errors import ConflictError, NotFoundError, SelfApprovalError
 from countersign.db.models import ActionStatus, Principal, ProposedAction, RequestStatus
+from countersign.risk import wording
 from countersign.risk.policy import TIER_THRESHOLDS, Tier
 from countersign.web import views
 from countersign.web.security import SecurityHeaders, csrf_matches, same_origin
@@ -167,7 +168,7 @@ def _case(detail: ops.RequestDetail) -> dict[str, Any]:
         "facts": views.facts_of(facts) if facts else None,
         "assessment": assessment,
         "signals": views.signals_of(assessment) if assessment else (),
-        "floors": views.floors_of(assessment) if assessment else (),
+        "floors": wording.floors_of(assessment) if assessment else (),
         "thresholds": {t.value: points for t, points in TIER_THRESHOLDS.items()},
     }
 

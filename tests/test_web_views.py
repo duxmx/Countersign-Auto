@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from countersign.extraction.facts import VendorFacts
+from countersign.risk import wording
 from countersign.risk.policy import assess
 from countersign.web import views
 
@@ -84,7 +85,7 @@ def test_every_signal_the_policy_can_raise_has_plain_words():
     names = {s.name for s in assessment.signals}
     assert names == {"data", "system_access", "hosting", "vendor_identified", "incomplete_intake"}
     for signal in assessment.signals:
-        assert views.signal_label(signal) != signal.reason
+        assert wording.signal_label(signal) != signal.reason
 
 
 def test_floors_read_as_their_rules():
@@ -98,4 +99,4 @@ def test_floors_read_as_their_rules():
         hosting="on_premises",
     )
     assessment = assess(facts)  # 40 points: MEDIUM, raised to HIGH by the floor
-    assert views.floors_of(assessment) == ("Admin access to company systems is at least HIGH.",)
+    assert wording.floors_of(assessment) == ("Admin access to company systems is at least HIGH.",)
