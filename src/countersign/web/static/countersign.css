@@ -46,9 +46,13 @@
   --hema-text: #e4ddf0;
   --hema-muted: #c9bfdc;
   --hema-wash: #e7e0f2;
+  --hema-ring: #6a5893;
+  --ramp-track: #eceaf1;
   /* Ground and ink. */
   --glass: #f6f7f9;
   --sheet: #ffffff;
+  /* Table heads and hover rows: a step off white. */
+  --sheet-2: #faf9fc;
   --ink: #1c1a22;
   --ink-2: #55506a;
   --rule: #dcdae3;
@@ -233,7 +237,7 @@ a:hover {
 .rail-links a[aria-current="page"] {
   background: var(--hema-2);
   color: #ffffff;
-  box-shadow: inset 0 0 0 1px #6a5893;
+  box-shadow: inset 0 0 0 1px var(--hema-ring);
 }
 
 .rail-count {
@@ -278,15 +282,6 @@ a:hover {
 .quiet-on-rail:hover {
   background: var(--hema-2);
   color: #ffffff;
-}
-
-.synthetic {
-  margin: 14px 22px 0;
-  font-size: 13px;
-  color: var(--hema);
-  background: var(--hema-wash);
-  border-radius: 4px;
-  padding: 4px 8px;
 }
 
 .page {
@@ -664,7 +659,7 @@ label {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);
-  background: #faf9fc;
+  background: var(--sheet-2);
   border-bottom: 1px solid var(--rule);
   padding: 8px 14px;
 }
@@ -680,7 +675,7 @@ label {
 }
 
 .ledger tbody tr:hover {
-  background: #faf9fc;
+  background: var(--sheet-2);
 }
 
 .ledger a {
@@ -915,7 +910,7 @@ label {
 }
 
 .ramp-track {
-  fill: #eceaf1;
+  fill: var(--ramp-track);
 }
 
 .ramp-fill {
@@ -941,7 +936,7 @@ label {
 }
 
 .outgoing-head {
-  background: #faf9fc;
+  background: var(--sheet-2);
   border-bottom: 1px solid var(--rule);
   padding: 8px 14px;
   font-size: 14px;

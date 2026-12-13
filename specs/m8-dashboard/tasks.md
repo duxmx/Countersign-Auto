@@ -12,6 +12,6 @@ completes it.
 - [x] **M8-T04** Requests monitoring, request page, audit trail
       (M8-REQ-04, M8-REQ-05, M8-REQ-06c)
 - [x] **M8-T05** `web` and `demo` commands (M8-REQ-06a, M8-REQ-06b)
-- [ ] **M8-T06** Design finish: captures at desktop and narrow widths,
+- [x] **M8-T06** Design finish: captures at desktop and narrow widths,
       review, `DESIGN.md` (M8-REQ-03a)
 - [ ] **M8-T07** Docs: ADR evidence, traceability, README
