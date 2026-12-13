@@ -112,7 +112,10 @@ In session 2 the model pointed out that the filed ticket's description
 says "Questionnaire: emailed to the requester." The ticket is drafted when
 the request is planned, alongside the email (`src/countersign/agent/drafts.py`),
 so it states as done something that still needs its own approval. Here the
-email was rejected and the ticket is wrong. Not fixed yet.
+email was rejected and the ticket is wrong. Fixed after the run: the
+ticket now says the questionnaire was proposed separately and is sent only
+if a reviewer approves it
+(`test_the_ticket_does_not_claim_the_questionnaire_was_sent`).
 
 ## What this shows and what it does not
 
