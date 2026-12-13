@@ -13,7 +13,7 @@
 
 {% macro came_in(vendor_request, request_ref, facts, assessment, signals, floors, thresholds, link=True) %}
     <article class="stain" aria-label="The request email, as received">
-      <p class="stain-from">From <span class="outside">{{ vendor_request.sender }}</span> · received {{ vendor_request.received_at | when }} · {% if link %}<a href="/requests/{{ vendor_request.id }}">request {{ request_ref }}</a>{% else %}request {{ request_ref }}{% endif %}</p>
+      <p class="stain-from">From <span class="outside">{{ vendor_request.sender }}</span> · received {{ vendor_request.received_at | when }} · {% if link %}<a href="/requests/{{ vendor_request.id }}">request&nbsp;<span class="mono">{{ request_ref }}</span></a>{% else %}request&nbsp;<span class="mono">{{ request_ref }}</span>{% endif %}</p>
       <p class="stain-subject outside">{{ vendor_request.subject }}</p>
       <div class="stain-body outside">{{ vendor_request.body }}</div>
     </article>
@@ -24,7 +24,7 @@
       {% for fact in facts %}
       <div class="{{ 'fact fact-missing' if fact.missing else 'fact' }}">
         <dt>{{ fact.label }}</dt>
-        <dd>{{ fact.value }}</dd>
+        <dd>{{ fact.value }}{% if fact.missing %}<span class="fact-risk">Scored as risky</span>{% endif %}</dd>
       </div>
       {% endfor %}
     </dl>
@@ -50,3 +50,10 @@
     <p class="sub-note">MEDIUM from {{ thresholds.MEDIUM }} points, HIGH from {{ thresholds.HIGH }}, CRITICAL from {{ thresholds.CRITICAL }}. Tiers come from the policy, not from a model.</p>
     {% endif %}
 {% endmacro %}
+
+{# An audit entry's detail: every key and value, outside text marked. #}
+{% macro detail(row) %}{% for part in row.detail %}{{ part.key }}: {% if part.outside %}<span class="outside-inline">{{ part.value }}</span>{% else %}{{ part.value }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}{% endmacro %}
+
+{# One label for a page whose records are all synthetic, so the label does
+   not repeat on every row. #}
+{% macro synthetic_note(all_synthetic) %}{% if all_synthetic %}<p class="synthetic-note"><span class="tag-synthetic">Synthetic sample data</span> Every request on this page is from the reserved .example domain.</p>{% endif %}{% endmacro %}

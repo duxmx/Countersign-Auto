@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "_case.html" import tier_block, came_in %}
+{% from "_case.html" import tier_block, came_in, detail %}
 {% block title %}{{ request_ref }}{% endblock %}
 {% block main %}
 <header class="case-head">
@@ -49,8 +49,8 @@
       {% for row in history %}
       <li>
         <span class="history-when">{{ row.when }}</span>
-        <span class="history-what"><b>{{ row.actor }}</b> <span class="mono">{{ row.action }}</span>{% if row.entity.startswith("Proposal") %} on {% if row.href %}<a href="{{ row.href }}">{{ row.entity }}</a>{% else %}{{ row.entity }}{% endif %}{% endif %}</span>
-        {% if row.detail %}<span class="history-detail">{{ row.detail }}</span>{% endif %}
+        <span class="history-what"><b>{{ row.actor }}</b> <span class="mono">{{ row.action }}</span>{% if row.entity_type == "action" %} on {{ row.entity_label | lower }} <a class="mono" href="{{ row.href }}">{{ row.entity_ref }}</a>{% endif %}</span>
+        {% if row.detail %}<span class="history-detail">{{ detail(row) }}</span>{% endif %}
       </li>
       {% endfor %}
     </ol>

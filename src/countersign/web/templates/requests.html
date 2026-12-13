@@ -1,10 +1,11 @@
 {% extends "layout.html" %}
-{% from "_case.html" import tier_badge %}
+{% from "_case.html" import tier_badge, synthetic_note %}
 {% block title %}Requests{% endblock %}
 {% block main %}
 <header class="page-head">
   <h1>Requests</h1>
   <p class="page-meta">Every request the agent has read, where each one stands, and how risky the open ones are.</p>
+  {{ synthetic_note(all_synthetic) }}
 </header>
 <div class="page-body">
   <section class="tallies" aria-label="Counts">
@@ -45,7 +46,7 @@
         {% for row in rows %}
         <tr>
           <td class="mono"><a href="/requests/{{ row.request.id }}">{{ row.ref }}</a></td>
-          <td>{{ row.vendor or "Vendor not named" }}{% if synthetic(row.request.sender) %} <span class="tag-synthetic">Synthetic</span>{% endif %}</td>
+          <td>{{ row.vendor or "Vendor not named" }}{% if row.synthetic and not all_synthetic %} <span class="tag-synthetic">Synthetic</span>{% endif %}</td>
           <td>{{ tier_badge(row.tier) }}</td>
           <td><span class="outside-inline">{{ row.request.subject }}</span></td>
           <td>{{ row.request.received_at | when }}</td>

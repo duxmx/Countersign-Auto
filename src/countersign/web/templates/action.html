@@ -94,7 +94,7 @@
     {% endif %}
 
     <p class="next">
-      {% if following %}<a href="/actions/{{ following.id }}">Next waiting: A-{{ "%04d" | format(following.id) }}</a> · {% endif %}<a href="/queue">Back to the queue</a>
+      {% if following %}<a href="/actions/{{ following.id }}">Next waiting: <span class="mono">A-{{ "%04d" | format(following.id) }}</span></a> · {% endif %}<a href="/queue">Back to the queue</a>
     </p>
   </section>
 </div>

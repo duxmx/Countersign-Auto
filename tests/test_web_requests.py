@@ -174,19 +174,35 @@ def test_the_trail_can_be_narrowed_to_one_record(db, agent, auditor):
     """Covers: M8-REQ-05a"""
     email, ticket = planned(db, agent)
     page = auditor.get(f"/audit?entity_type=action&entity_id={email.id}").text
-    assert f"Proposal A-{email.id:04d}" in page
-    assert f"Proposal A-{ticket.id:04d}" not in page
+    assert f'href="/actions/{email.id}">A-{email.id:04d}<' in page
+    assert f'href="/actions/{ticket.id}">A-{ticket.id:04d}<' not in page
     assert "request.ingested" not in page
 
 
 @pytest.mark.parametrize(
-    "query",
-    ["entity_type=action", "entity_id=1", "entity_type=nonsense&entity_id=1"],
+    ("query", "problem"),
+    [
+        ("entity_type=action", "Give the record&#39;s number or reference as well"),
+        ("entity_id=1", "Choose the kind of record, or give a reference such as VR-0012"),
+        ("entity_type=nonsense&entity_id=1", "That kind of record does not exist"),
+        ("entity_id=banana", "Give a number, or a reference such as VR-0012 or A-0024"),
+        ("entity_type=request&entity_id=A-0001", "A-0001 is a proposal, not a request"),
+    ],
 )
-def test_a_half_or_unknown_filter_says_what_is_needed(auditor, query):
+def test_a_filter_that_names_no_one_record_says_what_is_needed(auditor, query, problem):
     """Covers: M8-REQ-05a"""
     page = auditor.get(f"/audit?{query}").text
-    assert "Choose a kind of record and give its number, or neither" in page
+    assert problem in page
+    assert 'class="ledger"' not in page
+
+
+@pytest.mark.parametrize("number", ["A-{id:04d}", "a-{id}", " A-{id:04d} "])
+def test_the_trail_can_be_narrowed_by_the_reference_as_printed(db, agent, auditor, number):
+    """Covers: M8-REQ-05a"""
+    email, ticket = planned(db, agent)
+    page = auditor.get("/audit", params={"entity_id": number.format(id=email.id)}).text
+    assert f">A-{email.id:04d}<" in page
+    assert f">A-{ticket.id:04d}<" not in page
 
 
 def test_the_trail_pages_without_gaps_or_repeats(db, auditor):
@@ -245,21 +261,40 @@ def entry(**overrides):
 def test_an_entry_shows_every_detail_in_order():
     """Covers: M8-REQ-05a"""
     row = views.audit_row(entry())
-    assert row.detail == "version: 2; note: null; reason: fine"
-    assert (row.entity, row.href) == ("Proposal A-0003", "/actions/3")
+    assert row.detail_text == "version: 2; note: null; reason: fine"
+    assert (row.entity_label, row.entity_ref, row.href) == ("Proposal", "A-0003", "/actions/3")
     assert row.when == "11 Dec 2026, 09:15 UTC"
 
 
 @pytest.mark.parametrize(
-    ("entity_type", "entity", "href"),
+    ("entity_type", "label", "ref", "href"),
     [
-        ("request", "Request VR-0003", "/requests/3"),
-        ("principal", "Principal 3", None),
-        ("web_session", "Session 3", None),
-        ("something_new", "something_new 3", None),
+        ("request", "Request", "VR-0003", "/requests/3"),
+        ("principal", "Principal", "3", None),
+        ("web_session", "Session", "3", None),
+        ("something_new", "something_new", "3", None),
     ],
 )
-def test_each_kind_of_record_is_named_and_linked_where_it_has_a_page(entity_type, entity, href):
+def test_each_kind_of_record_is_named_and_linked_where_it_has_a_page(entity_type, label, ref, href):
     """Covers: M8-REQ-05a"""
     row = views.audit_row(entry(entity_type=entity_type))
-    assert (row.entity, row.href) == (entity, href)
+    assert (row.entity_label, row.entity_ref, row.href) == (label, ref, href)
+
+
+def test_detail_from_outside_the_company_is_marked():
+    """Covers: M8-REQ-03b, M8-REQ-05a"""
+    row = views.audit_row(
+        entry(detail={"source_message_id": "<x@evil.example>", "rejected_vendor_name": None})
+    )
+    marks = {part.key: part.outside for part in row.detail}
+    assert marks == {"source_message_id": True, "rejected_vendor_name": False}
+
+
+def test_a_message_id_in_the_trail_is_marked_and_escaped(db, agent, auditor):
+    """Covers: M8-REQ-03b, M8-REQ-05a"""
+    planned(db, agent)
+    page = auditor.get("/audit").text
+    assert (
+        'source_message_id: <span class="outside-inline">&lt;web-1@pharma.example&gt;</span>'
+        in page
+    )

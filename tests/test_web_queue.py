@@ -88,11 +88,21 @@ def test_unknown_outcomes_are_listed_apart_from_pending_ones(db, agent, reviewer
     assert "the mail server timed out" in unknown
 
 
-def test_requests_from_the_example_domain_are_labelled_synthetic(db, agent, reviewer):
+def test_a_queue_of_samples_says_so_once(db, agent, reviewer):
     """Covers: M8-REQ-06c"""
     planned(db, agent, 1, sender="clinops@pharma.example")
     page = reviewer.get("/queue").text
-    assert page.count("tag-synthetic") == 2  # both proposals of the sample request
+    assert page.count("tag-synthetic") == 1
+    assert "Every request on this page is from the reserved .example domain" in page
+
+
+def test_a_mixed_queue_labels_each_sample(db, agent, reviewer):
+    """Covers: M8-REQ-06c"""
+    planned(db, agent, 1, sender="clinops@pharma.example")
+    planned(db, agent, 2, sender="clinops@contoso.com")
+    page = reviewer.get("/queue").text
+    assert page.count('<span class="tag-synthetic">Synthetic</span>') == 2  # two proposals
+    assert "Every request on this page" not in page
 
 
 def test_a_request_from_a_real_domain_is_not_labelled_synthetic(db, agent, reviewer):
@@ -145,7 +155,8 @@ def test_missing_facts_are_marked_not_stated(db, agent, reviewer):
     website = re.search(
         r'<div class="fact fact-missing">\s*<dt>Website</dt>\s*<dd>(.*?)</dd>', page
     )
-    assert website and website.group(1) == "Not stated"
+    assert website
+    assert website.group(1) == 'Not stated<span class="fact-risk">Scored as risky</span>'
     assert "1 field not stated: website" in page
 
 

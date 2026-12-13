@@ -340,6 +340,7 @@ def create_app(
                     "ref": views.action_ref(action),
                     "request_ref": views.request_ref(detail.request),
                     "sender": detail.request.sender,
+                    "synthetic": views.is_synthetic(detail.request.sender),
                     "vendor": views.vendor_of(facts),
                     "kind": views.KIND_LABELS.get(action.kind, action.kind),
                     "tier": detail.assessment.assessment.tier.value if detail.assessment else None,
@@ -353,13 +354,16 @@ def create_app(
         unknown = ops.view_actions(
             visit.conn, visit.principal, status=ActionStatus.UNKNOWN, limit=QUEUE_LIMIT
         )
+        pending_rows = queue_rows(visit, pending)
+        unknown_rows = queue_rows(visit, unknown)
         return render(
             visit.request,
             "queue.html",
             visit=visit,
             active="queue",
-            pending=queue_rows(visit, pending),
-            unknown=queue_rows(visit, unknown),
+            pending=pending_rows,
+            unknown=unknown_rows,
+            all_synthetic=_all_synthetic([*pending_rows, *unknown_rows]),
             limit=QUEUE_LIMIT,
         )
 
@@ -467,6 +471,7 @@ def create_app(
                     "vendor": views.vendor_of(facts),
                     "tier": detail.assessment.assessment.tier.value if detail.assessment else None,
                     "pending": sum(a.status is ActionStatus.PENDING for a in detail.actions),
+                    "synthetic": views.is_synthetic(vendor_request.sender),
                 }
             )
         tiers = [*(t.value for t in reversed(Tier)), NOT_ASSESSED]
@@ -484,6 +489,7 @@ def create_app(
             if seen.oldest_pending_at
             else None,
             rows=rows,
+            all_synthetic=_all_synthetic(rows),
             limit=LIST_LIMIT,
         )
 
@@ -524,19 +530,18 @@ def create_app(
 
     def audit_page(visit: Visit) -> Response:
         query = visit.request.query_params
-        entity_type = query.get("entity_type") or None
-        entity_id = _int(query.get("entity_id") or None)
         before = _int(query.get("before") or None)
-        if (entity_type is None) != (entity_id is None) or (
-            entity_type is not None and entity_type not in views.ENTITY_TYPES
-        ):
-            entries, problem = [], "Choose a kind of record and give its number, or neither."
+        number = query.get("entity_id") or ""
+        try:
+            record = views.parse_record(query.get("entity_type"), number)
+        except views.FilterProblem as exc:
+            entries, problem, record = [], str(exc), None
         else:
             entries = ops.view_recent_audit(
                 visit.conn,
                 visit.principal,
-                entity_type=entity_type,
-                entity_id=entity_id,
+                entity_type=record[0] if record else None,
+                entity_id=record[1] if record else None,
                 before=before,
                 limit=AUDIT_PAGE + 1,
             )
@@ -545,9 +550,9 @@ def create_app(
         entries = entries[:AUDIT_PAGE]
         older = None
         if more:
-            params = {"before": entries[-1].id}
-            if entity_type is not None:
-                params |= {"entity_type": entity_type, "entity_id": entity_id}
+            params: dict[str, Any] = {"before": entries[-1].id}
+            if record is not None:
+                params |= {"entity_type": record[0], "entity_id": record[1]}
             older = "/audit?" + urlencode(params)
         return render(
             visit.request,
@@ -556,9 +561,9 @@ def create_app(
             active="audit",
             rows=[views.audit_row(e) for e in entries],
             entity_types=views.ENTITY_TYPES,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            filtered=entity_type is not None,
+            entity_type=record[0] if record else query.get("entity_type") or None,
+            number=number,
+            filtered=record is not None,
             paged=before is not None,
             problem=problem,
             older=older,
@@ -596,6 +601,12 @@ def create_app(
         exception_handlers={HTTPException: http_error, Exception: server_error},
     )
     return SecurityHeaders(app)
+
+
+def _all_synthetic(rows: list[dict[str, Any]]) -> bool:
+    """Whether every row on a page is sample data, so one label can say so
+    for all of them (M8-REQ-06c)."""
+    return bool(rows) and all(row["synthetic"] for row in rows)
 
 
 def _to_sign_in() -> Response:

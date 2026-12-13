@@ -347,3 +347,45 @@ def test_every_template_escapes_what_it_is_given():
     )
     assert "<i>t</i>" not in page
     assert "&lt;b&gt;m&lt;/b&gt;" in page
+
+
+def _tokens() -> dict[str, str]:
+    css = (STATIC / "countersign.css").read_text(encoding="utf-8")
+    return dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-f]{6});", css))
+
+
+def _contrast(a: str, b: str) -> float:
+    def luminance(colour: str) -> float:
+        channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b_ = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b_
+
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize(
+    ("text", "ground", "floor"),
+    [
+        ("ink", "glass", 4.5),
+        ("ink-2", "glass", 4.5),
+        ("ink-2", "sheet", 4.5),
+        ("eosin", "sheet", 4.5),
+        ("eosin-from", "eosin-wash", 4.5),
+        ("eosin-ink", "eosin-wash", 4.5),
+        ("hema-text", "hema", 4.5),
+        ("hema-muted", "hema", 4.5),
+        ("hema", "hema-wash", 4.5),
+        ("low", "low-wash", 4.5),
+        ("medium", "medium-wash", 4.5),
+        ("high", "high-wash", 4.5),
+        ("critical", "critical-wash", 4.5),
+        ("refused", "refused-wash", 4.5),
+        # A control's edge, not text: 3:1 (WCAG 1.4.11).
+        ("control-edge", "sheet", 3.0),
+    ],
+)
+def test_the_palette_meets_wcag_aa(text, ground, floor):
+    """Covers: M8-REQ-03b"""
+    tokens = _tokens()
+    assert _contrast(tokens[text], tokens[ground]) >= floor

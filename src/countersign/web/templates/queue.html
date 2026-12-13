@@ -1,9 +1,9 @@
 {% extends "layout.html" %}
-{% from "_case.html" import tier_badge %}
+{% from "_case.html" import tier_badge, synthetic_note %}
 {% block title %}Queue{% endblock %}
 {% macro vendor_cell(row) %}
 <a href="/actions/{{ row.action.id }}">{{ row.vendor or "Vendor not named" }}</a>
-{% if synthetic(row.sender) %} <span class="tag-synthetic">Synthetic</span>{% endif %}
+{% if row.synthetic and not all_synthetic %} <span class="tag-synthetic">Synthetic</span>{% endif %}
 {% endmacro %}
 {% block main %}
 <header class="page-head">
@@ -11,6 +11,7 @@
   <p class="page-meta">
     {% if pending %}{{ pending | length }} proposal{{ "" if pending | length == 1 else "s" }} waiting for a decision, oldest first{% else %}Nothing is waiting for a decision{% endif %}
   </p>
+  {{ synthetic_note(all_synthetic) }}
 </header>
 <div class="page-body">
   <section aria-labelledby="pending-title">

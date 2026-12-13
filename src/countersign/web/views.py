@@ -4,6 +4,7 @@ so the wording and the arithmetic are tested without a browser."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -185,15 +186,34 @@ ENTITY_LABELS = {
 }
 
 
+# Audit detail values that came from outside the company: a message ID is
+# a header the sender chose, and a rejected vendor name is what a model
+# read from the email before the grounding check refused it (ADR-0008).
+OUTSIDE_DETAIL_KEYS = frozenset({"source_message_id", "rejected_vendor_name"})
+
+
+@dataclass(frozen=True)
+class DetailPart:
+    key: str
+    value: str
+    outside: bool
+
+
 @dataclass(frozen=True)
 class AuditRow:
     id: int
     when: str
     actor: str
     action: str
-    entity: str
+    entity_type: str
+    entity_label: str
+    entity_ref: str
     href: str | None
-    detail: str
+    detail: tuple[DetailPart, ...]
+
+    @property
+    def detail_text(self) -> str:
+        return "; ".join(f"{part.key}: {part.value}" for part in self.detail)
 
 
 def audit_row(entry: AuditEntry) -> AuditRow:
@@ -201,21 +221,65 @@ def audit_row(entry: AuditEntry) -> AuditRow:
     key and value, in the order recorded, with nothing left out."""
     label = ENTITY_LABELS.get(entry.entity_type, entry.entity_type)
     if entry.entity_type == "request":
-        entity, href = f"{label} VR-{entry.entity_id:04d}", f"/requests/{entry.entity_id}"
+        ref, href = refs.request_ref(entry.entity_id), f"/requests/{entry.entity_id}"
     elif entry.entity_type == "action":
-        entity, href = f"{label} A-{entry.entity_id:04d}", f"/actions/{entry.entity_id}"
+        ref, href = refs.action_ref(entry.entity_id), f"/actions/{entry.entity_id}"
     else:
-        entity, href = f"{label} {entry.entity_id}", None
-    parts = []
-    for key, value in entry.detail.items():
-        shown = value if isinstance(value, str) else json.dumps(value)
-        parts.append(f"{key}: {shown}")
+        ref, href = str(entry.entity_id), None
+    detail = tuple(
+        DetailPart(
+            key=key,
+            value=value if isinstance(value, str) else json.dumps(value),
+            outside=key in OUTSIDE_DETAIL_KEYS and value is not None,
+        )
+        for key, value in entry.detail.items()
+    )
     return AuditRow(
         id=entry.id,
         when=when(entry.occurred_at),
         actor=entry.actor,
         action=entry.action,
-        entity=entity,
+        entity_type=entry.entity_type,
+        entity_label=label,
+        entity_ref=ref,
         href=href,
-        detail="; ".join(parts),
+        detail=detail,
     )
+
+
+REF_PATTERN = re.compile(r"^(VR|A)-0*(\d{1,9})$")
+NUMBER_PATTERN = re.compile(r"^\d{1,9}$")
+PREFIX_TYPES = {"VR": "request", "A": "action"}
+
+
+class FilterProblem(ValueError):
+    """The audit filter cannot be read as one record."""
+
+
+def parse_record(entity_type: str | None, number: str | None) -> tuple[str, int] | None:
+    """The record an audit filter names, or None for the whole log.
+
+    Takes a reference as printed (``VR-0012``, ``A-0024``), which names its
+    own kind, or a kind and a bare number. Raises FilterProblem otherwise.
+    """
+    entity_type = entity_type or None
+    text = (number or "").strip().upper()
+    if entity_type is not None and entity_type not in ENTITY_TYPES:
+        raise FilterProblem("That kind of record does not exist.")
+    if not text:
+        if entity_type is None:
+            return None
+        raise FilterProblem("Give the record's number or reference as well.")
+    if found := REF_PATTERN.match(text):
+        named = PREFIX_TYPES[found.group(1)]
+        if entity_type not in (None, named):
+            raise FilterProblem(
+                f"{text} is a {ENTITY_LABELS[named].lower()}, not a "
+                f"{ENTITY_LABELS[entity_type].lower()}."
+            )
+        return named, int(found.group(2))
+    if NUMBER_PATTERN.match(text):
+        if entity_type is None:
+            raise FilterProblem("Choose the kind of record, or give a reference such as VR-0012.")
+        return entity_type, int(text)
+    raise FilterProblem("Give a number, or a reference such as VR-0012 or A-0024.")
