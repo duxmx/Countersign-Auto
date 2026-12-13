@@ -15,6 +15,16 @@ from typing import Any
 from countersign.db.connection import utc_now
 from countersign.db.models import AuditEntry
 
+# The kinds of record an entry can name. The dashboard's and the API's
+# filters offer these and refuse anything else.
+ENTITY_TYPES = ("request", "action", "principal", "api_key", "web_session")
+
+# Detail values that came from outside the company: a message ID is a
+# header the sender chose, and a rejected vendor name is what a model read
+# from the email before the grounding check refused it (ADR-0008). Every
+# surface marks them as outside text.
+OUTSIDE_DETAIL_KEYS = frozenset({"source_message_id", "rejected_vendor_name"})
+
 
 def append_audit(
     conn: sqlite3.Connection,

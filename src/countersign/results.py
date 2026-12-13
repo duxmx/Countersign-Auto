@@ -1,9 +1,13 @@
-"""What each tool returns: typed, so a host sees a schema, and flat enough
-for a model to read.
+"""What the MCP server's tools and the REST API return: typed, so a client
+sees a schema, and flat enough for a model to read.
+
+One set of shapes for both surfaces (M9-REQ-02d), so a request reads the
+same whichever one returns it.
 
 Fields named ``untrusted_*`` hold text written outside the company, as it
 arrived (M7-REQ-04a). Vendor facts are extracted from that text, so they
-are no more trustworthy; the server's instructions say so.
+are no more trustworthy; the MCP server's instructions and ``docs/api.md``
+say so.
 """
 
 from __future__ import annotations
@@ -12,7 +16,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from countersign.db.models import ProposedAction, VendorRequest
+from countersign.db.audit import OUTSIDE_DETAIL_KEYS
+from countersign.db.models import AuditEntry, ProposedAction, VendorRequest
+from countersign.db.monitor import Monitor
 from countersign.extraction.facts import VendorFacts
 from countersign.operations import RequestDetail
 from countersign.risk.store import AssessmentRecord
@@ -152,3 +158,60 @@ class RequestList(_Result):
 
 class ActionList(_Result):
     actions: list[ActionSummary]
+
+
+class MonitorView(_Result):
+    """The dashboard's counts (M8-REQ-04a, M9-REQ-02c)."""
+
+    requests_by_status: dict[str, int]
+    open_requests_by_tier: dict[str, int]
+    pending_actions: int
+    oldest_pending_at: str | None
+
+    @classmethod
+    def of(cls, counts: Monitor) -> MonitorView:
+        return cls(
+            requests_by_status=counts.by_status,
+            open_requests_by_tier=counts.open_by_tier,
+            pending_actions=counts.pending_actions,
+            oldest_pending_at=counts.oldest_pending_at,
+        )
+
+
+class Health(_Result):
+    status: str
+
+
+class AuditEntryView(_Result):
+    """One audit entry. ``untrusted_detail_keys`` names the keys of ``detail``
+    whose values were written outside the company."""
+
+    id: int
+    occurred_at: str
+    actor: str
+    action: str
+    entity_type: str
+    entity_id: int
+    detail: dict[str, Any]
+    untrusted_detail_keys: list[str]
+
+    @classmethod
+    def of(cls, entry: AuditEntry) -> AuditEntryView:
+        return cls(
+            id=entry.id,
+            occurred_at=entry.occurred_at,
+            actor=entry.actor,
+            action=entry.action,
+            entity_type=entry.entity_type,
+            entity_id=entry.entity_id,
+            detail=entry.detail,
+            untrusted_detail_keys=sorted(OUTSIDE_DETAIL_KEYS & entry.detail.keys()),
+        )
+
+
+class AuditPage(_Result):
+    """Entries newest first. ``next`` is the URL of the following page, or
+    null on the last."""
+
+    entries: list[AuditEntryView]
+    next: str | None
