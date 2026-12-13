@@ -1,8 +1,66 @@
 {% extends "layout.html" %}
 {% block title %}Queue{% endblock %}
+{% macro tier_badge(tier) %}
+{% if tier %}<span class="tier-badge tier-{{ tier | lower }}">{{ tier }}</span>{% else %}<span class="tier-badge tier-none">Not assessed</span>{% endif %}
+{% endmacro %}
+{% macro vendor_cell(row) %}
+<a href="/actions/{{ row.action.id }}">{{ row.vendor or "Vendor not named" }}</a>
+{% if synthetic(row.sender) %} <span class="tag-synthetic">Synthetic</span>{% endif %}
+{% endmacro %}
 {% block main %}
 <header class="page-head">
   <h1>Queue</h1>
-  <p class="page-meta">{{ pending | length }} proposal{{ "" if pending | length == 1 else "s" }} waiting for a decision</p>
+  <p class="page-meta">
+    {% if pending %}{{ pending | length }} proposal{{ "" if pending | length == 1 else "s" }} waiting for a decision, oldest first{% else %}Nothing is waiting for a decision{% endif %}
+  </p>
 </header>
+<div class="page-body">
+  <section aria-labelledby="pending-title">
+    <h2 id="pending-title" class="section-title">Waiting for a decision</h2>
+    {% if pending %}
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Proposal</th><th scope="col">Vendor</th><th scope="col">Action</th><th scope="col">Tier</th><th scope="col">Waiting</th><th scope="col">Request</th></tr>
+      </thead>
+      <tbody>
+        {% for row in pending %}
+        <tr>
+          <td class="mono"><a href="/actions/{{ row.action.id }}">{{ row.ref }}</a></td>
+          <td>{{ vendor_cell(row) }}</td>
+          <td>{{ row.kind }}</td>
+          <td>{{ tier_badge(row.tier) }}</td>
+          <td>{{ row.waited }}</td>
+          <td class="mono">{{ row.request_ref }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if pending | length >= limit %}<p class="section-note">Showing the oldest {{ limit }}. Decide these to see the rest.</p>{% endif %}
+    {% else %}
+    <p class="empty">Nothing is waiting. New proposals appear here, oldest first, as the agent reads the inbox.</p>
+    {% endif %}
+  </section>
+  {% if unknown %}
+  <section aria-labelledby="unknown-title">
+    <h2 id="unknown-title" class="section-title">Outcome unknown</h2>
+    <p class="section-note">The agent called another system and could not tell whether it worked. Each one needs a person to check that system and record what happened.</p>
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Proposal</th><th scope="col">Vendor</th><th scope="col">Action</th><th scope="col">Since</th><th scope="col">What the agent saw</th></tr>
+      </thead>
+      <tbody>
+        {% for row in unknown %}
+        <tr>
+          <td class="mono"><a href="/actions/{{ row.action.id }}">{{ row.ref }}</a></td>
+          <td>{{ vendor_cell(row) }}</td>
+          <td>{{ row.kind }}</td>
+          <td>{{ row.action.updated_at | when }}</td>
+          <td>{{ row.action.outcome_detail or "No detail recorded" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

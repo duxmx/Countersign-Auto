@@ -9,8 +9,8 @@ thread that opened it, and a write waiting on the lock must not stall the
 event loop.
 
 Pages call the guarded functions in ``countersign.operations``, never the
-data layer, so the dashboard can show a control the permission table would
-refuse, but cannot carry it out (M8-REQ-03d).
+data layer. Hiding a control from a role is a courtesy; the permission
+table is what refuses a forged form (M8-REQ-03d).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import logging
 import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -41,7 +42,10 @@ from countersign.auth.principals import AuthenticationError
 from countersign.auth.sessions import WebSession
 from countersign.config import Settings, get_settings
 from countersign.db import connect
-from countersign.db.errors import ConflictError, NotFoundError
+from countersign.db.errors import ConflictError, NotFoundError, SelfApprovalError
+from countersign.db.models import ActionStatus, Principal, ProposedAction
+from countersign.risk.policy import TIER_THRESHOLDS
+from countersign.web import views
 from countersign.web.security import SecurityHeaders, csrf_matches, same_origin
 
 COOKIE = "cs_session"
@@ -49,8 +53,11 @@ HERE = Path(__file__).resolve().parent
 TEMPLATES = HERE / "templates"
 STATIC = HERE / "static"
 
+# A decision note is a sentence or two for the record, not a document.
+NOTE_MAX = 2000
+QUEUE_LIMIT = 200
+
 R = TypeVar("R")
-Handler = Callable[[Request, sqlite3.Connection, WebSession, FormData | None], Response]
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +77,10 @@ NAV = (
 )
 
 ERRORS = {
+    400: (
+        "Form not understood",
+        "The form arrived incomplete, so nothing was changed. Reload the page and try again.",
+    ),
     403: (
         "Not allowed",
         "Your role does not allow this. If you think it should, ask an administrator.",
@@ -81,21 +92,71 @@ STALE_FORM = (
     "This form expired or did not come from this dashboard, so nothing was changed. "
     "Reload the page and try again."
 )
+CHANGED_FIRST = (
+    "Someone changed this proposal after you opened it, so your {what} was not applied. "
+    "It is shown below as it stands now."
+)
+OWN_PROPOSAL = (
+    "You proposed this action, so you cannot decide it. Someone else has to countersign it."
+)
+
+
+@dataclass(frozen=True)
+class Visit:
+    """One signed-in request: who is asking, over which connection."""
+
+    request: Request
+    conn: sqlite3.Connection
+    session: WebSession
+    form: FormData | None
+
+    @property
+    def principal(self) -> Principal:
+        return self.session.principal
+
+    def may(self, permission: Permission) -> bool:
+        return can(self.principal.role, permission)
+
+
+Handler = Callable[[Visit], Response]
 
 
 def _environment() -> jinja2.Environment:
     """Autoescaping on for every template, whatever its name, so text from an
     email is always escaped (M8-REQ-03b). Undefined names fail loudly."""
-    return jinja2.Environment(
+    env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(TEMPLATES),
         autoescape=True,
         undefined=jinja2.StrictUndefined,
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    env.filters["when"] = views.when
+    env.globals["synthetic"] = views.is_synthetic
+    return env
 
 
-def create_app(settings: Settings | None = None) -> ASGIApp:
+def _int(value: object) -> int | None:
+    if isinstance(value, str) and value.isdigit() and len(value) < 10:
+        return int(value)
+    return None
+
+
+def _note(form: FormData) -> tuple[bool, str | None]:
+    """A form's optional note: (acceptable, note or None)."""
+    raw = form.get("note")
+    if raw is None:
+        return True, None
+    if not isinstance(raw, str) or len(raw) > NOTE_MAX:
+        return False, None
+    return True, raw.strip() or None
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> ASGIApp:
     """The dashboard as an ASGI app, reading the database in ``settings``."""
     settings = settings or get_settings()
     db_path = settings.db_path
@@ -105,18 +166,27 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
         request: Request,
         name: str,
         *,
-        session: WebSession | None = None,
+        visit: Visit | None = None,
         active: str | None = None,
         status: int = 200,
         **context: Any,
     ) -> Response:
-        nav = ()
-        if session is not None:
-            nav = tuple(item for item in NAV if can(session.principal.role, item.permission))
+        nav: tuple[NavItem, ...] = ()
+        queue_count = None
+        if visit is not None:
+            nav = tuple(item for item in NAV if visit.may(item.permission))
+            if visit.may(Permission.QUEUE_VIEW):
+                queue_count = ops.view_monitor(visit.conn, visit.principal).pending_actions
         return templates.TemplateResponse(
             request,
             name,
-            {"session": session, "nav": nav, "active": active, **context},
+            {
+                "session": visit.session if visit else None,
+                "nav": nav,
+                "active": active,
+                "queue_count": queue_count,
+                **context,
+            },
             status_code=status,
         )
 
@@ -124,14 +194,14 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
         request: Request,
         status: int,
         *,
-        session: WebSession | None = None,
+        visit: Visit | None = None,
         message: str | None = None,
     ) -> Response:
         title, default = ERRORS.get(status, ("Something went wrong", ""))
         return render(
             request,
             "error.html",
-            session=session,
+            visit=visit,
             status=status,
             title=title,
             message=message or default,
@@ -164,14 +234,15 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
                 session = sessions.current_session(conn, request.cookies.get(COOKIE))
                 if session is None:
                     return _to_sign_in()
+                visit = Visit(request, conn, session, form)
                 if form is not None and not csrf_matches(session.csrf_token, form.get("csrf")):
-                    return error(request, 403, session=session, message=STALE_FORM)
+                    return error(request, 403, visit=visit, message=STALE_FORM)
                 try:
-                    return handler(request, conn, session, form)
+                    return handler(visit)
                 except PermissionDenied:
-                    return error(request, 403, session=session)
+                    return error(request, 403, visit=visit)
                 except NotFoundError:
-                    return error(request, 404, session=session)
+                    return error(request, 404, visit=visit)
 
             return await with_db(work)
 
@@ -215,30 +286,151 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
 
         return await with_db(start)
 
-    def sign_out_page(
-        request: Request, conn: sqlite3.Connection, session: WebSession, form: FormData | None
-    ) -> Response:
+    def sign_out_page(visit: Visit) -> Response:
         try:
-            sessions.sign_out(conn, session)
+            sessions.sign_out(visit.conn, visit.session)
         except ConflictError:
-            log.info("session already ended", extra={"session_id": session.id})
+            log.info("session already ended", extra={"session_id": visit.session.id})
         return _to_sign_in()
 
-    # Pages ----------------------------------------------------------------
-
-    def home(
-        request: Request, conn: sqlite3.Connection, session: WebSession, form: FormData | None
-    ) -> Response:
-        first = next((i for i in NAV if can(session.principal.role, i.permission)), None)
+    def home(visit: Visit) -> Response:
+        first = next((item for item in NAV if visit.may(item.permission)), None)
         if first is None:
-            return error(request, 403, session=session)
+            return error(visit.request, 403, visit=visit)
         return RedirectResponse(first.href, status_code=303)
 
-    def queue_page(
-        request: Request, conn: sqlite3.Connection, session: WebSession, form: FormData | None
+    # The queue -------------------------------------------------------------
+
+    def queue_rows(visit: Visit, actions: list[ProposedAction]) -> list[dict[str, Any]]:
+        """Each action with what a reviewer scans for: vendor, tier, age."""
+        details: dict[int, ops.RequestDetail] = {}
+        now = clock()
+        rows = []
+        for action in actions:
+            if action.request_id not in details:
+                details[action.request_id] = ops.view_request(
+                    visit.conn, visit.principal, action.request_id
+                )
+            detail = details[action.request_id]
+            facts = detail.extraction.facts if detail.extraction else None
+            rows.append(
+                {
+                    "action": action,
+                    "ref": views.action_ref(action),
+                    "request_ref": views.request_ref(detail.request),
+                    "sender": detail.request.sender,
+                    "vendor": views.vendor_of(facts),
+                    "kind": views.KIND_LABELS.get(action.kind, action.kind),
+                    "tier": detail.assessment.assessment.tier.value if detail.assessment else None,
+                    "waited": views.waited(action.created_at, now),
+                }
+            )
+        return rows
+
+    def queue_page(visit: Visit) -> Response:
+        pending = ops.view_queue(visit.conn, visit.principal, limit=QUEUE_LIMIT)
+        unknown = ops.view_actions(
+            visit.conn, visit.principal, status=ActionStatus.UNKNOWN, limit=QUEUE_LIMIT
+        )
+        return render(
+            visit.request,
+            "queue.html",
+            visit=visit,
+            active="queue",
+            pending=queue_rows(visit, pending),
+            unknown=queue_rows(visit, unknown),
+            limit=QUEUE_LIMIT,
+        )
+
+    # The decision screen -------------------------------------------------
+
+    def action_page(
+        visit: Visit, action_id: int, *, status: int = 200, message: str | None = None
     ) -> Response:
-        pending = ops.view_queue(conn, session.principal)
-        return render(request, "queue.html", session=session, active="queue", pending=pending)
+        action = ops.view_action(visit.conn, visit.principal, action_id)
+        detail = ops.view_request(visit.conn, visit.principal, action.request_id)
+        facts = detail.extraction.facts if detail.extraction else None
+        assessment = detail.assessment.assessment if detail.assessment else None
+        pending = action.status is ActionStatus.PENDING
+        own = action.proposed_by == visit.principal.name
+        may_decide = visit.may(Permission.ACTION_DECIDE)
+        queue = ops.view_queue(visit.conn, visit.principal, limit=2)
+        following = next((a for a in queue if a.id != action.id), None)
+        return render(
+            visit.request,
+            "action.html",
+            visit=visit,
+            active="queue",
+            status=status,
+            message=message,
+            action=action,
+            ref=views.action_ref(action),
+            vendor_request=detail.request,
+            request_ref=views.request_ref(detail.request),
+            headline=views.headline(action, views.vendor_of(facts)),
+            status_label=views.ACTION_STATUS_LABELS[action.status],
+            facts=views.facts_of(facts) if facts else None,
+            assessment=assessment,
+            signals=views.signals_of(assessment) if assessment else (),
+            floors=views.floors_of(assessment) if assessment else (),
+            thresholds={t.value: points for t, points in TIER_THRESHOLDS.items()},
+            out=views.outgoing(action),
+            approve_label=views.APPROVE_LABELS.get(action.kind, "Approve"),
+            can_decide=pending and may_decide and not own,
+            own_proposal=pending and may_decide and own,
+            read_only=pending and not may_decide,
+            can_settle=action.status is ActionStatus.UNKNOWN and may_decide,
+            following=following,
+        )
+
+    def show_action(visit: Visit) -> Response:
+        return action_page(visit, visit.request.path_params["action_id"])
+
+    def decide(visit: Visit) -> Response:
+        action_id = visit.request.path_params["action_id"]
+        form = visit.form or FormData()
+        version = _int(form.get("version"))
+        decision = form.get("decision")
+        ok, note = _note(form)
+        if version is None or decision not in ("approved", "rejected") or not ok:
+            return error(visit.request, 400, visit=visit)
+        try:
+            ops.decide(
+                visit.conn,
+                visit.principal,
+                action_id,
+                expected_version=version,
+                decision=ActionStatus(decision),
+                note=note,
+            )
+        except SelfApprovalError:
+            return action_page(visit, action_id, status=403, message=OWN_PROPOSAL)
+        except ConflictError:
+            message = CHANGED_FIRST.format(what="decision")
+            return action_page(visit, action_id, status=409, message=message)
+        return RedirectResponse(f"/actions/{action_id}", status_code=303)
+
+    def settle(visit: Visit) -> Response:
+        action_id = visit.request.path_params["action_id"]
+        form = visit.form or FormData()
+        version = _int(form.get("version"))
+        happened = form.get("happened")
+        ok, note = _note(form)
+        if version is None or happened not in ("yes", "no") or not ok:
+            return error(visit.request, 400, visit=visit)
+        try:
+            ops.resolve(
+                visit.conn,
+                visit.principal,
+                action_id,
+                expected_version=version,
+                happened=happened == "yes",
+                note=note,
+            )
+        except ConflictError:
+            message = CHANGED_FIRST.format(what="answer")
+            return action_page(visit, action_id, status=409, message=message)
+        return RedirectResponse(f"/actions/{action_id}", status_code=303)
 
     # Errors raised outside a signed-in page: unknown routes, wrong methods
     # and anything unexpected. The last is logged by the server and shown
@@ -261,6 +453,9 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
             Route("/sign-out", signed_in(sign_out_page), methods=["POST"]),
             Route("/", signed_in(home), methods=["GET"]),
             Route("/queue", signed_in(queue_page), methods=["GET"]),
+            Route("/actions/{action_id:int}", signed_in(show_action), methods=["GET"]),
+            Route("/actions/{action_id:int}/decision", signed_in(decide), methods=["POST"]),
+            Route("/actions/{action_id:int}/settlement", signed_in(settle), methods=["POST"]),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
         ],
         exception_handlers={HTTPException: http_error, Exception: server_error},

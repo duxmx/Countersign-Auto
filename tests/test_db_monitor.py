@@ -38,6 +38,7 @@ def test_counts_by_status_and_open_requests_by_tier(db, principals):
     assert seen.by_status == {"received": 1, "in_review": 1, "closed": 1}
     assert seen.open_by_tier == {"CRITICAL": 1, "NOT ASSESSED": 1}
     assert seen.oldest_pending_at == first_email.created_at
+    assert seen.pending_actions == 2
 
 
 def test_an_empty_database_counts_zero_everywhere(db, principals):
@@ -46,6 +47,7 @@ def test_an_empty_database_counts_zero_everywhere(db, principals):
     assert seen.by_status == {s.value: 0 for s in RequestStatus}
     assert seen.open_by_tier == {}
     assert seen.oldest_pending_at is None
+    assert seen.pending_actions == 0
 
 
 def test_the_counts_use_their_indexes(db):
@@ -56,5 +58,6 @@ def test_the_counts_use_their_indexes(db):
 
     assert "ix_requests_status" in plan(monitor_module.STATUS_COUNTS_SQL)
     assert "ix_actions_queue" in plan(monitor_module.OLDEST_PENDING_SQL)
+    assert "ix_actions_queue" in plan(monitor_module.PENDING_COUNT_SQL)
     tiers = plan(monitor_module.OPEN_TIERS_SQL, monitor_module.OPEN)
     assert "ix_requests_status" in tiers and "ix_assessments_request" in tiers

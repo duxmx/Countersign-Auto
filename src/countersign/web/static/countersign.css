@@ -543,3 +543,497 @@ label {
     margin: 18px;
   }
 }
+
+/* Shared pieces. */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.section-note,
+.sub-note {
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+
+.section-note {
+  margin: -4px 0 10px;
+}
+
+.empty {
+  background: var(--sheet);
+  border: 1px dashed var(--field);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  color: var(--ink-2);
+}
+
+.tag-synthetic {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--hema);
+  background: var(--hema-wash);
+  border-radius: 4px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+/* Tiers. */
+
+.tier-badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid;
+  border-radius: 4px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+.tier-low {
+  color: var(--low);
+  background: var(--low-wash);
+  border-color: var(--low-line);
+}
+
+.tier-medium {
+  color: var(--medium);
+  background: var(--medium-wash);
+  border-color: var(--medium-line);
+}
+
+.tier-high {
+  color: var(--high);
+  background: var(--high-wash);
+  border-color: var(--high-line);
+}
+
+.tier-critical {
+  color: var(--critical);
+  background: var(--critical-wash);
+  border-color: var(--critical-line);
+}
+
+.tier-none {
+  color: var(--ink-2);
+  background: var(--sheet);
+  border-color: var(--field);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Ledgers: tables of records. */
+
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: 14.5px;
+}
+
+.ledger th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: #faf9fc;
+  border-bottom: 1px solid var(--rule);
+  padding: 8px 14px;
+}
+
+.ledger td {
+  border-top: 1px solid var(--rule);
+  padding: 9px 14px;
+  vertical-align: top;
+}
+
+.ledger tbody tr:first-child td {
+  border-top: 0;
+}
+
+.ledger tbody tr:hover {
+  background: #faf9fc;
+}
+
+.ledger a {
+  font-weight: 600;
+}
+
+/* The decision screen: a case report in two halves. */
+
+.case-head {
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+  padding: 18px 32px 16px;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.accession {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.case-head h1 {
+  font-size: 25px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 2px 0 6px;
+}
+
+.case-meta {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.case-meta b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tier-block {
+  flex: none;
+  border: 1px solid;
+  border-radius: var(--radius);
+  padding: 8px 16px;
+  text-align: right;
+}
+
+.tier-block strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.tier-block span {
+  font-size: 13px;
+}
+
+.case-message {
+  margin: 16px 32px 0;
+}
+
+.halves {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.half {
+  padding: 22px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.half-out {
+  background: var(--sheet);
+  border-left: 1px solid var(--rule);
+}
+
+.half-title {
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.half-note {
+  font-weight: 400;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.sub-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+/* The stain: text from outside the company, and only that. */
+
+.stain {
+  background: var(--eosin-wash);
+  border: 1px solid var(--eosin-line);
+  border-radius: var(--radius);
+  padding: 12px 16px 14px;
+  color: var(--eosin-ink);
+}
+
+.stain-from {
+  font-size: 13.5px;
+  color: var(--eosin-from);
+  margin-bottom: 6px;
+}
+
+.stain-from a {
+  color: var(--eosin-from);
+}
+
+.stain-subject {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.stain-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 72ch;
+}
+
+.stain ::selection {
+  background: var(--eosin-line);
+}
+
+/* Facts in hairline-ruled modules. */
+
+/* A wrapping row: the last line's modules grow to fill it, so no empty
+   cell shows through. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--rule);
+  gap: 1px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.fact {
+  flex: 1 1 112px;
+  background: var(--sheet);
+  padding: 8px 12px;
+}
+
+.fact dt {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.fact dd {
+  font-weight: 600;
+  font-size: 14.5px;
+  overflow-wrap: break-word;
+}
+
+.fact-missing {
+  background: repeating-linear-gradient(135deg, #ffffff 0 6px, #f3f1f7 6px 12px);
+}
+
+.fact-missing dd {
+  font-weight: 500;
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+/* Signals on one fixed magnitude ramp. */
+
+.signals {
+  list-style: none;
+  padding: 0;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.signal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) 44px;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 14.5px;
+}
+
+.signal:first-child {
+  border-top: 0;
+}
+
+.ramp {
+  display: block;
+  width: 100%;
+  height: 8px;
+}
+
+.ramp-track {
+  fill: #eceaf1;
+}
+
+.ramp-fill {
+  fill: var(--hema);
+}
+
+.signal-points {
+  text-align: right;
+  font-weight: 600;
+}
+
+.floor {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* What will go out, exactly. */
+
+.outgoing {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.outgoing-head {
+  background: #faf9fc;
+  border-bottom: 1px solid var(--rule);
+  padding: 8px 14px;
+  font-size: 14px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 14px;
+}
+
+.outgoing-head dt {
+  color: var(--ink-2);
+}
+
+.outgoing-head dd {
+  overflow-wrap: anywhere;
+}
+
+.outgoing-body {
+  padding: 12px 14px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14.5px;
+}
+
+/* The countersignature: always last, after everything it signs for. */
+
+.countersign,
+.settle {
+  border-top: 2px solid var(--hema);
+  padding-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.settle h3,
+.settle p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.settle p {
+  font-size: 14.5px;
+  max-width: 72ch;
+}
+
+.countersign-terms {
+  grid-column: 1 / -1;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.record {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  font-size: 14.5px;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+
+.record dt {
+  color: var(--ink-2);
+}
+
+.record dd {
+  overflow-wrap: anywhere;
+}
+
+.next {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 14.5px;
+}
+
+@media (max-width: 1100px) {
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .half-out {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+@media (max-width: 860px) {
+  .case-head {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 18px;
+  }
+
+  .tier-block {
+    text-align: left;
+  }
+
+  .half {
+    padding: 18px;
+  }
+
+  .case-message {
+    margin: 14px 18px 0;
+  }
+
+  .countersign,
+  .settle {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .countersign-note {
+    grid-column: 1 / -1;
+  }
+
+  .ledger {
+    display: block;
+    overflow-x: auto;
+  }
+}

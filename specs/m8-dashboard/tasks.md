@@ -7,7 +7,7 @@ completes it.
       session data layer; `view_monitor` (M8-REQ-01, M8-REQ-04a)
 - [x] **M8-T02** App skeleton: sign in and out, CSRF, security headers,
       base layout, stylesheet and fonts, error pages (M8-REQ-01, M8-REQ-07)
-- [ ] **M8-T03** Queue and decision screen: decide and settle
+- [x] **M8-T03** Queue and decision screen: decide and settle
       (M8-REQ-02, M8-REQ-03)
 - [ ] **M8-T04** Requests monitoring, request page, audit trail
       (M8-REQ-04, M8-REQ-05, M8-REQ-06c)

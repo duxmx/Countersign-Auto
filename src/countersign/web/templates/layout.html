@@ -6,7 +6,7 @@
   <a class="mark" href="/">Countersign<small>Vendor risk review</small></a>
   <ul class="rail-links">
     {% for item in nav %}
-    <li><a href="{{ item.href }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+    <li><a href="{{ item.href }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ item.label }}{% if item.key == "queue" and queue_count %} <span class="rail-count"><span class="visually-hidden">, </span>{{ queue_count }}<span class="visually-hidden"> waiting</span></span>{% endif %}</a></li>
     {% endfor %}
   </ul>
   <div class="who">
