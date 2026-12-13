@@ -1,6 +1,6 @@
 # M9: REST API - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-Q2, JD-P3, JD-R5, JD-R6
 - **Related ADRs:** ADR-0001, ADR-0002, ADR-0004, ADR-0010, ADR-0013, ADR-0016 (new)
 

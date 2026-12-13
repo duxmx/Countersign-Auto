@@ -1,6 +1,6 @@
 # M9: REST API - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M9-REQ-01 to M9-REQ-07
 
 ## Approach
@@ -47,14 +47,17 @@ docs/
 `status` is required on the two lists, so a client always says what it is
 asking for.
 
-**Authentication.** A FastAPI `HTTPBearer` dependency reads the header and
-documents the scheme in the contract, but does no database work. Each
-endpoint is a plain function that FastAPI runs on a worker thread; it opens
-its own connection, authenticates the key and calls one guarded operation,
-as the MCP server does. A SQLite connection belongs to the thread that
-opened it, and FastAPI may run a dependency and its endpoint on different
-threads, so the connection is never opened in a dependency. Cookies are
-never read.
+**Authentication.** A FastAPI `HTTPBearer` reads the header and documents
+the scheme in the contract. A module-level dependency then checks the key
+in a short connection of its own, before any query or body is validated,
+so a caller without a valid key gets 401 and never a 422 describing the
+input. Each endpoint is a plain function that FastAPI runs on a worker
+thread; it opens its own connection there and calls one guarded
+operation, which re-reads the principal by ID. No connection passes from
+the dependency to the endpoint: FastAPI may run them on different
+threads, and a SQLite connection belongs to the thread that opened it.
+Cookies are never read. (Planned as one connection opened in each
+endpoint; changed while building, see `results.md`.)
 
 **Errors.** One handler per refusal, each a problem response:
 
