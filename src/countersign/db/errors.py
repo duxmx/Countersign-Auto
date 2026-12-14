@@ -67,6 +67,11 @@ class RequestClosedError(DataError):
         self.request_id = request_id
 
 
+class CloseRefused(DataError):
+    """A request cannot be closed by hand yet (ADR-0018): it is not in
+    review, or a proposal on it is still open."""
+
+
 class SelfApprovalError(DataError):
     """A principal tried to decide its own proposal (ADR-0001).
 

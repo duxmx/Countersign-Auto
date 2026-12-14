@@ -21,6 +21,7 @@ from countersign.db import (
     ingest_request,
     list_audit,
     propose_action,
+    set_request_status,
 )
 from countersign.extraction import VendorFacts
 from countersign.extraction.facts import Extraction
@@ -102,6 +103,18 @@ def _unknown(db):
     )
 
 
+def _closable(db):
+    """A request in review whose only proposal was rejected."""
+    action = _pending(db)
+    decide_action(
+        db, action.id, expected_version=1, decision=ActionStatus.REJECTED, decided_by="reviewer-1"
+    )
+    set_request_status(
+        db, action.request_id, expected_version=1, status=RequestStatus.IN_REVIEW, actor="agent-1"
+    )
+    return action.request_id
+
+
 # Per operation: arguments after (conn, principal) that make the call succeed
 # when the role is allowed. Built fresh for each test.
 SETUPS = {
@@ -153,6 +166,10 @@ SETUPS = {
         {"expected_version": p["auditor"].principal.version},
     ),
     "view_principals": lambda db, p: ((), {}),
+    "close_request": lambda db, p: (
+        (_closable(db),),
+        {"expected_version": 2, "reason": "Duplicate of an earlier request."},
+    ),
     "find_principal": lambda db, p: (("auditor-1",), {}),
     "find_api_key": lambda db, p: ((p["auditor"].key.prefix,), {}),
 }

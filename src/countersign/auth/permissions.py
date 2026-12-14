@@ -33,6 +33,9 @@ class Permission(StrEnum):
     REQUEST_ASSESS = "request.assess"
     # Close a request when its ticket is finished in the ticketing system (M6).
     REQUEST_TRACK = "request.track"
+    # Close a request by hand, with a reason (M11, ADR-0018). A judgement on
+    # the whole case, so a person's: the reviewer.
+    REQUEST_CLOSE = "request.close"
     # Serve the MCP tool surface to a model (M7, ADR-0013). Only the agent
     # role holds it, so a person's key is never handed to a model.
     ASSISTANT_SERVE = "assistant.serve"
@@ -61,7 +64,12 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = MappingProxyType(
             }
         ),
         Role.REVIEWER: frozenset(
-            {Permission.ACTION_DECIDE, Permission.QUEUE_VIEW, Permission.AUDIT_VIEW}
+            {
+                Permission.ACTION_DECIDE,
+                Permission.REQUEST_CLOSE,
+                Permission.QUEUE_VIEW,
+                Permission.AUDIT_VIEW,
+            }
         ),
         Role.AUDITOR: frozenset({Permission.QUEUE_VIEW, Permission.AUDIT_VIEW}),
         Role.ADMIN: frozenset(

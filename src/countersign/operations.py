@@ -37,7 +37,7 @@ from countersign.db import actions as _actions
 from countersign.db import audit as _audit
 from countersign.db import requests as _requests
 from countersign.db.connection import transaction as _transaction
-from countersign.db.errors import ConflictError, NotFoundError
+from countersign.db.errors import CloseRefused, ConflictError, NotFoundError
 from countersign.db.models import (
     ActionStatus,
     ApiKey,
@@ -54,6 +54,7 @@ from countersign.extraction.email import EmailText
 from countersign.extraction.facts import Extraction
 from countersign.extraction.pipeline import Extractor, extract_email
 from countersign.extraction.store import get_extraction, latest_extraction, record_extraction
+from countersign.refs import action_ref, request_ref
 from countersign.risk.store import (
     AssessmentRecord,
     NotAssessedError,
@@ -346,6 +347,60 @@ def resolve(
 
 
 STALE_AFTER = timedelta(minutes=15)
+
+# Proposals that may still change or still reach another system. Closing
+# over one would leave work in flight on a case the record calls closed.
+OPEN_ACTION_STATUSES = frozenset(
+    {ActionStatus.PENDING, ActionStatus.APPROVED, ActionStatus.EXECUTING, ActionStatus.UNKNOWN}
+)
+CLOSE_REASON_MAX = 2000
+
+
+@requires(Permission.REQUEST_CLOSE)
+def close_request(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    request_id: int,
+    *,
+    expected_version: int,
+    reason: str,
+) -> VendorRequest:
+    """Close a request in review by hand, with a reason (ADR-0018).
+
+    Refused while any proposal on it is open, naming each, so the reviewer
+    decides or settles it first. The check and the close share one
+    transaction, so an approval committed at the same moment cannot slip
+    between them.
+    """
+    reason = reason.strip() if isinstance(reason, str) else ""
+    if not 1 <= len(reason) <= CLOSE_REASON_MAX:
+        raise CloseRefused(f"give a reason of 1 to {CLOSE_REASON_MAX} characters")
+    with _transaction(conn):
+        request = _requests.get_request(conn, request_id)
+        if request.status != RequestStatus.IN_REVIEW:
+            raise CloseRefused(
+                f"{request_ref(request_id)} is {request.status.value.replace('_', ' ')};"
+                " only a request in review can be closed by hand"
+            )
+        open_actions = [
+            a
+            for a in _actions.actions_for_request(conn, request_id)
+            if a.status in OPEN_ACTION_STATUSES
+        ]
+        if open_actions:
+            listed = ", ".join(f"{action_ref(a.id)} ({a.status.value})" for a in open_actions)
+            raise CloseRefused(
+                f"{request_ref(request_id)} still has open proposals: {listed};"
+                " decide or settle them first"
+            )
+        return _requests.set_request_status(
+            conn,
+            request_id,
+            expected_version=expected_version,
+            status=RequestStatus.CLOSED,
+            actor=principal.name,
+            reason={"closed_by_hand": True, "reason": reason},
+        )
 
 
 @requires(Permission.ACTION_EXECUTE)
