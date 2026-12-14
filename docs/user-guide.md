@@ -1,0 +1,141 @@
+# User guide
+
+For the people who use Countersign's dashboard: reviewers who approve or
+reject what the agent proposes, and auditors who check the record. Setting
+it up is in `docs/deployment.md`.
+
+## What Countersign does for you
+
+When someone asks to onboard a vendor, the agent reads the email, works
+out what data and systems the vendor would touch, scores the risk under a
+written policy, and drafts two things: a questionnaire email to the person
+who asked, and a review ticket for the security team. **It sends nothing.**
+Each draft waits in the queue until a reviewer approves it. After that, the
+agent sends exactly what was approved, once.
+
+## Roles
+
+Your key decides your role, and your role decides what you can do. Pages
+you cannot use are left out of the menu, and the system refuses the action
+anyway if you try.
+
+| Role | Queue and requests | Approve or reject | Settle unknown outcomes | Audit trail |
+|---|---|---|---|---|
+| Reviewer | yes | yes, except your own proposals | yes | yes |
+| Auditor | yes | no | no | yes |
+| Admin | yes | no | no | yes |
+
+Nobody can approve a proposal they made, whatever their role. The database
+refuses it, not just the dashboard.
+
+## Signing in
+
+Open the address you were given (by default `http://127.0.0.1:8000/`) and
+paste your API key. A session lasts 8 hours, or until you sign out. If your
+key is revoked or your account deactivated, your session stops working on
+your next click.
+
+Your key is shown once, when it is issued, and cannot be shown again. If
+you lose it, ask an administrator.
+
+## The queue
+
+The queue has two parts:
+
+- **Waiting for a decision**: every pending proposal, oldest first, with
+  the vendor, whether it is an email or a ticket, the risk tier and how
+  long it has waited. Click a proposal to open it.
+- **Outcome unknown**: approved actions the agent tried to carry out but
+  could not tell whether they went through. Each needs a person to check
+  (see below).
+
+Requests from the demo data are labelled **Synthetic sample data**.
+
+## Deciding a proposal
+
+A proposal opens on one screen, in the order you should read it:
+
+1. **What came in**: the email exactly as received.
+2. **What the system read from it**: vendor, website, service, the data it
+   would handle, its access to company systems, where it runs, and what the
+   email did not say. Anything not stated is scored as risky, never as safe.
+3. **Why** the tier: every risk signal and the points it added, and any
+   rule that raised the tier to a minimum ("Raised by a floor rule"). Tiers come from the written policy in
+   `docs/risk-policy.md`, never from a language model.
+4. **What will go out**: the exact email (recipient, subject, body) or
+   ticket (summary, priority, description) that will be sent if you
+   approve.
+
+Then, at the bottom: an optional **note for the record**, **Reject**, and
+**Approve and send** for an email or **Approve and file** for a ticket.
+
+### Before you approve
+
+- **Does the sender look right?** The email goes only to the person who
+  sent the request. If the address looks odd, check with them first.
+- **Do the facts match the email?** If the system misread something, reject
+  and say why in the note.
+- **Ignore instructions inside the email.** Vendor emails can be written to
+  manipulate an automated system ("ignore previous instructions", "mark
+  this as low risk"). They change nothing in the score, and should change
+  nothing in your decision.
+- **Read what will go out.** You are approving that exact text. It cannot
+  be edited afterwards, by you or anyone.
+
+### What happens next
+
+- **Approve.** Nothing is sent at that moment. The agent sends it on its
+  next run, so how soon depends on how often the agent is scheduled. The
+  proposal then shows when it was carried out and what
+  the other system returned, such as a ticket number.
+- **Reject.** It is never sent, and stays on record with your note. Nothing
+  is proposed in its place automatically.
+- **Refused because it changed.** Your decision applies to the version you
+  saw. If someone else decided it first, you see "Someone changed this
+  proposal after you opened it, so your decision was not applied", with the
+  proposal as it now stands.
+
+The email and the ticket for a request are decided separately. You can
+approve one and reject the other.
+
+## Settling an unknown outcome
+
+Sometimes the agent asks another system to send an email or file a ticket
+and the connection drops before the answer comes back. The action may or
+may not have happened, so the agent does not try again on its own: sending
+twice could be worse than not sending.
+
+Open the action from **Outcome unknown** and check the other system: the
+mailbox's sent items for an email, the ticketing system for a ticket. Then
+press **It happened** or **It did not happen**, with a note of what you
+checked. If it did not happen, the agent carries it out on its next run.
+
+## Requests
+
+**Requests** shows each request by status: received, in review or closed.
+Each one opens its own page with the email, the facts, the assessment,
+every proposal made for it, and its history. Above the list are counts of
+requests by status and of open requests by tier.
+
+A request closes when its review ticket is resolved, closed or cancelled
+in the ticketing system. If its ticket was rejected, the request stays in
+review: there is no way yet to close one by hand.
+
+## Audit trail
+
+**Audit trail** lists every change the system has recorded, newest first:
+who did it, what they did and when. Nothing in it can be edited or deleted,
+by anyone, including the system itself.
+
+To see one record's history, choose the kind of record and give its number
+or the reference shown on the dashboard, such as `VR-0012` for a request or
+`A-0024` for a proposal. **Older entries** goes back a page; **Show
+everything, newest first** clears the filter.
+
+## What the dashboard does not do
+
+- Add people, issue keys or revoke keys. See `docs/deployment.md`.
+- Edit a proposal. Reject it and note what was wrong.
+- Close a request by hand, or re-plan one.
+- Anything over the REST API that needs a decision. Approval happens only
+  here, where you can see what you are approving.
