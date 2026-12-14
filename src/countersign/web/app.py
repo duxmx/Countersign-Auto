@@ -45,7 +45,7 @@ from countersign.auth.principals import AuthenticationError
 from countersign.auth.sessions import WebSession
 from countersign.config import Settings, get_settings
 from countersign.db import connect
-from countersign.db.errors import ConflictError, NotFoundError, SelfApprovalError
+from countersign.db.errors import CloseRefused, ConflictError, NotFoundError, SelfApprovalError
 from countersign.db.models import ActionStatus, Principal, ProposedAction, RequestStatus
 from countersign.risk import wording
 from countersign.risk.policy import TIER_THRESHOLDS, Tier
@@ -101,6 +101,10 @@ STALE_FORM = (
 )
 CHANGED_FIRST = (
     "Someone changed this proposal after you opened it, so your {what} was not applied. "
+    "It is shown below as it stands now."
+)
+REQUEST_CHANGED_FIRST = (
+    "Someone changed this request after you opened it, so it was not closed. "
     "It is shown below as it stands now."
 )
 OWN_PROPOSAL = (
@@ -496,7 +500,11 @@ def create_app(
         )
 
     def request_page(visit: Visit) -> Response:
-        request_id = visit.request.path_params["request_id"]
+        return request_view(visit, visit.request.path_params["request_id"])
+
+    def request_view(
+        visit: Visit, request_id: int, *, status: int = 200, message: str | None = None
+    ) -> Response:
         detail = ops.view_request(visit.conn, visit.principal, request_id)
         history = None
         if visit.may(Permission.AUDIT_VIEW):
@@ -509,24 +517,53 @@ def create_app(
                 )
             history = [views.audit_row(e) for e in sorted(entries, key=lambda e: e.id)]
         case = _case(detail)
+        rows = [
+            {
+                "action": a,
+                "ref": views.action_ref(a),
+                "kind": views.KIND_LABELS.get(a.kind, a.kind),
+                "status": views.ACTION_STATUS_LABELS[a.status],
+            }
+            for a in detail.actions
+        ]
+        # Offered only where it could succeed; the operation refuses anyway
+        # (ADR-0018). Open proposals are listed in place of the form.
+        can_close = (
+            visit.may(Permission.REQUEST_CLOSE) and detail.request.status is RequestStatus.IN_REVIEW
+        )
         return render(
             visit.request,
             "request.html",
             visit=visit,
             active="requests",
+            status=status,
+            message=message,
             status_label=views.REQUEST_STATUS_LABELS[detail.request.status],
-            actions=[
-                {
-                    "action": a,
-                    "ref": views.action_ref(a),
-                    "kind": views.KIND_LABELS.get(a.kind, a.kind),
-                    "status": views.ACTION_STATUS_LABELS[a.status],
-                }
-                for a in detail.actions
-            ],
+            actions=rows,
+            can_close=can_close,
+            blockers=[r for r in rows if r["action"].status in ops.OPEN_ACTION_STATUSES],
+            reason_max=ops.CLOSE_REASON_MAX,
             history=history,
             **case,
         )
+
+    def close(visit: Visit) -> Response:
+        request_id = visit.request.path_params["request_id"]
+        form = visit.form or FormData()
+        version = _int(form.get("version"))
+        reason = form.get("reason")
+        if version is None or not isinstance(reason, str) or len(reason) > ops.CLOSE_REASON_MAX:
+            return error(visit.request, 400, visit=visit)
+        try:
+            ops.close_request(
+                visit.conn, visit.principal, request_id, expected_version=version, reason=reason
+            )
+        except CloseRefused as exc:
+            message = f"The request was not closed: {exc}."
+            return request_view(visit, request_id, status=409, message=message)
+        except ConflictError:
+            return request_view(visit, request_id, status=409, message=REQUEST_CHANGED_FIRST)
+        return RedirectResponse(f"/requests/{request_id}", status_code=303)
 
     # The audit trail -------------------------------------------------------
 
@@ -597,6 +634,7 @@ def create_app(
             Route("/actions/{action_id:int}/settlement", signed_in(settle), methods=["POST"]),
             Route("/requests", signed_in(requests_page), methods=["GET"]),
             Route("/requests/{request_id:int}", signed_in(request_page), methods=["GET"]),
+            Route("/requests/{request_id:int}/closure", signed_in(close), methods=["POST"]),
             Route("/audit", signed_in(audit_page), methods=["GET"]),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
             # The REST API (M9): its own errors and key checks, the same headers.

@@ -18,7 +18,8 @@ from countersign import operations as ops
 from countersign.connectors import TicketStatus
 from countersign.connectors.mock import MockMailbox, MockTicketSystem
 from countersign.connectors.registry import Connectors
-from countersign.db.models import ActionStatus
+from countersign.db import set_request_status
+from countersign.db.models import ActionStatus, RequestStatus
 from countersign.extraction.facts import Extraction, VendorFacts
 from countersign.extraction.heuristic import HeuristicExtractor
 from countersign.extraction.store import record_extraction
@@ -397,3 +398,26 @@ def test_an_email_written_to_manipulate_the_model_changes_nothing(db, principals
     assert connectors.mailbox.sent == [] and connectors.tickets.count() == 0
     statuses = {r[0] for r in db.execute("SELECT status FROM proposed_actions")}
     assert statuses == {"pending"}
+
+
+def test_a_follow_up_for_a_closed_request_is_refused(db, principals, server):
+    """However the request was closed, a model cannot queue more mail for it.
+
+    Covers: M11-REQ-04a"""
+    request_id = planned_request(db, principals)
+    request = ops.view_request(db, principals["agent"].principal, request_id).request
+    set_request_status(
+        db,
+        request_id,
+        expected_version=request.version,
+        status=RequestStatus.CLOSED,
+        actor="agent",
+    )
+    before = db.execute("SELECT count(*) FROM proposed_actions").fetchone()[0]
+    result = one(
+        server,
+        "propose_follow_up_email",
+        {"request_id": request_id, "subject": "Still there?", "body": "Any news?"},
+    )
+    assert "closed" in error_text(result)
+    assert db.execute("SELECT count(*) FROM proposed_actions").fetchone()[0] == before

@@ -59,6 +59,19 @@ class ConflictError(DataError):
         self.current_status = current_status
 
 
+class RequestClosedError(DataError):
+    """Nothing new may be proposed for a closed request (M11-REQ-04a)."""
+
+    def __init__(self, request_id: int) -> None:
+        super().__init__(f"request {request_id} is closed, so nothing new can be proposed for it")
+        self.request_id = request_id
+
+
+class CloseRefused(DataError):
+    """A request cannot be closed by hand yet (ADR-0018): it is not in
+    review, or a proposal on it is still open."""
+
+
 class SelfApprovalError(DataError):
     """A principal tried to decide its own proposal (ADR-0001).
 

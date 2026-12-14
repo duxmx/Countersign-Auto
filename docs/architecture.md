@@ -137,10 +137,11 @@ stateDiagram-v2
     failed --> [*]
 ```
 
-Requests go `received` (stored) to `in_review` (planned) to `closed`
-(ticket finished). A request closes only through its ticket; there is no
-way to close one by hand yet, so a request whose ticket was rejected stays
-in review.
+Requests go `received` (stored) to `in_review` (planned) to `closed`.
+A request closes when its ticket is finished, or when a reviewer closes it
+by hand with a reason, which is allowed only once no proposal on it is
+pending, approved, being carried out or of unknown outcome (ADR-0018).
+Nothing can be proposed for a closed request.
 
 ## Data
 
@@ -180,6 +181,7 @@ cannot break it.
 | No tool can countersign | 0013 | the MCP server has no deciding tool, and serves only an agent-role key |
 | Dashboard sessions are server-side | 0015 | `auth/sessions.py`: hashed tokens, re-checked with the key and principal on every request |
 | The API never countersigns | 0016 | `api/app.py` has no deciding route; a test pins the route set |
+| A request closes by hand only with nothing in flight | 0018 | `operations.close_request` checks inside the close's transaction; `db/actions.propose_action` refuses a closed request |
 | No principal takes away its own access | 0017 | `operations.revoke_key` and `operations.deactivate_principal` refuse it inside the write's transaction |
 
 ## Running several processes at once

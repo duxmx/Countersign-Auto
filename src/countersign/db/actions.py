@@ -24,8 +24,13 @@ from typing import Any
 
 from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
-from countersign.db.errors import ConflictError, NotFoundError, SelfApprovalError
-from countersign.db.models import ActionStatus, ProposedAction
+from countersign.db.errors import (
+    ConflictError,
+    NotFoundError,
+    RequestClosedError,
+    SelfApprovalError,
+)
+from countersign.db.models import ActionStatus, ProposedAction, RequestStatus
 from countersign.db.requests import get_request
 
 ENTITY = "action"
@@ -63,10 +68,17 @@ def propose_action(
     payload: dict[str, Any],
     proposed_by: str,
 ) -> ProposedAction:
-    """Queue an action for review. It does nothing until a person approves it."""
+    """Queue an action for review. It does nothing until a person approves it.
+
+    Refused for a closed request, however it was closed (M11-REQ-04a): an
+    approved action is carried out whatever its request's status, so a
+    proposal there could still be sent about a case the record calls closed.
+    """
     now = utc_now()
     with transaction(conn):
-        get_request(conn, request_id)  # NotFoundError beats a bare FOREIGN KEY error
+        # NotFoundError beats a bare FOREIGN KEY error.
+        if get_request(conn, request_id).status == RequestStatus.CLOSED:
+            raise RequestClosedError(request_id)
         row = conn.execute(
             "INSERT INTO proposed_actions"
             " (request_id, kind, payload, proposed_by, created_at, updated_at)"

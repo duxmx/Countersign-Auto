@@ -19,11 +19,11 @@ Your key decides your role, and your role decides what you can do. Pages
 you cannot use are left out of the menu, and the system refuses the action
 anyway if you try.
 
-| Role | Queue and requests | Approve or reject | Settle unknown outcomes | Audit trail |
-|---|---|---|---|---|
-| Reviewer | yes | yes, except your own proposals | yes | yes |
-| Auditor | yes | no | no | yes |
-| Admin | yes | no | no | yes |
+| Role | Queue and requests | Approve or reject | Settle unknown outcomes | Close a request by hand | Audit trail |
+|---|---|---|---|---|---|
+| Reviewer | yes | yes, except your own proposals | yes | yes | yes |
+| Auditor | yes | no | no | no | yes |
+| Admin | yes | no | no | no | yes |
 
 Nobody can approve a proposal they made, whatever their role. The database
 refuses it, not just the dashboard.
@@ -119,8 +119,24 @@ every proposal made for it, and its history. Above the list are counts of
 requests by status and of open requests by tier.
 
 A request closes when its review ticket is resolved, closed or cancelled
-in the ticketing system. If its ticket was rejected, the request stays in
-review: there is no way yet to close one by hand.
+in the ticketing system.
+
+### Closing a request by hand
+
+Some requests never get there: the ticket was rejected, the request is a
+duplicate, or the person who asked withdrew it. A reviewer can close one
+from the bottom of its page, with a reason for the record.
+
+- **Only a request in review** can be closed this way.
+- **Nothing may still be in flight.** If any proposal on it is waiting for
+  a decision, approved but not yet carried out, or of unknown outcome, the
+  page lists them instead of the form. Decide or settle each one first. An
+  approved proposal would otherwise still be sent after the request had
+  closed.
+- **The reason is recorded** in the audit trail with your name, and shows
+  in the request's history.
+- **It is final.** Nothing more can be proposed for a closed request, and
+  it cannot be reopened. A new email files a new request.
 
 ## Audit trail
 
@@ -138,6 +154,6 @@ everything, newest first** clears the filter.
 - Add people, issue keys or revoke keys. An administrator does that from
   the command line (`docs/deployment.md`).
 - Edit a proposal. Reject it and note what was wrong.
-- Close a request by hand, or re-plan one.
+- Reopen or re-plan a request.
 - Anything over the REST API that needs a decision. Approval happens only
   here, where you can see what you are approving.
