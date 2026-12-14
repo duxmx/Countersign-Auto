@@ -40,3 +40,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0014](0014-starlette-over-streamlit.md) | Starlette over Streamlit for the approval dashboard | Accepted | M8 |
 | [0015](0015-server-side-dashboard-sessions.md) | Dashboard sessions are server-side and bound to a key | Accepted | M8 |
 | [0016](0016-rest-api-reports-and-takes-in-never-countersigns.md) | The REST API takes requests in and reports, and never countersigns | Accepted | M9 |
+| [0017](0017-no-principal-can-lock-itself-out.md) | No principal can take away its own access | Accepted | M10 |

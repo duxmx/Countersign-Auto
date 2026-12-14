@@ -152,6 +152,9 @@ SETUPS = {
         (p["auditor"].principal.id,),
         {"expected_version": p["auditor"].principal.version},
     ),
+    "view_principals": lambda db, p: ((), {}),
+    "find_principal": lambda db, p: (("auditor-1",), {}),
+    "find_api_key": lambda db, p: ((p["auditor"].key.prefix,), {}),
 }
 
 

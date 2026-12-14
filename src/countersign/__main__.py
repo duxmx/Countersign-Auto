@@ -20,6 +20,12 @@
     Print the REST API's OpenAPI document, or write it to ``--out``. The
     copy in ``docs/openapi.json`` is this command's output, and a test
     keeps the two in step.
+``principals list|add|deactivate`` and ``keys issue|revoke``
+    Manage principals and keys (M10), as the administrator holding
+    ``COUNTERSIGN_ADMIN_API_KEY``. Principals are named by name and keys by
+    prefix, as ``principals list`` shows them. Nobody can deactivate itself
+    or revoke its own last key (ADR-0017), so rotating a key is ``keys
+    issue`` and then ``keys revoke`` on the old prefix.
 ``demo``
     Run the agent once, as the principal holding
     ``COUNTERSIGN_AGENT_API_KEY``, over a mock inbox of the twelve synthetic
@@ -34,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -46,6 +53,7 @@ from countersign.auth import PermissionDenied, Role
 from countersign.auth.principals import (
     AuthenticationError,
     BootstrapRefused,
+    PrincipalKeys,
     authenticate,
     bootstrap_admin,
 )
@@ -53,6 +61,9 @@ from countersign.config import Settings, get_settings
 from countersign.connectors.mock import MockTicketSystem
 from countersign.connectors.registry import ConfigurationError, Connectors, build_connectors
 from countersign.db import connect
+from countersign.db.connection import transaction
+from countersign.db.errors import DataError, SchemaTooNewError
+from countersign.db.models import IssuedKey, Principal
 from countersign.extraction.heuristic import HeuristicExtractor
 from countersign.extraction.pipeline import build_extractor
 from countersign.logs import configure_logging
@@ -60,6 +71,10 @@ from countersign.logs import configure_logging
 # Loopback only, and not configurable: see ``web`` above.
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
+
+# A key's prefix as ``principals list`` prints it. Checked before use so a
+# whole key pasted by mistake is refused without being echoed back.
+PREFIX = re.compile(r"[0-9a-f]{8}")
 
 
 def main(
@@ -88,8 +103,37 @@ def main(
     commands.add_parser("demo", help="run the agent once over the synthetic sample emails")
     contract = commands.add_parser("openapi", help="print the REST API's OpenAPI document")
     contract.add_argument("--out", metavar="PATH", help="write it here, as UTF-8, instead")
+    people = commands.add_parser("principals", help="list, add or deactivate principals")
+    people_commands = people.add_subparsers(dest="action", required=True)
+    people_commands.add_parser("list", help="every principal and its keys, by prefix")
+    add = people_commands.add_parser("add", help="add a principal and print its first key")
+    add.add_argument("name")
+    add.add_argument("--role", required=True, choices=[role.value for role in Role])
+    people_commands.add_parser("deactivate", help="stop a principal and its keys").add_argument(
+        "name"
+    )
+    keys = commands.add_parser("keys", help="issue or revoke API keys")
+    key_commands = keys.add_subparsers(dest="action", required=True)
+    key_commands.add_parser("issue", help="issue another key and print it").add_argument("name")
+    key_commands.add_parser("revoke", help="revoke the key with this prefix").add_argument("prefix")
     args = parser.parse_args(argv)
     settings = settings or get_settings()
+    try:
+        return _dispatch(args, settings, sleep, serve)
+    except SchemaTooNewError as exc:
+        # Every command opens the database, so every one can meet this.
+        print(f"error: {exc}; upgrade Countersign to open it", file=sys.stderr)
+        return 2
+
+
+def _dispatch(
+    args: argparse.Namespace,
+    settings: Settings,
+    sleep: Callable[[float], None],
+    serve: Callable[[Any, str, int], None] | None,
+) -> int:
+    if args.command in ("principals", "keys"):
+        return _admin(settings, args)
     if args.command == "init":
         return _init(settings, args.admin_name, args.with_demo_principals)
     if args.command == "mcp":
@@ -108,7 +152,7 @@ def _init(settings: Settings, admin_name: str, demo: bool) -> int:
     try:
         try:
             admin = bootstrap_admin(conn, name=admin_name)
-        except BootstrapRefused as exc:
+        except (BootstrapRefused, DataError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
         print(f"Database ready: {settings.db_path}")
@@ -188,6 +232,116 @@ def _mcp(settings: Settings) -> int:
         return 2
     server.run("stdio")
     return 0
+
+
+def _admin(settings: Settings, args: argparse.Namespace) -> int:
+    """One principal or key command, as the administrator (M10).
+
+    Exit 1 when the change is refused, 2 when the key or the setup is wrong.
+    The permission check is the operation's, not this function's.
+    """
+    configure_logging(settings.log_level, secrets=settings.secret_values())
+    if not settings.admin_api_key:
+        print("error: set COUNTERSIGN_ADMIN_API_KEY to an administrator's key", file=sys.stderr)
+        return 2
+    command = ADMIN_COMMANDS[(args.command, args.action)]
+    conn = connect(settings.db_path)
+    try:
+        try:
+            me = authenticate(conn, settings.admin_api_key)
+            return command(conn, me, args)
+        except AuthenticationError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        except PermissionDenied as exc:
+            print(f"error: {exc}; use an administrator's key", file=sys.stderr)
+            return 2
+        except DataError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    finally:
+        conn.close()
+
+
+def _list_principals(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    listing = ops.view_principals(conn, me)
+    width = max((len(entry.principal.name) for entry in listing), default=0)
+    for entry in listing:
+        print(_principal_line(entry, width))
+        for key in entry.keys:
+            line = f"  key {key.prefix}  issued {_when(key.created_at)}"
+            if key.revoked_at:
+                line += f"  revoked {_when(key.revoked_at)}"
+            print(line)
+    return 0
+
+
+def _principal_line(entry: PrincipalKeys, width: int) -> str:
+    p = entry.principal
+    state = "active" if p.active else "deactivated"
+    return f"{p.name.ljust(width)}  {p.role.ljust(8)}  {state}"
+
+
+def _add_principal(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    # One transaction, so a principal is never left without its first key.
+    with transaction(conn):
+        principal = ops.create_principal(conn, me, name=args.name, role=Role(args.role))
+        issued = ops.issue_key(conn, me, principal.id)
+    _print_key(issued)
+    return 0
+
+
+def _deactivate_principal(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    target = ops.find_principal(conn, me, args.name)
+    if not target.active:
+        print(f"error: {target.name} is already deactivated", file=sys.stderr)
+        return 1
+    ops.deactivate_principal(conn, me, target.id, expected_version=target.version)
+    print(f"Deactivated {target.name}. Its keys no longer work.")
+    return 0
+
+
+def _issue_key(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    target = ops.find_principal(conn, me, args.name)
+    _print_key(ops.issue_key(conn, me, target.id))
+    return 0
+
+
+def _revoke_key(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    if PREFIX.fullmatch(args.prefix) is None:
+        # Not echoed: it may be a whole key, pasted in the wrong place.
+        print(
+            "error: give the key's 8-character prefix, as `principals list` shows it;"
+            " never put a key on the command line",
+            file=sys.stderr,
+        )
+        return 1
+    key = ops.find_api_key(conn, me, args.prefix)
+    if key.revoked_at:
+        print(f"error: key {key.prefix} is already revoked", file=sys.stderr)
+        return 1
+    ops.revoke_key(conn, me, key.id, expected_version=key.version)
+    print(f"Revoked key {key.prefix}. It no longer works.")
+    return 0
+
+
+def _print_key(issued: IssuedKey) -> None:
+    print("Keys are shown once. Store them now.")
+    print(f"{issued.principal.name} ({issued.principal.role}): {issued.raw_key}")
+
+
+def _when(stamp: str) -> str:
+    """A stored UTC timestamp as ``2026-12-14 09:12 UTC``."""
+    return datetime.fromisoformat(stamp).astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+ADMIN_COMMANDS: dict[tuple[str, str], Callable[[Any, Principal, argparse.Namespace], int]] = {
+    ("principals", "list"): _list_principals,
+    ("principals", "add"): _add_principal,
+    ("principals", "deactivate"): _deactivate_principal,
+    ("keys", "issue"): _issue_key,
+    ("keys", "revoke"): _revoke_key,
+}
 
 
 def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) -> int:

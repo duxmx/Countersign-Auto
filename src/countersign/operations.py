@@ -476,15 +476,53 @@ def issue_key(conn: sqlite3.Connection, principal: Principal, principal_id: int)
 def revoke_key(
     conn: sqlite3.Connection, principal: Principal, key_id: int, *, expected_version: int
 ) -> ApiKey:
-    return _principals.revoke_key(
-        conn, key_id, expected_version=expected_version, actor=principal.name
-    )
+    """Revoke a key, unless it is the acting principal's last working one
+    (ADR-0017). The check and the revocation share one transaction, so two
+    revocations at once cannot both see a second key that one of them is
+    about to revoke."""
+    with _transaction(conn):
+        key = _principals.get_api_key(conn, key_id)
+        if (
+            key.principal_id == principal.id
+            and key.revoked_at is None
+            and _principals.live_key_count(conn, principal.id) == 1
+        ):
+            raise _principals.LockoutRefused(
+                f"key {key.prefix} is {principal.name}'s last working key; issue another"
+                " before revoking it"
+            )
+        return _principals.revoke_key(
+            conn, key_id, expected_version=expected_version, actor=principal.name
+        )
 
 
 @requires(Permission.PRINCIPAL_MANAGE)
 def deactivate_principal(
     conn: sqlite3.Connection, principal: Principal, principal_id: int, *, expected_version: int
 ) -> Principal:
+    """Deactivate a principal other than the one acting (ADR-0017)."""
+    if principal_id == principal.id:
+        raise _principals.LockoutRefused(
+            f"{principal.name} cannot deactivate itself; another administrator has to"
+        )
     return _principals.deactivate_principal(
         conn, principal_id, expected_version=expected_version, actor=principal.name
     )
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def view_principals(
+    conn: sqlite3.Connection, principal: Principal
+) -> list[_principals.PrincipalKeys]:
+    """Every principal with its keys, by prefix; never a hash or a raw key."""
+    return _principals.list_principals_with_keys(conn)
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def find_principal(conn: sqlite3.Connection, principal: Principal, name: str) -> Principal:
+    return _principals.get_principal_by_name(conn, name)
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def find_api_key(conn: sqlite3.Connection, principal: Principal, prefix: str) -> ApiKey:
+    return _principals.get_api_key_by_prefix(conn, prefix)

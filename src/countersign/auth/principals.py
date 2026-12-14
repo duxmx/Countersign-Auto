@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import hmac
 import logging
+import re
 import sqlite3
+from dataclasses import dataclass
 from typing import NoReturn
 
 from countersign.auth.keys import generate_key, hash_key, parse_prefix
@@ -23,8 +25,32 @@ from countersign.db.models import ApiKey, IssuedKey, Principal
 log = logging.getLogger(__name__)
 
 
+# Letters, digits, '.', '_' and '-', starting with a letter or digit (M10-REQ-03b).
+# A name is printed in the dashboard and the audit log, so it must not be
+# able to carry spaces, quotes or look-alike punctuation that would let it
+# pass for another principal.
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
 class BootstrapRefused(DataError):
     """Bootstrap was attempted while principals already exist."""
+
+
+class PrincipalNameRefused(DataError):
+    """The name breaks the name rule, or another principal has it."""
+
+
+class LockoutRefused(DataError):
+    """The change would take the acting principal's own access away
+    (ADR-0017): deactivating itself, or revoking its last working key."""
+
+
+@dataclass(frozen=True)
+class PrincipalKeys:
+    """A principal and every key it has held, oldest first."""
+
+    principal: Principal
+    keys: tuple[ApiKey, ...]
 
 
 class AuthenticationError(Exception):
@@ -98,11 +124,54 @@ def get_api_key(conn: sqlite3.Connection, key_id: int) -> ApiKey:
     return ApiKey.from_row(row)
 
 
+def get_principal_by_name(conn: sqlite3.Connection, name: str) -> Principal:
+    row = conn.execute("SELECT * FROM principals WHERE name = ?", (name,)).fetchone()
+    if row is None:
+        raise NotFoundError("principal", name)
+    return Principal.from_row(row)
+
+
+def get_api_key_by_prefix(conn: sqlite3.Connection, prefix: str) -> ApiKey:
+    row = conn.execute("SELECT * FROM api_keys WHERE prefix = ?", (prefix,)).fetchone()
+    if row is None:
+        raise NotFoundError("api_key", prefix)
+    return ApiKey.from_row(row)
+
+
+def list_principals_with_keys(conn: sqlite3.Connection) -> list[PrincipalKeys]:
+    """Every principal, oldest first, each with its keys, oldest first."""
+    keys: dict[int, list[ApiKey]] = {}
+    for row in conn.execute("SELECT * FROM api_keys ORDER BY id"):
+        key = ApiKey.from_row(row)
+        keys.setdefault(key.principal_id, []).append(key)
+    return [
+        PrincipalKeys(principal=p, keys=tuple(keys.get(p.id, ())))
+        for p in (
+            Principal.from_row(r) for r in conn.execute("SELECT * FROM principals ORDER BY id")
+        )
+    ]
+
+
+def live_key_count(conn: sqlite3.Connection, principal_id: int) -> int:
+    """How many of the principal's keys are not revoked."""
+    return conn.execute(
+        "SELECT count(*) FROM api_keys WHERE principal_id = ? AND revoked_at IS NULL",
+        (principal_id,),
+    ).fetchone()[0]
+
+
 def create_principal(conn: sqlite3.Connection, *, name: str, role: Role, actor: str) -> Principal:
     """Add a principal. Its name and role are fixed for life."""
+    if not isinstance(name, str) or NAME.fullmatch(name) is None:
+        raise PrincipalNameRefused(
+            f"{name!r} is not a valid name: use 1 to 64 letters, digits, '.', '_' or '-',"
+            " starting with a letter or digit"
+        )
     role = Role(role)
     now = utc_now()
     with transaction(conn):
+        if conn.execute("SELECT 1 FROM principals WHERE name = ?", (name,)).fetchone():
+            raise PrincipalNameRefused(f"a principal named {name} already exists")
         row = conn.execute(
             "INSERT INTO principals (name, role, created_at, updated_at)"
             " VALUES (?, ?, ?, ?) RETURNING *",

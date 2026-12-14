@@ -3,7 +3,8 @@
 How to install, configure, run, back up and upgrade Countersign on one
 machine. The commands here were run on a fresh clone on Windows with
 Python 3.11 before this guide was committed, except the macOS and Linux
-install line and `git pull`.
+install line and `git pull`. The `principals` and `keys` commands were
+added later and run against a scratch database.
 
 ## What this supports
 
@@ -60,6 +61,7 @@ Everything is read from environment variables. Every one is optional.
 | `COUNTERSIGN_LOG_LEVEL` | `INFO` | log level for every command |
 | `COUNTERSIGN_AGENT_API_KEY` | none | the key `agent` and `demo` run under; needed for both |
 | `COUNTERSIGN_ASSISTANT_API_KEY` | none | the key `mcp` serves a model under; needed for `mcp` |
+| `COUNTERSIGN_ADMIN_API_KEY` | none | the key `principals` and `keys` run under; needed for both |
 | `ANTHROPIC_API_KEY` | none | switches extraction from rules to Claude, with rules as the fallback |
 | `COUNTERSIGN_LLM_MODEL` | `claude-opus-5-5` | the Claude model for extraction |
 | `SERVICENOW_INSTANCE_URL`, `SERVICENOW_USERNAME`, `SERVICENOW_PASSWORD` | none | all three switch tickets from the mock to ServiceNow |
@@ -96,13 +98,54 @@ Only a hash of each key is stored, so a lost key cannot be shown again.
 Store them in a password manager as they are printed. `init` refuses to run
 on a database that already has principals.
 
-**Known gap: there is no command yet to add a principal, issue a new key,
-revoke a key or deactivate a principal after `init`.** The operations exist
-and are tested (`create_principal`, `issue_key`, `revoke_key` and
-`deactivate_principal` in `operations.py`, admin only), but nothing on the
-command line or the dashboard calls them. Until there is, `init
---with-demo-principals` is the only way to get the four working principals,
-and replacing a leaked key means starting a new database.
+`init` with `--with-demo-principals` is a quick start. Without it, `init`
+creates only the administrator, and you add the rest yourself (below).
+
+## Manage principals and keys
+
+An administrator manages principals and keys from the command line, with
+its key in `COUNTERSIGN_ADMIN_API_KEY`. It is read from the environment,
+never from an argument, which would leave it in shell history.
+
+```bash
+export COUNTERSIGN_ADMIN_API_KEY=<the admin key>
+python -m countersign principals list
+python -m countersign principals add jo.rivera --role reviewer   # prints its first key once
+python -m countersign keys issue reviewer                        # another key; the old one still works
+python -m countersign keys revoke 10bc8ea5                       # by prefix; it stops working at once
+python -m countersign principals deactivate auditor              # every key of auditor stops working
+```
+
+`principals list` shows each principal's role and state, and each key by
+its prefix, never the key:
+
+```
+reviewer   reviewer  active
+  key 10bc8ea5  issued 2026-12-14 07:55 UTC  revoked 2026-12-14 07:55 UTC
+  key 00d12e9d  issued 2026-12-14 07:55 UTC
+auditor    auditor   deactivated
+  key da7c13b4  issued 2026-12-14 07:55 UTC
+```
+
+- **Names** are 1 to 64 letters, digits, `.`, `_` or `-`, starting with a
+  letter or digit. A principal's name and role never change; for a new
+  role, add a new principal.
+- **Rotating a key**: `keys issue`, put the new key in place, then `keys
+  revoke` the old prefix.
+- **A leaked key**: revoke it at once with `keys revoke`. If it was the
+  only key of that principal, issue a new one first if the principal still
+  needs to work. Revoked keys stop working on their next use, on the
+  dashboard, the REST API, the MCP server and the agent.
+- **Nobody can lock themselves out** (ADR-0017): no principal can
+  deactivate itself or revoke its own last working key, so an
+  administrator always keeps a way in. Removing an administrator takes
+  another administrator.
+- Every change is in the audit log under the administrator's name.
+- Exit codes: 0 done, 1 refused (with the reason on stderr), 2 a missing
+  or wrong key.
+
+An administrator can issue a key for a reviewer and use it. That is
+recorded, not prevented (ADR-0010).
 
 ## Run
 
@@ -138,7 +181,7 @@ demo` runs the agent once over twelve synthetic emails and fills the queue.
 ## Logs and monitoring
 
 - **Logs** are JSON lines on stderr, one object per event. Every secret
-  that is set (the two Countersign keys, the Anthropic key, the ServiceNow
+  that is set (the three Countersign keys, the Anthropic key, the ServiceNow
   password and the Graph client secret) is stripped from any line it
   appears in (`test_no_credential_reaches_the_log`).
 - **Health**: `GET http://127.0.0.1:8000/api/v1/health` answers
@@ -187,5 +230,7 @@ restoring the backup taken before the upgrade.
 - [ ] The machine's firewall leaves the dashboard port closed to the
       network, as the code already only listens on `127.0.0.1`.
 - [ ] Each live connector tried against a test system first.
+- [ ] Principals from `--with-demo-principals` that nobody uses deactivated
+      with `principals deactivate`.
 - [ ] A backup taken and restored once, to prove it works.
 - [ ] Someone named to watch for `unknown` outcomes and settle them.
