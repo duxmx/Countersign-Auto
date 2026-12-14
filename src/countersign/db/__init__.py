@@ -25,6 +25,7 @@ from countersign.db.errors import (
     ConflictError,
     DataError,
     NotFoundError,
+    RequestClosedError,
     SchemaTooNewError,
     SelfApprovalError,
 )
@@ -55,6 +56,7 @@ __all__ = [
     "Outcome",
     "Principal",
     "ProposedAction",
+    "RequestClosedError",
     "RequestStatus",
     "SchemaTooNewError",
     "SelfApprovalError",

@@ -7,6 +7,8 @@ from countersign.db import (
     ConflictError,
     NotFoundError,
     Outcome,
+    RequestClosedError,
+    RequestStatus,
     SelfApprovalError,
     claim_action,
     decide_action,
@@ -15,6 +17,7 @@ from countersign.db import (
     ingest_request,
     list_audit,
     propose_action,
+    set_request_status,
 )
 from countersign.db import actions as actions_module
 
@@ -244,3 +247,21 @@ def test_failed_audit_write_rolls_back_the_decision(db, action, monkeypatch):
             db, action.id, expected_version=1, decision=ActionStatus.APPROVED, decided_by="r"
         )
     assert get_action(db, action.id).status is ActionStatus.PENDING
+
+
+def test_nothing_can_be_proposed_for_a_closed_request(db, request_id):
+    """An approved action runs whatever its request's status, so a proposal
+    on a closed request could still be sent about a closed case.
+
+    Covers: M11-REQ-04a"""
+    for status, version in ((RequestStatus.IN_REVIEW, 1), (RequestStatus.CLOSED, 2)):
+        set_request_status(db, request_id, expected_version=version, status=status, actor="agent")
+    with pytest.raises(RequestClosedError):
+        propose_action(
+            db,
+            request_id=request_id,
+            kind="create_ticket",
+            payload={"summary": "Assess Acme Labs"},
+            proposed_by="agent",
+        )
+    assert db.execute("SELECT count(*) FROM proposed_actions").fetchone()[0] == 0
