@@ -94,6 +94,9 @@ class TicketDraft(_Model):
     summary: str = Field(min_length=1, max_length=160)
     description: str
     priority: TicketPriority = TicketPriority.MEDIUM
+    requester_email: str | None = Field(default=None, max_length=254)
+    """Who asked, for a ticket system that records a caller. A hint, not a
+    promise: the system may not know the address."""
 
 
 class Ticket(_Model):

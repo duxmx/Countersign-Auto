@@ -297,3 +297,19 @@ def test_a_refused_resolve_shows_the_reason_and_suggests_resolving_by_hand(tmp_p
     assert code == 1
     assert "The following fields are mandatory: Resolution code" in out
     assert "run with --resolve-by-hand" in out
+
+
+class SetsNoCaller(FakeServiceNow):
+    """Drops ``caller_id``, as an instance would for a user it cannot see."""
+
+    def _create(self, request, query):
+        response = super()._create(request, query)
+        for record in self.records.values():
+            record.pop("caller_id", None)
+        return response
+
+
+def test_an_incident_filed_without_a_caller_fails_the_check(tmp_path):
+    code, out = run(env_file(tmp_path), emulator(SetsNoCaller()))
+    assert code == 1
+    assert "FAIL  connector: no caller was set" in out

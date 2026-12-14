@@ -84,10 +84,18 @@ gained `--resolve-by-hand`, which waits for a person to resolve each
 incident, instead of the integration user being given more rights than
 Countersign needs.
 
-**Incidents filed through the API have no caller.** To resolve one in the
+**Incidents filed through the API had no caller.** To resolve one in the
 ServiceNow form, the person had to set the Caller field first, which the
-form makes mandatory. The connector does not set it. Recorded as a known
-gap in `docs/connectors.md`.
+form makes mandatory. Fixed after the run: the connector now sets the
+requester as caller when ServiceNow knows exactly one active user with
+their address, and the integration user otherwise. That fix has been
+tested against the emulator only, not yet on the instance.
+
+**A high-tier review became a Priority 1 incident.** Countersign files a
+high-tier vendor as urgency 1 and impact 1, which this instance turned into
+Priority 1 - Critical and a one-hour resolution SLA. A low-tier one
+(urgency 3, impact 3) became Priority 4. Whether a vendor review should
+ever be filed at the priority of an outage is an open question.
 
 **The ticket key repeats across databases.** Found while writing the
 script, before the run, and recorded in ADR-0011: the key is

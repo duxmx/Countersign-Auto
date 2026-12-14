@@ -246,6 +246,18 @@ def test_an_approved_ticket_is_filed_and_its_number_kept(db, agent, reviewer, pl
     assert record["description"] == approved.payload["description"]
 
 
+def test_the_requester_is_the_filed_incidents_caller(db, agent, reviewer, planned):
+    """Covers: M6-REQ-04b, M5-REQ-06a"""
+    _, ticket = planned
+    approved = approve(db, reviewer, ticket)
+    fake = FakeServiceNow()
+    scientist = fake.add_user("scientist", email="scientist@corp.example")
+    connectors = Connectors(mailbox=Recording(), tickets=servicenow(fake))
+    ops.execute(db, agent, ticket.id, expected_version=approved.version, connectors=connectors)
+    (record,) = fake.records.values()
+    assert record["caller_id"] == scientist
+
+
 def test_a_released_ticket_is_not_filed_twice(db, agent, reviewer, planned):
     """ServiceNow filed the ticket, then the answer and every lookup failed:
     the action is released, and the next run finds the ticket by its key.
@@ -256,6 +268,7 @@ def test_a_released_ticket_is_not_filed_twice(db, agent, reviewer, planned):
     approved = approve(db, reviewer, ticket)
     fake = FakeServiceNow()
     fake.failures.add(None, method="GET")  # the lookup before filing gets through
+    fake.failures.add(None, method="GET")  # and so does the caller's
     fake.failures.add(504, method="POST", after_acting=True)
     fake.failures.add(httpx2.ConnectError, method="GET", times=4)
     connectors = Connectors(mailbox=Recording(), tickets=servicenow(fake))

@@ -43,6 +43,8 @@ class CreateTicketPayload(_Payload):
     summary: str = Field(min_length=1, max_length=160)
     description: str
     priority: TicketPriority
+    # Optional, so a proposal stored before it existed still parses.
+    requester: str | None = Field(default=None, max_length=254)
 
     def to_draft(self, action_id: int) -> TicketDraft:
         """The ticket to file. The idempotency key comes from the action, so a
@@ -52,6 +54,7 @@ class CreateTicketPayload(_Payload):
             summary=self.summary,
             description=self.description,
             priority=self.priority,
+            requester_email=self.requester,
         )
 
 

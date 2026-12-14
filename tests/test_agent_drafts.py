@@ -117,6 +117,23 @@ def test_a_ticket_key_comes_from_its_action():
     assert payload.to_draft(42).idempotency_key == "countersign-action-42"
 
 
+def test_the_ticket_names_its_requester_for_the_caller(request_row):
+    """Covers: M6-REQ-01a"""
+    payload = draft_ticket(request_row, KNOWN, record_for(KNOWN))
+    assert payload.requester == "scientist@corp.example"
+    assert payload.to_draft(1).requester_email == "scientist@corp.example"
+
+
+def test_a_ticket_proposed_before_the_requester_was_kept_still_parses():
+    """Proposals already in the database have no requester.
+
+    Covers: M6-REQ-02a
+    """
+    parsed = parse_payload(ActionKind.CREATE_TICKET, GOOD[ActionKind.CREATE_TICKET])
+    assert parsed.requester is None
+    assert parsed.to_draft(1).requester_email is None
+
+
 # The email --------------------------------------------------------------------
 
 

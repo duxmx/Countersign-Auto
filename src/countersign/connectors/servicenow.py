@@ -9,11 +9,14 @@ create, the key lookup and reading state held. The failure paths (retries,
 an unknown outcome and the lookup after it) have run only against the
 emulator.
 
-Known gap: the caller is not set, and ServiceNow's incident form needs one
-before a person can resolve the ticket.
-
 Calls used:
 
+* ``GET /api/now/table/sys_user`` to find the incident's caller: the active
+  user with the requester's email if there is exactly one, otherwise the
+  integration user itself. The live run found that ServiceNow's incident
+  form will not resolve an incident without a caller, so one filed without
+  could not be finished by hand until a person set it. Added after that
+  run, so tested against the emulator only; incident table only.
 * ``POST /api/now/table/{table}`` to create, with ``correlation_id`` set to
   the draft's idempotency key.
 * ``GET /api/now/table/{table}?sysparm_query=correlation_id=<key>`` to find a
@@ -27,6 +30,7 @@ with a vendor-risk or request table sets ``COUNTERSIGN_SERVICENOW_TABLE``.
 from __future__ import annotations
 
 import logging
+import re
 from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -57,6 +61,12 @@ LEVELS: dict[TicketPriority, str] = {
 }
 
 FIELDS = "sys_id,number,state,correlation_id"
+USERS_PATH = "/api/now/table/sys_user"
+# Only values that cannot add a condition to an encoded query (``^`` starts
+# one, ``=`` and spaces change one) are searched for; anything else is not
+# looked up, and the integration user stands in.
+SEARCHABLE_EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+")
+SEARCHABLE_NAME = re.compile(r"[A-Za-z0-9._@-]+")
 # Raw values, and references as bare sys_ids rather than links.
 READ_PARAMS = {"sysparm_fields": FIELDS, "sysparm_exclude_reference_link": "true"}
 
@@ -78,12 +88,28 @@ class _Many(BaseModel):
     result: list[_Record]
 
 
+class _User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    sys_id: str = Field(min_length=1)
+
+
+class _Users(BaseModel):
+    result: list[_User]
+
+
 class ServiceNowTicketSystem:
     service = SERVICE
 
-    def __init__(self, http: HttpService, *, table: str = "incident") -> None:
+    def __init__(
+        self, http: HttpService, *, table: str = "incident", username: str | None = None
+    ) -> None:
         self._http = http
         self._path = f"/api/now/table/{quote(table, safe='')}"
+        # ``caller_id`` is an incident field; another table may not have it.
+        self._sets_caller = table == "incident"
+        self._username = username
+        self._own_id: str | None = None
 
     def create_ticket(self, draft: TicketDraft) -> Ticket:
         """Return the ticket already filed under the draft's key, or file one.
@@ -125,23 +151,54 @@ class ServiceNowTicketSystem:
 
     def _create(self, draft: TicketDraft) -> Ticket:
         level = LEVELS[draft.priority]
+        fields = {
+            "short_description": draft.summary,
+            "description": draft.description,
+            "urgency": level,
+            "impact": level,
+            "correlation_id": draft.idempotency_key,
+            "correlation_display": "countersign",
+        }
+        caller = self._caller(draft.requester_email) if self._sets_caller else None
+        if caller is not None:
+            fields["caller_id"] = caller
         response = self._http.call(
             "create_ticket",
             "POST",
             self._path,
             changes_state=True,
             params=READ_PARAMS,
-            json={
-                "short_description": draft.summary,
-                "description": draft.description,
-                "urgency": level,
-                "impact": level,
-                "correlation_id": draft.idempotency_key,
-                "correlation_display": "countersign",
-            },
+            json=fields,
         )
         body = self._http.json(response, "create_ticket")
         return _ticket(self._http.parse(_One, body, "create_ticket").result)
+
+    def _caller(self, email: str | None) -> str | None:
+        """The sys_id to file as caller: the requester when exactly one active
+        user has their address, else the integration user, else none."""
+        if email and SEARCHABLE_EMAIL.fullmatch(email):
+            found = self._users(f"email={email}^active=true")
+            if len(found) == 1:
+                return found[0]
+        if self._own_id is None and self._username:
+            if SEARCHABLE_NAME.fullmatch(self._username):
+                found = self._users(f"user_name={self._username}")
+                self._own_id = found[0] if len(found) == 1 else ""
+            else:
+                self._own_id = ""
+        return self._own_id or None
+
+    def _users(self, query: str) -> list[str]:
+        # Two at most: enough to tell one match from several.
+        response = self._http.call(
+            "find_caller",
+            "GET",
+            USERS_PATH,
+            changes_state=False,
+            params={"sysparm_query": query, "sysparm_fields": "sys_id", "sysparm_limit": "2"},
+        )
+        found = self._http.parse(_Users, self._http.json(response, "find_caller"), "find_caller")
+        return [user.sys_id for user in found.result]
 
     def _find(self, key: str) -> Ticket | None:
         # The key's characters are limited by TicketDraft, so it cannot add
