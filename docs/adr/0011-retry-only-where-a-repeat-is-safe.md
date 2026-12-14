@@ -60,5 +60,12 @@ instead of quietly getting the read rule.
 - The ServiceNow lookup after an unknown outcome assumes a ticket the
   instance created is visible to the next read. That holds for a single
   instance database; it has not been tested against a live instance.
+- The ticket key is `countersign-action-<id>`, unique only within one
+  database. Two Countersign databases filing into one instance, or a
+  database recreated with `init`, would reuse keys, and the lookup would
+  return the other database's ticket instead of filing a new one. Found
+  while writing the ServiceNow live check, which works around it by
+  checking for the key before filing and renaming it after; a fix would put
+  a per-database identifier in the key.
 - The Anthropic SDK retries its own calls and is not wrapped. Extraction
   changes nothing outside the system, so a repeat is safe there anyway.

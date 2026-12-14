@@ -5,7 +5,8 @@ this code against ``tests/fakes/servicenow.py``, an in-memory emulator
 written from ServiceNow's public Table API documentation. A misreading of
 that documentation would pass both, so treat this connector as unproven
 until it has been run against a real instance; a free developer instance
-would do.
+would do, and ``scripts/servicenow_live_check.py`` runs that check in one
+command.
 
 Calls used:
 

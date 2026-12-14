@@ -44,6 +44,7 @@ or an interview must be true of the code.
 | How a milestone is worked | `specs/README.md` |
 | Code | `src/countersign/` |
 | Tests | `tests/` |
+| Manual checks against live systems | `scripts/` |
 
 ## 3. Invariants
 
