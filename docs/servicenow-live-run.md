@@ -1,0 +1,110 @@
+# ServiceNow connector: a live run
+
+On 14 December 2026 the ServiceNow connector was run, once and by hand,
+against a real ServiceNow instance: a free personal developer instance on
+the Brazil release. Until then it had only met an in-memory emulator written
+from the same public documentation as the connector, which cannot catch a
+misreading the two share.
+
+This page records what was run, what held, what did not, and what it found.
+It is evidence from one run on one instance, not a test that runs in CI.
+
+## How it was run
+
+```bash
+.venv/Scripts/python scripts/servicenow_live_check.py --resolve-by-hand
+```
+
+`scripts/servicenow_live_check.py` reads the instance URL, username and
+password from a file outside the repository and never prints them. It
+masks the instance number in its output and scrubs the password from every
+line. The data was synthetic: an incident with a made-up summary, and a
+scratch database seeded from the demo's first sample email, deleted after
+the run.
+
+The connector ran as a dedicated integration user,
+`countersign.integration`, with the `itil` role and no administrator
+rights.
+
+## Result
+
+Every check held. The output, as printed (the instance number is masked by
+the script):
+
+```text
+Countersign ServiceNow live check, run 20261214T144901Z-c7b111
+ok    sign-in: devxxxxxx.service-now.com answered the Table API
+ok    file: INC0010003 filed, read as new
+ok    fields: all 6 fields kept; priority set by the instance: 4
+ok    idempotency: filing again returned INC0010003; one incident carries the key
+todo  resolve INC0010003 in ServiceNow now (State: Resolved, any resolution code and notes); waiting up to 15 minutes
+ok    read state: INC0010003 finished; the connector read resolved
+ok    plan: request 1 planned; ticket proposal 2 pending
+ok    execute: approved by the reviewer, filed by the agent as INC0010004
+todo  resolve INC0010004 in ServiceNow now (State: Resolved, any resolution code and notes); waiting up to 15 minutes
+ok    track: INC0010004 resolved in ServiceNow; the agent closed request 1 (audit: ticket INC0010004, resolved)
+ok    tidy: INC0010004 no longer carries countersign-action-2, so the next run can file afresh
+ok    wrong password: refused with HTTP 401 (servicenow check_sign_in: HTTP 401: User is not authenticated: Required to provide Auth information)
+Every check held.
+```
+
+What that confirms against a real instance:
+
+| Behaviour | Result |
+|---|---|
+| Basic authentication to the Table API | works, once the instance allows it for the user (see below) |
+| Create with `short_description`, `description`, `urgency`, `impact`, `correlation_id`, `correlation_display` | every field kept as sent; none silently dropped |
+| Countersign's low priority (urgency 3, impact 3) | the instance set priority 4 |
+| Search by `correlation_id` before filing | a second create with the same key returned the same incident, and only one existed |
+| Reading `state` and mapping it | a resolved incident (state 6) read as resolved |
+| Approval gate to ticket | a reviewer's approval let the agent file the ticket; nothing was filed before it |
+| Tracking | the agent's next run read the resolved ticket and closed the request, with the ticket in the audit entry |
+| A wrong password | refused with 401; the error repeats no password |
+
+## What it found
+
+**Basic authentication was restricted by default.** A new instance refused
+basic authentication for every user, `admin` included, with 401 "User is
+not authenticated", even with the right password. Allowing it took an
+entry for the integration user in Basic Auth Exceptions
+(`sys_user_basic_auth_exception`), made under the elevated `security_admin`
+role, and running that entry's decision, which grants
+`snc_basic_auth_api_access`. `docs/connectors.md` now says so.
+
+**ServiceNow's reason for a refusal was dropped.** A refused write answers
+with the message "Operation Failed" and puts the reason in `detail`. The
+connector kept only the message, which hid why a resolve failed. Fixed in
+the same change: errors now carry both, still capped at 200 characters.
+
+**The integration user cannot set the resolution code.** With only `itil`,
+a write to `close_code` returned 200 and left the field empty, and a data
+policy then refused every resolve as missing it. The connector never
+resolves a ticket, so this did not touch it, but the check script did. It
+gained `--resolve-by-hand`, which waits for a person to resolve each
+incident, instead of the integration user being given more rights than
+Countersign needs.
+
+**Incidents filed through the API have no caller.** To resolve one in the
+ServiceNow form, the person had to set the Caller field first, which the
+form makes mandatory. The connector does not set it. Recorded as a known
+gap in `docs/connectors.md`.
+
+**The ticket key repeats across databases.** Found while writing the
+script, before the run, and recorded in ADR-0011: the key is
+`countersign-action-<id>`, unique only within one database.
+
+## What it does not show
+
+- **Failure paths.** Retries, `Retry-After`, an unknown outcome and the
+  lookup after it, and timeouts were not provoked live. They are tested
+  against the emulator only.
+- **Other releases and tables.** One instance, one release, the `incident`
+  table only.
+- **Mail.** The Microsoft Graph connector has still never run against a
+  live tenant.
+- **Repeatability.** The script runs by hand with credentials; CI runs it
+  against the emulator, which proves the script, not ServiceNow.
+
+Two earlier attempts on the same day filed INC0010001 and INC0010002
+before the resolve problem was understood. They were left open on the
+instance and played no part in the result above.

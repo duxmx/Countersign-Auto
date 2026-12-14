@@ -1,12 +1,16 @@
 """Tickets in ServiceNow, through its Table API (M5-REQ-06a).
 
-**Tested against an emulator, never against a live instance.** The tests run
-this code against ``tests/fakes/servicenow.py``, an in-memory emulator
-written from ServiceNow's public Table API documentation. A misreading of
-that documentation would pass both, so treat this connector as unproven
-until it has been run against a real instance; a free developer instance
-would do, and ``scripts/servicenow_live_check.py`` runs that check in one
-command.
+**Run once against a live instance; tested against an emulator.** The tests
+run this code against ``tests/fakes/servicenow.py``, an in-memory emulator
+written from ServiceNow's public Table API documentation. It was also run
+once, by hand, against a developer instance on the Brazil release with
+``scripts/servicenow_live_check.py`` (``docs/servicenow-live-run.md``):
+create, the key lookup and reading state held. The failure paths (retries,
+an unknown outcome and the lookup after it) have run only against the
+emulator.
+
+Known gap: the caller is not set, and ServiceNow's incident form needs one
+before a person can resolve the ticket.
 
 Calls used:
 

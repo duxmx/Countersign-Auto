@@ -5,13 +5,18 @@ service-management tool. Each has an in-memory mock and a live connector.
 This page says how each is chosen, what the live ones need, and how they
 behave when the other system fails.
 
-**The live connectors have never been run against a live system.** They
-are tested against in-memory emulators (`tests/fakes/`) written from the
-public API documentation. The tests check every request's method, path,
-authentication and body, and drive every failure path, but an emulator
-written from the same documentation shares any misreading of it. Treat the
-live connectors as unproven until they have been run against a real tenant
-or instance.
+The live connectors are tested against in-memory emulators
+(`tests/fakes/`) written from the public API documentation. The tests check
+every request's method, path, authentication and body, and drive every
+failure path, but an emulator written from the same documentation shares
+any misreading of it.
+
+**ServiceNow has been run once against a real instance** (a developer
+instance on the Brazil release, by hand; `docs/servicenow-live-run.md`):
+filing, field storage, the key lookup, reading state and the full approval
+run held. Its failure paths have been run only against the emulator.
+**Microsoft Graph has never been run against a live tenant**; treat it as
+unproven until it has.
 
 ## Choosing mock or live
 
@@ -39,7 +44,20 @@ every test (ADR-0006).
 
 The user needs create and read access on the table. Each ticket carries the
 approving action's key in `correlation_id`, and the connector searches on
-that field, so the user must be able to query it.
+that field, so the user must be able to query it. The `itil` role was
+enough on the instance it was run against.
+
+Some instances refuse basic authentication for every user until it is
+allowed per user: the live run's new developer instance answered 401 "User
+is not authenticated" to correct credentials, `admin` included. To allow
+it, an administrator elevated to `security_admin` adds the integration user
+to Basic Auth Exceptions (`sys_user_basic_auth_exception`) with the decision
+"Maintain current login - Basic Auth API and UI", then runs **Execute
+decision**, which grants `snc_basic_auth_api_access`.
+
+Known gap: the connector does not set the incident's caller. ServiceNow's
+incident form makes Caller mandatory, so a person resolving a ticket
+Countersign filed has to fill it in first.
 
 ### Checking against a real instance
 
@@ -65,13 +83,17 @@ arguments or prints them. It checks, stopping at the first failure:
 4. a wrong password is refused, and the error does not repeat it.
 
 The script resolves incidents itself with `PATCH`, which the connector never
-does, and leaves two resolved incidents marked as synthetic. Recent releases
-need a resolution code to resolve; it sends `Solution provided`, and
-`--close-code` changes it for a release that names them differently.
+does, and leaves two resolved incidents marked as synthetic. A data policy
+needs a resolution code to resolve; it sends `Solution provided`, and
+`--close-code` changes it for a release that names them differently. An
+integration user with only `itil` may not be able to set that code at all:
+on the live run the write returned 200 and left it empty. Then run with
+`--resolve-by-hand`, and the script names each incident and waits up to 15
+minutes for a person to resolve it.
 
-**The script has been run only against the emulator** (its tests are in
-`tests/test_servicenow_live_check.py`). That proves the script, not the
-connector.
+Its tests (`tests/test_servicenow_live_check.py`) run it against the
+emulator, which proves the script, not the connector. It was run once
+against a real instance; `docs/servicenow-live-run.md` has the output.
 
 ## Mail: Microsoft Graph
 

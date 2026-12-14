@@ -235,7 +235,7 @@ again blindly.
 | Part | State |
 |---|---|
 | Database, permissions, policy, agent, dashboard, REST API, MCP server | real, and covered by the test suite |
-| Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; never run against a live tenant or instance |
+| Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; ServiceNow also run once by hand against a developer instance (`docs/servicenow-live-run.md`), Graph never run against a live tenant |
 | Claude extractor | tested with a stubbed client; never run against the live API |
 | A model using the MCP server | run once by hand (`docs/mcp-live-run.md`); no model runs in the tests |
 | Demo data | twelve synthetic emails on the reserved `.example` domain |
