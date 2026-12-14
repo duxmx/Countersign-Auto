@@ -9,7 +9,7 @@ completes it.
 - [x] **M10-T02** Operations: `view_principals`, `find_principal`,
       `find_api_key`, the lockout guards, ADR-0017
       (M10-REQ-05)
-- [ ] **M10-T03** Command line: the admin key setting, `principals list`,
+- [x] **M10-T03** Command line: the admin key setting, `principals list`,
       `add`, `deactivate`, `keys issue`, `revoke`, exit codes, the
       schema-too-new message (M10-REQ-01, M10-REQ-02, M10-REQ-03,
       M10-REQ-04, M10-REQ-06)

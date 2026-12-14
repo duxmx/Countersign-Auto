@@ -39,6 +39,7 @@ CREDENTIAL_ENV_VARS: tuple[str, ...] = (
 SECRET_ENV_VARS: tuple[str, ...] = (
     "COUNTERSIGN_AGENT_API_KEY",
     "COUNTERSIGN_ASSISTANT_API_KEY",
+    "COUNTERSIGN_ADMIN_API_KEY",
 )
 
 DEFAULT_LLM_MODEL = "claude-opus-5-5"
@@ -101,6 +102,11 @@ class Settings:
     assistant_api_key: str | None = field(
         default_factory=lambda: os.getenv("COUNTERSIGN_ASSISTANT_API_KEY") or None, repr=False
     )
+    # The key the principal and key commands act under (M10). Read from the
+    # environment, never an argument, which would leave it in shell history.
+    admin_api_key: str | None = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_ADMIN_API_KEY") or None, repr=False
+    )
 
     def secret_values(self) -> list[str]:
         """The secrets that are set, for ``logs.configure_logging`` to strip
@@ -111,6 +117,7 @@ class Settings:
             self.graph_client_secret,
             self.agent_api_key,
             self.assistant_api_key,
+            self.admin_api_key,
         )
         return [value for value in candidates if value]
 
