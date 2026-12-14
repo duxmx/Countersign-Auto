@@ -15,6 +15,9 @@
   </div>
   {{ tier_block(assessment) }}
 </header>
+{% if message %}
+<p class="notice notice-refused case-message" role="alert">{{ message }}</p>
+{% endif %}
 
 <div class="halves">
   <section class="half half-in" aria-labelledby="in-title">
@@ -39,6 +42,25 @@
     </table>
     {% else %}
     <p class="empty">Nothing has been proposed for this request yet.</p>
+    {% endif %}
+
+    {% if can_close %}
+    {% if blockers %}
+    <p class="notice">To close this request by hand, first decide or settle {% for row in blockers %}<a class="mono" href="/actions/{{ row.action.id }}">{{ row.ref }}</a> ({{ row.status | lower }}){% if not loop.last %}, {% endif %}{% endfor %}. An approved proposal would still be carried out after closing.</p>
+    {% else %}
+    <form class="settle close-request" method="post" action="/requests/{{ vendor_request.id }}/closure">
+      <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+      <input type="hidden" name="version" value="{{ vendor_request.version }}">
+      <h3 class="sub-title">Close this request by hand</h3>
+      <p>For a request its ticket will not close, such as one whose ticket was rejected, a duplicate or one withdrawn. Nothing more can be proposed for it afterwards, and it cannot be reopened.</p>
+      <div class="countersign-note">
+        <label for="close-reason">Reason for the record (required)</label>
+        <input id="close-reason" name="reason" type="text" maxlength="{{ reason_max }}" required autocomplete="off">
+      </div>
+      <button class="primary" type="submit">Close request</button>
+      <p class="countersign-terms">Signs as {{ session.principal.name }} at version {{ vendor_request.version }}. If anyone changes this request first, nothing is closed.</p>
+    </form>
+    {% endif %}
     {% endif %}
 
     <h2 class="half-title">History <span class="half-note">Oldest first, from the audit trail</span></h2>

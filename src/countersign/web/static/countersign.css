@@ -983,6 +983,11 @@ label {
   max-width: 72ch;
 }
 
+/* Closing a request sits under its proposals, apart from the list. */
+.close-request {
+  margin-top: 18px;
+}
+
 .countersign-terms {
   grid-column: 1 / -1;
   font-size: 13.5px;
