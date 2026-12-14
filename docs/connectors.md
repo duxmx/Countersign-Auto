@@ -41,7 +41,37 @@ The user needs create and read access on the table. Each ticket carries the
 approving action's key in `correlation_id`, and the connector searches on
 that field, so the user must be able to query it.
 
-A free ServiceNow developer instance would be enough for a first live check.
+### Checking against a real instance
+
+`scripts/servicenow_live_check.py` runs the connector against a real
+instance, such as a free developer instance, in one command:
+
+```bash
+.venv/Scripts/python scripts/servicenow_live_check.py
+```
+
+It reads the three variables above from `~/.countersign/servicenow.env`, a
+file outside the repository (or `--env-file`), and never takes them as
+arguments or prints them. It checks, stopping at the first failure:
+
+1. the instance answers the Table API with the credentials;
+2. an incident filed under a key unique to the run keeps every field sent
+   (the real API drops a field it does not know, where the emulator refuses
+   it), filing again with the key returns the same incident, and a resolved
+   incident reads as resolved;
+3. on a scratch database of synthetic data, deleted after, the agent plans a
+   request, a reviewer approves the ticket, the agent files it, the script
+   resolves it, and the agent's next run closes the request;
+4. a wrong password is refused, and the error does not repeat it.
+
+The script resolves incidents itself with `PATCH`, which the connector never
+does, and leaves two resolved incidents marked as synthetic. Recent releases
+need a resolution code to resolve; it sends `Solution provided`, and
+`--close-code` changes it for a release that names them differently.
+
+**The script has been run only against the emulator** (its tests are in
+`tests/test_servicenow_live_check.py`). That proves the script, not the
+connector.
 
 ## Mail: Microsoft Graph
 
