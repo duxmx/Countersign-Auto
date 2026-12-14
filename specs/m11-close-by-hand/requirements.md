@@ -1,6 +1,6 @@
 # M11: Closing a request by hand - Requirements
 
-- **Status:** Planned
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-S3, JD-R3, JD-P4
 - **Related ADRs:** ADR-0003, ADR-0004, ADR-0012, ADR-0016, ADR-0018 (new)
 

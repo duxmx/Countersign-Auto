@@ -1,6 +1,6 @@
 # M11: Closing a request by hand - Design
 
-- **Status:** Planned
+- **Status:** Shipped (frozen)
 
 ## Operation
 
