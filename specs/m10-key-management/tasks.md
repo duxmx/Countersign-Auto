@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M10-T01** Data layer: the name rule, a duplicate name refused
+- [x] **M10-T01** Data layer: the name rule, a duplicate name refused
       cleanly, lookups by name and prefix, the principal listing with keys
       (M10-REQ-02, M10-REQ-03b)
 - [ ] **M10-T02** Operations: `view_principals`, `find_principal`,

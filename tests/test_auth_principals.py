@@ -4,12 +4,17 @@ from countersign.auth import Role
 from countersign.auth.keys import generate_key, hash_key, parse_prefix
 from countersign.auth.principals import (
     BootstrapRefused,
+    PrincipalNameRefused,
     bootstrap_admin,
     create_principal,
     deactivate_principal,
     get_api_key,
+    get_api_key_by_prefix,
     get_principal,
+    get_principal_by_name,
     issue_key,
+    list_principals_with_keys,
+    live_key_count,
     revoke_key,
 )
 from countersign.db import ConflictError, DataError, NotFoundError, list_audit
@@ -128,3 +133,74 @@ def test_unknown_role_is_refused_before_the_database(db):
     """Covers: M2-REQ-03c"""
     with pytest.raises(ValueError):
         create_principal(db, name="eve", role="superuser", actor="root")
+
+
+@pytest.mark.parametrize("name", ["a", "reviewer-2", "jo.rivera", "svc_intake", "A1", "x" * 64])
+def test_a_valid_name_is_accepted(db, principals, name):
+    """Covers: M10-REQ-03b"""
+    admin = principals["admin"].principal.name
+    assert create_principal(db, name=name, role=Role.AUDITOR, actor=admin).name == name
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["", " ", "jo rivera", "-lead", ".hidden", "x" * 65, "admin\n", "rëviewer", "a'b", "admin-1 "],
+)
+def test_a_name_that_could_pass_for_another_is_refused(db, principals, name):
+    """A name is printed in the dashboard and the audit log, so spaces,
+    quotes, control and look-alike characters are refused.
+
+    Covers: M10-REQ-03b"""
+    admin = principals["admin"].principal.name
+    before = db.execute("SELECT count(*) FROM principals").fetchone()[0]
+    with pytest.raises(PrincipalNameRefused):
+        create_principal(db, name=name, role=Role.AUDITOR, actor=admin)
+    assert db.execute("SELECT count(*) FROM principals").fetchone()[0] == before
+
+
+def test_bootstrap_applies_the_name_rule(db):
+    """Covers: M10-REQ-03b"""
+    with pytest.raises(PrincipalNameRefused):
+        bootstrap_admin(db, name="root admin")
+    assert db.execute("SELECT count(*) FROM principals").fetchone()[0] == 0
+
+
+def test_a_name_in_use_is_refused_by_name_not_by_a_constraint_error(db, principals):
+    """Covers: M10-REQ-03b"""
+    admin = principals["admin"].principal.name
+    with pytest.raises(PrincipalNameRefused, match="reviewer-1 already exists"):
+        create_principal(db, name="reviewer-1", role=Role.AUDITOR, actor=admin)
+
+
+def test_principals_and_keys_are_found_by_name_and_prefix(db, principals):
+    """Covers: M10-REQ-02a"""
+    reviewer = principals["reviewer"]
+    assert get_principal_by_name(db, "reviewer-1") == reviewer.principal
+    assert get_api_key_by_prefix(db, reviewer.key.prefix) == reviewer.key
+    with pytest.raises(NotFoundError):
+        get_principal_by_name(db, "nobody")
+    with pytest.raises(NotFoundError):
+        get_api_key_by_prefix(db, "00000000")
+
+
+def test_the_listing_has_every_principal_with_every_key(db, principals):
+    """Covers: M10-REQ-02a"""
+    admin = principals["admin"].principal.name
+    reviewer = principals["reviewer"]
+    second = issue_key(db, reviewer.principal.id, actor=admin)
+    revoke_key(db, reviewer.key.id, expected_version=reviewer.key.version, actor=admin)
+    listing = {entry.principal.name: entry for entry in list_principals_with_keys(db)}
+    assert list(listing) == ["admin-1", "agent-1", "reviewer-1", "auditor-1"]
+    keys = listing["reviewer-1"].keys
+    assert [k.prefix for k in keys] == [reviewer.key.prefix, second.key.prefix]
+    assert keys[0].revoked_at is not None and keys[1].revoked_at is None
+
+
+def test_live_keys_are_counted_without_the_revoked_ones(db, principals):
+    """Covers: M10-REQ-05b"""
+    admin = principals["admin"].principal.name
+    reviewer = principals["reviewer"]
+    issue_key(db, reviewer.principal.id, actor=admin)
+    assert live_key_count(db, reviewer.principal.id) == 2
+    revoke_key(db, reviewer.key.id, expected_version=reviewer.key.version, actor=admin)
+    assert live_key_count(db, reviewer.principal.id) == 1
