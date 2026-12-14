@@ -1,6 +1,6 @@
 # M10: Principal and key management - Requirements
 
-- **Status:** Planned
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R5, JD-P4, JD-R6
 - **Related ADRs:** ADR-0001, ADR-0004, ADR-0010, ADR-0017 (new)
 

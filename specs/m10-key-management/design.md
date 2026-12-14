@@ -1,6 +1,6 @@
 # M10: Principal and key management - Design
 
-- **Status:** Planned
+- **Status:** Shipped (frozen)
 
 ## Commands
 
