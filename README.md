@@ -44,6 +44,7 @@ and pushed before it was built, then closed with a results file.
 | `docs/user-guide.md` | reviewers and auditors using the dashboard |
 | `docs/risk-policy.md` | the risk policy, point by point |
 | `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
+| `docs/mcp-live-run.md`, `docs/servicenow-live-run.md` | the runs against live systems, each done once by hand |
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each line of the target role, and the evidence for it |
 
@@ -99,10 +100,12 @@ With no configuration, mail and tickets use in-memory mocks. Setting the
 lists the variables, the permissions each service needs, and how failures
 are handled.
 
-**The live connectors have not been run against a live system.** They are
-tested against in-memory emulators written from the public API
-documentation, which check every request's shape and drive every failure
-path, but cannot catch a misreading the emulator shares.
+The live connectors are tested against in-memory emulators written from the
+public API documentation, which check every request's shape and drive every
+failure path, but cannot catch a misreading the emulator shares.
+**ServiceNow has been run once, by hand, against a developer instance**
+(`docs/servicenow-live-run.md`); its failure paths have not been run live.
+**Microsoft Graph has never been run against a live tenant.**
 
 ### Managing people and keys
 

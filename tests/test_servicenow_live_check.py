@@ -234,3 +234,66 @@ def test_an_error_that_repeats_the_password_fails_the_last_check(tmp_path):
     code, out = run(env_file(tmp_path), emulator(EchoesTheCredentials()))
     assert code == 1
     assert "FAIL  wrong password: the error repeats a password" in out
+
+
+def run_by_hand(path: Path, fake, sleep) -> tuple[int, str]:
+    out = io.StringIO()
+    wiring = check.Wiring(transport=emulator(fake), sleep=sleep, rand=lambda: 1.0)
+    return check.run(path, out, wiring=wiring, by_hand=True), out.getvalue()
+
+
+@pytest.mark.parametrize("state", ["6", "7"], ids=["resolved", "closed"])
+def test_by_hand_the_script_waits_for_a_person_to_finish_each_incident(tmp_path, state):
+    """Covers: M5-REQ-06a, M6-REQ-06a"""
+    fake = FakeServiceNow()
+    waits: list[float] = []
+
+    def person_finishes_open_incidents(seconds: float) -> None:
+        waits.append(seconds)
+        for record in fake.records.values():
+            if record["state"] == "1":
+                fake.set_state(record["sys_id"], state)
+
+    code, out = run_by_hand(env_file(tmp_path), fake, person_finishes_open_incidents)
+    assert code == 0, out
+    assert "todo  resolve INC0010001 in ServiceNow now" in out
+    assert "todo  resolve INC0010002 in ServiceNow now" in out
+    assert "the agent closed request 1" in out
+    assert waits == [10.0, 10.0]
+    # The script itself changed no state: only the person did.
+    assert not [r for r in fake.requests if r.method == "PATCH" and b'"state"' in r.content]
+
+
+def test_by_hand_an_incident_left_open_fails_after_the_wait(tmp_path):
+    waits: list[float] = []
+    code, out = run_by_hand(env_file(tmp_path), FakeServiceNow(), waits.append)
+    assert code == 1
+    assert "FAIL  connector: INC0010001 was not resolved within 15 minutes" in out
+    assert len(waits) == 90
+
+
+class RequiresAResolutionCode(FakeServiceNow):
+    """Refuses to resolve, as a data policy does when the user cannot set
+    the resolution code."""
+
+    def _update(self, request, record, query):
+        if b'"state"' in request.content:
+            return httpx2.Response(
+                403,
+                json={
+                    "error": {
+                        "message": "Operation Failed",
+                        "detail": "Data Policy Exception: \n\tThe following fields are mandatory:"
+                        " Resolution code",
+                    },
+                    "status": "failure",
+                },
+            )
+        return super()._update(request, record, query)
+
+
+def test_a_refused_resolve_shows_the_reason_and_suggests_resolving_by_hand(tmp_path):
+    code, out = run(env_file(tmp_path), emulator(RequiresAResolutionCode()))
+    assert code == 1
+    assert "The following fields are mandatory: Resolution code" in out
+    assert "run with --resolve-by-hand" in out

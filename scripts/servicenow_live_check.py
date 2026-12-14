@@ -37,9 +37,16 @@ What it checks, in order, stopping at the first stage that fails:
    repeat it. Run last, so an account lockout cannot affect the rest.
 
 The script resolves incidents itself with ``PATCH`` (``state`` 6 with a
-close code and notes, which recent releases require), a call the connector
-does not make. It leaves two resolved incidents behind, both marked as
-synthetic in their short description.
+resolution code and notes, which a data policy requires), a call the
+connector does not make. An integration user with only ``itil`` may be
+unable to set the resolution code: one developer instance accepted the
+write with HTTP 200 and kept the field empty. Rather than give that user
+more rights than Countersign needs, run with ``--resolve-by-hand``: the
+script names each incident and waits until a person resolves it in
+ServiceNow, which is also how a ticket is finished in real use.
+
+It leaves two resolved incidents behind, both marked as synthetic in their
+short description.
 
 Action ids in the scratch database start at 1 on every run, so the full-run
 ticket's key (``countersign-action-<id>``) is the same each time. Before
@@ -96,6 +103,8 @@ DEFAULT_ENV_FILE = Path.home() / ".countersign" / "servicenow.env"
 REQUIRED = ("SERVICENOW_INSTANCE_URL", "SERVICENOW_USERNAME", "SERVICENOW_PASSWORD")
 TABLE_PATH = "/api/now/table/incident"
 RESOLVED = "6"
+# Resolved or closed: what a person finishing a ticket by hand may choose.
+FINISHED_STATES = frozenset({"6", "7"})
 DEFAULT_CLOSE_CODE = "Solution provided"
 # Fields read back after filing, to see what the instance kept.
 STORED_FIELDS = (
@@ -279,16 +288,48 @@ class Wiring:
         return built.tickets
 
 
-def resolve(instance: Instance, sys_id: str, close_code: str, operation: str) -> None:
-    instance.update(
-        sys_id,
-        {
-            "state": RESOLVED,
-            "close_code": close_code,
-            "close_notes": "Resolved by the Countersign live check. Synthetic data.",
-        },
-        operation,
-    )
+Resolve = Callable[[str, str, str], None]
+"""Finish an incident: ``(sys_id, number, operation)``."""
+
+
+@dataclass
+class ResolveByApi:
+    instance: Instance
+    close_code: str
+
+    def __call__(self, sys_id: str, number: str, operation: str) -> None:
+        self.instance.update(
+            sys_id,
+            {
+                "state": RESOLVED,
+                "close_code": self.close_code,
+                "close_notes": "Resolved by the Countersign live check. Synthetic data.",
+            },
+            operation,
+        )
+
+
+@dataclass
+class ResolveByHand:
+    """Ask a person to resolve the incident, and wait until they have."""
+
+    instance: Instance
+    report: Report
+    sleep: Callable[[float], None]
+    poll_seconds: float = 10.0
+    wait_seconds: float = 900.0
+
+    def __call__(self, sys_id: str, number: str, operation: str) -> None:
+        minutes = round(self.wait_seconds / 60)
+        self.report.line(
+            f"todo  resolve {number} in ServiceNow now (State: Resolved, any resolution code"
+            f" and notes); waiting up to {minutes} minutes"
+        )
+        for _ in range(int(self.wait_seconds // self.poll_seconds)):
+            self.sleep(self.poll_seconds)
+            if self.instance.stored(sys_id).get("state") in FINISHED_STATES:
+                return
+        raise CheckFailed(f"{number} was not resolved within {minutes} minutes")
 
 
 def check_sign_in(report: Report, instance: Instance, creds: Credentials) -> None:
@@ -301,7 +342,7 @@ def check_connector(
     instance: Instance,
     tickets: TicketSystem,
     run_id: str,
-    close_code: str,
+    resolve: Resolve,
 ) -> None:
     key = f"countersign-livecheck-{run_id}"
     draft = TicketDraft(
@@ -339,11 +380,11 @@ def check_connector(
         )
     report.ok("idempotency", f"filing again returned {first.number}; one incident carries the key")
 
-    resolve(instance, first.id, close_code, "resolve_check_incident")
+    resolve(first.id, first.number, "resolve_check_incident")
     status = tickets.get_ticket(first.id).status
-    if status is not TicketStatus.RESOLVED:
+    if status not in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
         raise CheckFailed(f"after resolving, the connector read {status.value}")
-    report.ok("read state", f"{first.number} resolved; the connector read resolved")
+    report.ok("read state", f"{first.number} finished; the connector read {status.value}")
 
 
 def check_full_run(
@@ -352,12 +393,12 @@ def check_full_run(
     wiring: Wiring,
     creds: Credentials,
     run_id: str,
-    close_code: str,
+    resolve: Resolve,
 ) -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
         conn = connect(Path(scratch) / "live-check.db")
         try:
-            _full_run(report, instance, conn, wiring.tickets(creds), run_id, close_code)
+            _full_run(report, instance, conn, wiring.tickets(creds), run_id, resolve)
         finally:
             conn.close()
 
@@ -368,7 +409,7 @@ def _full_run(
     conn: sqlite3.Connection,
     tickets: TicketSystem,
     run_id: str,
-    close_code: str,
+    resolve: Resolve,
 ) -> None:
     admin = bootstrap_admin(conn, name="live-check-admin").principal
     agent = ops.create_principal(conn, admin, name="live-check-agent", role=Role.AGENT)
@@ -412,7 +453,7 @@ def _full_run(
         raise CheckFailed(f"{len(matches)} incidents carry {key}, expected only {number}")
     report.ok("execute", f"approved by the reviewer, filed by the agent as {number}")
 
-    resolve(instance, sys_id, close_code, "resolve_run_incident")
+    resolve(sys_id, number, "resolve_run_incident")
     third = runner.run_once()
     request = ops.view_request(conn, reviewer, request_id).request
     if request.status is not RequestStatus.CLOSED or third.problems:
@@ -450,6 +491,7 @@ def run(
     *,
     wiring: Wiring | None = None,
     close_code: str = DEFAULT_CLOSE_CODE,
+    by_hand: bool = False,
 ) -> int:
     """0 if every check held, 1 if one failed, 2 if it could not start."""
     wiring = wiring or Wiring()
@@ -462,16 +504,21 @@ def run(
     instance = Instance(wiring.http(creds))
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     report.line(f"Countersign ServiceNow live check, run {run_id}")
+    resolve: Resolve = (
+        ResolveByHand(instance, report, wiring.sleep)
+        if by_hand
+        else ResolveByApi(instance, close_code)
+    )
 
     stages: list[tuple[str, Callable[[], None]]] = [
         ("sign-in", lambda: check_sign_in(report, instance, creds)),
         (
             "connector",
-            lambda: check_connector(report, instance, wiring.tickets(creds), run_id, close_code),
+            lambda: check_connector(report, instance, wiring.tickets(creds), run_id, resolve),
         ),
         (
             "full run",
-            lambda: check_full_run(report, instance, wiring, creds, run_id, close_code),
+            lambda: check_full_run(report, instance, wiring, creds, run_id, resolve),
         ),
         ("wrong password", lambda: check_wrong_password(report, wiring, creds)),
     ]
@@ -483,7 +530,10 @@ def run(
         except UnexpectedResponse as exc:
             report.fail(name, f"{exc}; {WAKE_HINT}")
         except ConnectorRejected as exc:
-            hint = "; check the username and password" if exc.status == 401 else ""
+            hint = {
+                401: "; check the username and password",
+                403: "; if this user may not resolve incidents, run with --resolve-by-hand",
+            }.get(exc.status, "")
             report.fail(name, f"{exc}{hint}")
         except (ConnectorError, DataError) as exc:
             report.fail(name, str(exc))
@@ -502,8 +552,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=DEFAULT_CLOSE_CODE,
         help="resolution code for resolving incidents; older releases use other names",
     )
+    parser.add_argument(
+        "--resolve-by-hand",
+        action="store_true",
+        help="wait for a person to resolve each incident in ServiceNow instead of doing it",
+    )
     args = parser.parse_args(argv)
-    return run(args.env_file, sys.stdout, close_code=args.close_code)
+    return run(args.env_file, sys.stdout, close_code=args.close_code, by_hand=args.resolve_by_hand)
 
 
 if __name__ == "__main__":

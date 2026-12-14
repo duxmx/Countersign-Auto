@@ -109,6 +109,11 @@ def error_detail(response: httpx2.Response) -> str:
     if isinstance(payload, Mapping):
         error = payload.get("error")
         if isinstance(error, Mapping) and isinstance(error.get("message"), str):
+            # ServiceNow puts the reason in ``detail``: its message for a
+            # refused write is only "Operation Failed".
+            detail = error.get("detail")
+            if isinstance(detail, str) and detail.strip():
+                return f"{error['message']}: {' '.join(detail.split())}"
             return error["message"]
         if isinstance(error, str):
             description = payload.get("error_description")

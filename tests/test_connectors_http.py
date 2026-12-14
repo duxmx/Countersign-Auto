@@ -154,7 +154,21 @@ def test_every_call_must_say_whether_it_changes_state():
     [
         (
             {"error": {"message": "User Not Authenticated", "detail": "x"}, "status": "failure"},
-            "User Not Authenticated",
+            "User Not Authenticated: x",
+        ),
+        (
+            {
+                "error": {
+                    "message": "Operation Failed",
+                    "detail": "Data Policy Exception: \n\tThe following fields are mandatory: X",
+                },
+                "status": "failure",
+            },
+            "Operation Failed: Data Policy Exception: The following fields are mandatory: X",
+        ),
+        (
+            {"error": {"message": "No Record found", "detail": None}, "status": "failure"},
+            "No Record found",
         ),
         (
             {"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}},
@@ -166,7 +180,14 @@ def test_every_call_must_say_whether_it_changes_state():
         ),
         ({"something": "else"}, "Forbidden"),
     ],
-    ids=["servicenow", "graph", "identity-platform", "unknown-shape"],
+    ids=[
+        "servicenow",
+        "servicenow-data-policy",
+        "servicenow-no-detail",
+        "graph",
+        "identity-platform",
+        "unknown-shape",
+    ],
 )
 def test_a_refusal_fails_at_once_with_the_services_reason(body, detail):
     """Covers: M5-REQ-03c, M5-REQ-04a"""
