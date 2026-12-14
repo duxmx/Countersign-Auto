@@ -44,8 +44,9 @@ every test (ADR-0006).
 
 The user needs create and read access on the table. Each ticket carries the
 approving action's key in `correlation_id`, and the connector searches on
-that field, so the user must be able to query it. The `itil` role was
-enough on the instance it was run against.
+that field, so the user must be able to query it. It also reads `sys_user`
+to choose the incident's caller. The `itil` role was enough for all of this
+on the instance it was run against.
 
 Some instances refuse basic authentication for every user until it is
 allowed per user: the live run's new developer instance answered 401 "User
@@ -55,9 +56,13 @@ to Basic Auth Exceptions (`sys_user_basic_auth_exception`) with the decision
 "Maintain current login - Basic Auth API and UI", then runs **Execute
 decision**, which grants `snc_basic_auth_api_access`.
 
-Known gap: the connector does not set the incident's caller. ServiceNow's
-incident form makes Caller mandatory, so a person resolving a ticket
-Countersign filed has to fill it in first.
+Every incident gets a caller, because ServiceNow's incident form will not
+resolve one without it. The caller is the requester, the sender of the
+email, when exactly one active ServiceNow user has that address; otherwise
+it is the integration user. An address that could change the search (with
+`^`, `=` or a space in it) is not searched for. Another table is given no
+caller, since `caller_id` is an incident field. This was added after the
+live run and has been tested against the emulator only.
 
 ### Checking against a real instance
 
