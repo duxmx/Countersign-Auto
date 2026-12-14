@@ -1,8 +1,10 @@
 """An in-memory ServiceNow Table API, for the incident table.
 
-Implements only what ``ServiceNowTicketSystem`` calls, from the public Table
-API documentation: create, read by sys_id, and list with an encoded query of
-``field=value`` conditions and ``ORDERBY``. It is strict where the real API
+Implements only what ``ServiceNowTicketSystem`` and the live-check script
+(``scripts/servicenow_live_check.py``) call, from the public Table API
+documentation: create, read by sys_id, update by sys_id (PATCH, used by the
+script to resolve an incident as a person would), and list with an encoded
+query of ``field=value`` conditions and ``ORDERBY``. It is strict where the real API
 is lenient (unknown fields are an error here, ignored there) so that a typo
 in the connector fails a test instead of being silently dropped.
 """
@@ -28,6 +30,8 @@ WRITABLE = {
     "correlation_id",
     "correlation_display",
 }
+# What the live-check script changes on an existing incident.
+UPDATABLE = {"state", "close_code", "close_notes", "correlation_id"}
 
 
 def _error(status: int, message: str, detail: str = "") -> httpx2.Response:
@@ -79,7 +83,7 @@ class FakeServiceNow:
             return _error(400, "Invalid table", segments[3])
 
         if len(segments) == 5:
-            if request.method != "GET":
+            if request.method not in ("GET", "PATCH"):
                 return _error(405, "Method not allowed")
             record = self.records.get(segments[4])
             if record is None:
@@ -88,6 +92,8 @@ class FakeServiceNow:
                     "No Record found",
                     "Record doesn't exist or ACL restricts the record retrieval",
                 )
+            if request.method == "PATCH":
+                return self._update(request, record, query)
             return httpx2.Response(200, json={"result": self._fields(record, query)})
         if request.method == "GET":
             return self._list(query)
@@ -113,6 +119,17 @@ class FakeServiceNow:
         }
         self.records[sys_id] = record
         return httpx2.Response(201, json={"result": self._fields(record, query)})
+
+    def _update(
+        self, request: httpx2.Request, record: dict[str, str], query: dict[str, str]
+    ) -> httpx2.Response:
+        if request.headers.get("Content-Type") != "application/json":
+            return _error(415, "Content-Type must be application/json")
+        body = json.loads(request.content)
+        if not isinstance(body, dict) or set(body) - UPDATABLE:
+            return _error(400, "Unknown fields", ",".join(sorted(set(body) - UPDATABLE)))
+        record.update({k: str(v) for k, v in body.items()})
+        return httpx2.Response(200, json={"result": self._fields(record, query)})
 
     def _list(self, query: dict[str, str]) -> httpx2.Response:
         rows = list(self.records.values())
