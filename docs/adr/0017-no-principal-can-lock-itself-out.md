@@ -55,6 +55,10 @@ revoke the leaked one.
   `test_no_sequence_leaves_no_working_administrator_key` (five attempted
   lockouts by two administrators, each acting only through its own key) and
   `test_a_refused_lockout_writes_nothing`.
+- On the command line, `tests/test_cli_admin.py`:
+  `test_deactivate_refuses_yourself_unknown_names_and_repeats`,
+  `test_revoke_refuses_unknown_repeated_and_own_last`,
+  `test_rotating_your_own_key_end_to_end`.
 
 ## Known gaps
 

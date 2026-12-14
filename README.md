@@ -17,7 +17,7 @@ append-only audit log.
 
 ## Status
 
-Every planned milestone, M0 to M9, is done. Each was planned in `specs/`
+Every planned milestone, M0 to M10, is done. Each was planned in `specs/`
 and pushed before it was built, then closed with a results file.
 
 | Milestone | Status |
@@ -32,6 +32,7 @@ and pushed before it was built, then closed with a results file.
 | M7 MCP server: the agent's tools for a language model, none of which can approve | done |
 | M8 Dashboard: approval queue, decision screen, request monitoring, audit trail | done |
 | M9 REST API: intake, reads, monitoring and audit export for other systems, none of it able to approve | done |
+| M10 Key management: add principals, issue, rotate and revoke keys, with no way to lock yourself out | done |
 
 ## Documentation
 
@@ -101,6 +102,18 @@ are handled.
 tested against in-memory emulators written from the public API
 documentation, which check every request's shape and drive every failure
 path, but cannot catch a misreading the emulator shares.
+
+### Managing people and keys
+
+```bash
+export COUNTERSIGN_ADMIN_API_KEY=<the admin key>
+python -m countersign principals add jo.rivera --role reviewer   # prints the key once
+python -m countersign keys revoke 10bc8ea5                       # by prefix, from `principals list`
+```
+
+Keys are stored only as hashes and shown once. No one can deactivate
+themselves or revoke their own last key, so an administrator always keeps
+a way in (ADR-0017). `docs/deployment.md` covers rotation and leaked keys.
 
 ### Running the agent
 

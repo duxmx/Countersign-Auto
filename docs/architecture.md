@@ -7,8 +7,8 @@ links to them rather than repeating them.
 
 ## The shape of it
 
-Countersign is one Python package and one SQLite database file. Four entry
-points share that file, and every one of them reaches the data through the
+Countersign is one Python package and one SQLite database file. Four
+long-running entry points, and the administrator's commands, share that file, and every one of them reaches the data through the
 same permission-checked operations layer:
 
 ```mermaid
@@ -44,6 +44,7 @@ flowchart LR
 | Dashboard | `python -m countersign web` | reviewers, auditors, admins | the key a person signs in with |
 | REST API | served by `web` at `/api/v1` | other systems | a bearer key on every request |
 | MCP server | `python -m countersign mcp` | a language model's host | `COUNTERSIGN_ASSISTANT_API_KEY`, agent role |
+| Key management | `python -m countersign principals` and `keys` | an administrator | `COUNTERSIGN_ADMIN_API_KEY`, admin role |
 
 The agent and the MCP server are the two that call other systems. Neither
 can approve anything: approval needs `action.decide`, which only the
@@ -179,6 +180,7 @@ cannot break it.
 | No tool can countersign | 0013 | the MCP server has no deciding tool, and serves only an agent-role key |
 | Dashboard sessions are server-side | 0015 | `auth/sessions.py`: hashed tokens, re-checked with the key and principal on every request |
 | The API never countersigns | 0016 | `api/app.py` has no deciding route; a test pins the route set |
+| No principal takes away its own access | 0017 | `operations.revoke_key` and `operations.deactivate_principal` refuse it inside the write's transaction |
 
 ## Running several processes at once
 

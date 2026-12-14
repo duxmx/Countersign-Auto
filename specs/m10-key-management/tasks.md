@@ -13,5 +13,5 @@ completes it.
       `add`, `deactivate`, `keys issue`, `revoke`, exit codes, the
       schema-too-new message (M10-REQ-01, M10-REQ-02, M10-REQ-03,
       M10-REQ-04, M10-REQ-06)
-- [ ] **M10-T04** Docs: deployment guide, user guide, README, ADR-0010 and
+- [x] **M10-T04** Docs: deployment guide, user guide, README, ADR-0010 and
       ADR-0017 evidence, traceability (M10-REQ-07)

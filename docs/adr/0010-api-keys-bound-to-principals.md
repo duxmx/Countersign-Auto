@@ -46,6 +46,12 @@ including reviewers; that power is audited, not prevented.
   the key; a malformed key is not logged at all, since it may be a real
   secret pasted into the wrong field
   (`test_failed_authentication_is_logged_without_the_key`).
+- M10: principals are added and deactivated, and keys issued and revoked,
+  from the command line under an administrator's key
+  (`src/countersign/__main__.py`, `tests/test_cli_admin.py`). Names are held
+  to letters, digits, `.`, `_` and `-` on every entry point, `init`
+  included, so a name cannot pass for another
+  (`test_a_name_that_could_pass_for_another_is_refused`).
 
 ## Known gaps
 
@@ -55,4 +61,6 @@ including reviewers; that power is audited, not prevented.
   string. Only the operations layer checks who the actor is, so every entry
   point added later (M6 to M9) must go through it.
 - An administrator can deactivate itself, or the last administrator; the
-  system would then need a fresh database to bootstrap again.
+  system would then need a fresh database to bootstrap again. Closed in
+  M10 by ADR-0017: no principal can deactivate itself or revoke its own
+  last working key.

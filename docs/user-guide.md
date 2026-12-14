@@ -36,7 +36,8 @@ key is revoked or your account deactivated, your session stops working on
 your next click.
 
 Your key is shown once, when it is issued, and cannot be shown again. If
-you lose it, ask an administrator.
+you lose it, or think someone else has seen it, ask an administrator: they
+revoke it and issue you a new one.
 
 ## The queue
 
@@ -134,7 +135,8 @@ everything, newest first** clears the filter.
 
 ## What the dashboard does not do
 
-- Add people, issue keys or revoke keys. See `docs/deployment.md`.
+- Add people, issue keys or revoke keys. An administrator does that from
+  the command line (`docs/deployment.md`).
 - Edit a proposal. Reject it and note what was wrong.
 - Close a request by hand, or re-plan one.
 - Anything over the REST API that needs a decision. Approval happens only
