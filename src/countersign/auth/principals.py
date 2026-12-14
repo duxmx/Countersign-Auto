@@ -40,6 +40,11 @@ class PrincipalNameRefused(DataError):
     """The name breaks the name rule, or another principal has it."""
 
 
+class LockoutRefused(DataError):
+    """The change would take the acting principal's own access away
+    (ADR-0017): deactivating itself, or revoking its last working key."""
+
+
 @dataclass(frozen=True)
 class PrincipalKeys:
     """A principal and every key it has held, oldest first."""

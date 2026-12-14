@@ -6,7 +6,7 @@ completes it.
 - [x] **M10-T01** Data layer: the name rule, a duplicate name refused
       cleanly, lookups by name and prefix, the principal listing with keys
       (M10-REQ-02, M10-REQ-03b)
-- [ ] **M10-T02** Operations: `view_principals`, `find_principal`,
+- [x] **M10-T02** Operations: `view_principals`, `find_principal`,
       `find_api_key`, the lockout guards, ADR-0017
       (M10-REQ-05)
 - [ ] **M10-T03** Command line: the admin key setting, `principals list`,
