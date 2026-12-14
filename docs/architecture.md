@@ -1,0 +1,251 @@
+# Architecture
+
+How Countersign is put together: the parts, how a vendor request moves
+through them, where each rule is enforced, and what is real or mocked. The
+reasons behind each decision are in the ADRs (`docs/adr/`); this page
+links to them rather than repeating them.
+
+## The shape of it
+
+Countersign is one Python package and one SQLite database file. Four entry
+points share that file, and every one of them reaches the data through the
+same permission-checked operations layer:
+
+```mermaid
+flowchart LR
+    subgraph outside[Other systems]
+        mail[(Mailbox<br/>Microsoft Graph or mock)]
+        tickets[(Ticketing<br/>ServiceNow or mock)]
+    end
+    subgraph entry[Entry points]
+        agent[agent<br/>polls, plans, executes, tracks]
+        web[web: dashboard<br/>people decide here]
+        api[web: REST API /api/v1<br/>intake and reads]
+        mcp[mcp<br/>tools for a language model]
+    end
+    ops[operations.py<br/>a permission check on every call]
+    db[(SQLite<br/>constraints and triggers)]
+
+    mail --> agent
+    agent --> ops
+    web --> ops
+    api --> ops
+    mcp --> ops
+    ops --> db
+    agent -- "only approved actions" --> mail
+    agent -- "only approved actions" --> tickets
+    mcp -- "only approved actions" --> mail
+    mcp -- "only approved actions" --> tickets
+```
+
+| Entry point | Command | Used by | Key it runs under |
+|---|---|---|---|
+| Agent | `python -m countersign agent` | a scheduler | `COUNTERSIGN_AGENT_API_KEY`, agent role |
+| Dashboard | `python -m countersign web` | reviewers, auditors, admins | the key a person signs in with |
+| REST API | served by `web` at `/api/v1` | other systems | a bearer key on every request |
+| MCP server | `python -m countersign mcp` | a language model's host | `COUNTERSIGN_ASSISTANT_API_KEY`, agent role |
+
+The agent and the MCP server are the two that call other systems. Neither
+can approve anything: approval needs `action.decide`, which only the
+reviewer role holds, and the database refuses a decision by the principal
+who proposed the action.
+
+## Layers
+
+```
+entry points      __main__.py, agent/runner.py, web/, api/, mcp/
+operations        operations.py          one function per thing a principal can do
+domain            extraction/, risk/, agent/drafts.py, agent/executor.py, agent/tracking.py
+data              db/                    plain SQL, numbered migrations
+outside world     connectors/            interfaces, mocks, live clients, retry helper
+```
+
+- **Entry points** parse input, call operations and render the result.
+  They hold no rules of their own. Hiding a dashboard button from a role is
+  a courtesy; the operation underneath refuses anyway.
+- **Operations** (`operations.py`) are the only door to the data. Each is
+  wrapped in `@requires(Permission...)`, which re-reads the principal from
+  the database, so a deactivated principal or revoked key stops working at
+  once. The grants live in one table in code, `auth/permissions.py`.
+- **Domain** code does the work: reading an email into facts, scoring risk,
+  drafting payloads, carrying out an approved action, following a ticket.
+- **Data** code (`db/`) is plain SQL against SQLite. Every rule that must
+  hold even if someone bypasses the Python is a constraint or a trigger in
+  `db/migrations/`.
+- **Connectors** (`connectors/`) hide each outside system behind an
+  interface (`Mailbox`, `TicketSystem`) with an in-memory mock and a live
+  client. `connectors/registry.py` picks one per service from the
+  environment.
+
+## The life of a request
+
+Each step names the code that does it. Steps 1 to 4 and 6 to 7 are the
+agent's run (`agent/runner.py`); step 5 is a person.
+
+1. **Intake.** `operations.poll_inbox` stores each new email as a request,
+   or the REST API's `POST /requests` stores one sent by another system.
+   Both are idempotent on the source message ID: a repeat stores nothing
+   new (ADR-0002).
+2. **Extract.** `extraction/` reads the email into a `VendorFacts` schema:
+   vendor, website, service, data categories, system access, hosting, and
+   which of those the email did not state. Rules by default; Claude when
+   `ANTHROPIC_API_KEY` is set, with the rules as the fallback.
+   `extraction/grounding.py` then refuses any vendor name that does not
+   appear in the email (ADR-0008). Each extraction is stored, never edited.
+3. **Assess.** `risk/policy.py` scores the facts under a written, versioned
+   policy and gives a tier from LOW to CRITICAL, with a reason for every
+   point. Anything unstated is scored as risky (ADR-0005, ADR-0007,
+   `docs/risk-policy.md`). `risk/questionnaire.py` picks questions for the
+   vendor and for the requester, scaled to the tier.
+4. **Plan.** `agent/drafts.py` drafts two proposals: the questionnaire
+   email to the requester, and a review ticket. Both are stored as
+   `pending` with their exact payload, and the request moves to
+   `in_review`. Nothing has left the system.
+5. **Countersign.** A reviewer opens each proposal on the dashboard, sees
+   the email as received, the facts, every risk signal and the exact
+   payload, and approves or rejects it. The decision is recorded at the
+   version the reviewer saw (ADR-0003).
+6. **Execute.** On its next run the agent carries out each approved action
+   through the connectors (`agent/executor.py`, ADR-0012): it claims the
+   action with a version-checked write, checks the stored payload again,
+   sends exactly that payload, and records the outcome. A model connected
+   through the MCP server can do this step too, for approved actions only.
+7. **Track.** `agent/tracking.py` reads each filed ticket. When the
+   security team resolves, closes or cancels it, the request closes.
+
+## State
+
+A request has three statuses; a proposed action has seven. The action
+lifecycle below is the full list of allowed changes. A trigger in
+migration 0005 refuses any other change, even from raw SQL.
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: proposed
+    pending --> approved: reviewer approves
+    pending --> rejected: reviewer rejects
+    approved --> executing: claimed by an executor
+    executing --> executed: the other system confirmed it
+    executing --> failed: the other system refused it
+    executing --> approved: certainly not sent, try again later
+    executing --> unknown: may have been sent
+    unknown --> executed: a reviewer finds it happened
+    unknown --> approved: a reviewer finds it did not
+    rejected --> [*]
+    executed --> [*]
+    failed --> [*]
+```
+
+Requests go `received` (stored) to `in_review` (planned) to `closed`
+(ticket finished). A request closes only through its ticket; there is no
+way to close one by hand yet, so a request whose ticket was rejected stays
+in review.
+
+## Data
+
+| Table | Holds | Can change? |
+|---|---|---|
+| `vendor_requests` | one row per email or API intake, unique on `source_message_id` | status, version-checked |
+| `extractions` | each extraction of a request: the facts, which extractor and model ran, why it fell back, and any vendor name the grounding check refused | never: insert only |
+| `assessments` | each risk assessment, with the policy version | never: insert only |
+| `proposed_actions` | each email or ticket proposal, its payload, decision and outcome | status and outcome only, along the lifecycle above; payload, proposer and decider are fixed; never deleted |
+| `principals` | each agent, person or system with a role | active flag only; name and role are fixed |
+| `api_keys` | a SHA-256 hash and an 8-character prefix per key, never the key | revocation |
+| `web_sessions` | dashboard sessions, stored as hashes of the cookie token | ending only |
+| `audit_log` | one entry per change, with who, what and when | never: a trigger refuses update and delete (ADR-0004) |
+
+Where the table says never, a trigger in the database refuses the change.
+
+Migrations are numbered SQL files applied in order when any process opens
+the database (`db/connection.py`). A database newer than the code is
+refused rather than used.
+
+## Where the rules are enforced
+
+Each rule is held at the lowest layer that can hold it, so a bug higher up
+cannot break it.
+
+| Rule | ADR | Held by |
+|---|---|---|
+| No principal approves its own proposal | 0001 | no role holds both `action.propose` and `action.decide` (`auth/permissions.py`, checked over every role by a test); under that, the `no_self_approval` CHECK in the database, whatever the role |
+| Each email is stored once | 0002 | `UNIQUE` on `source_message_id` |
+| No write overwrites a change it did not see | 0003 | every UPDATE names the version it read; a mismatch raises `ConflictError` |
+| The audit log is append-only | 0004 | triggers refusing UPDATE and DELETE on `audit_log` |
+| Risk tiers are policy, not model output | 0005 | `risk/policy.py`, a pure function of the facts and the policy version |
+| Runs and tests with no credentials | 0006 | `config.py` defaults; `connectors/registry.py` picks mocks; the test suite clears every credential variable before each test |
+| Unknown is risky | 0007 | the policy scores every unstated fact as risk, never as safe |
+| No invented vendor names | 0008 | `extraction/grounding.py`, applied to every extractor's output on the way out |
+| What is approved is what is executed, at most once | 0012 | the lifecycle trigger, the fixed-content trigger, and a committed claim before any outside call |
+| No tool can countersign | 0013 | the MCP server has no deciding tool, and serves only an agent-role key |
+| Dashboard sessions are server-side | 0015 | `auth/sessions.py`: hashed tokens, re-checked with the key and principal on every request |
+| The API never countersigns | 0016 | `api/app.py` has no deciding route; a test pins the route set |
+
+## Running several processes at once
+
+The agent, the dashboard and the MCP server can run at the same time
+against one database file. SQLite runs in WAL mode, so readers see the last
+commit while a writer works; each write transaction takes the write lock up
+front (`BEGIN IMMEDIATE`) and waits up to five seconds for it. Two
+reviewers deciding the same action, or two executors claiming it, cannot
+both win: the version check lets one through and refuses the other
+(`test_two_reviewers_race_and_exactly_one_wins`, `test_two_executors_one_send`).
+
+A SQLite connection belongs to the thread that opened it, so the web and
+MCP servers open a connection per call rather than sharing one.
+
+## Trust boundaries
+
+Everything that comes from outside is untrusted, and is checked where it
+comes in:
+
+- **Email text** can be written by anyone, including to manipulate a model.
+  It is never used to make a decision directly; the API and the MCP server
+  return it in fields named `untrusted_subject` and `untrusted_body`.
+- **Model output** (the Claude extractor) is validated against the pydantic
+  schema, then the vendor name is checked against the email. An unusable
+  answer falls back to the rules.
+- **HTTP bodies** to the REST API are pydantic models that forbid unknown
+  fields, behind a 256 KiB cap, after the key is checked.
+- **Keys** are stored only as SHA-256 hashes; the raw key is shown once, at
+  issue (ADR-0010).
+
+## When another system fails
+
+Connector errors say what they imply about the world, and the executor
+acts on that (ADR-0011, ADR-0012):
+
+| What the connector reports | The action becomes | Because |
+|---|---|---|
+| success | `executed` | it happened; the result, such as a ticket number, is kept |
+| the service refused | `failed` | repeating will not help |
+| the service stayed unavailable through every retry | `approved` | it certainly did not happen; the next run tries again |
+| the outcome cannot be known | `unknown` | it may have happened; a reviewer checks and settles it |
+
+Calls are retried only where a repeat cannot cause a second send
+(`retry.py`, `connectors/http.py`). A claim left behind by a crash becomes
+`unknown` after 15 minutes, for a person to settle, rather than being run
+again blindly.
+
+## What is real and what is mocked
+
+| Part | State |
+|---|---|
+| Database, permissions, policy, agent, dashboard, REST API, MCP server | real, and covered by the test suite |
+| Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; never run against a live tenant or instance |
+| Claude extractor | tested with a stubbed client; never run against the live API |
+| A model using the MCP server | run once by hand (`docs/mcp-live-run.md`); no model runs in the tests |
+| Demo data | twelve synthetic emails on the reserved `.example` domain |
+
+## Technology
+
+| Choice | Used for | Why |
+|---|---|---|
+| Python 3.11+ | everything | tested on 3.11 and 3.13 in CI |
+| SQLite | the database | one file and no server, with the constraints and triggers the rules need; PostgreSQL is listed as later work |
+| pydantic | anything crossing a trust boundary | model output, HTTP bodies, stored payloads |
+| Anthropic SDK | the optional Claude extractor | structured output into the same schema the rules produce |
+| httpx2 | the live connectors | timeouts, and a transport the emulators plug into |
+| MCP SDK | the model tool surface | the official SDK (ADR-0013) |
+| Starlette and Jinja | the dashboard | server-rendered, no JavaScript (ADR-0014, ADR-0015) |
+| FastAPI | the REST API | validation and a generated OpenAPI contract (ADR-0016) |
+| pytest, ruff, GitHub Actions | checks | every push runs the suite and lint |
