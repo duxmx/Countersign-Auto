@@ -17,8 +17,8 @@ append-only audit log.
 
 ## Status
 
-Under construction, milestone by milestone. Each milestone is planned in
-`specs/` and pushed before it is built, then closed with a results file.
+Every planned milestone, M0 to M9, is done. Each was planned in `specs/`
+and pushed before it was built, then closed with a results file.
 
 | Milestone | Status |
 |---|---|
@@ -32,6 +32,18 @@ Under construction, milestone by milestone. Each milestone is planned in
 | M7 MCP server: the agent's tools for a language model, none of which can approve | done |
 | M8 Dashboard: approval queue, decision screen, request monitoring, audit trail | done |
 | M9 REST API: intake, reads, monitoring and audit export for other systems, none of it able to approve | done |
+
+## Documentation
+
+| Read | For |
+|---|---|
+| `docs/architecture.md` | how the parts fit, the life of a request, where each rule is enforced, what is real or mocked |
+| `docs/deployment.md` | installing, configuring, running, backing up and upgrading, and the limits |
+| `docs/user-guide.md` | reviewers and auditors using the dashboard |
+| `docs/risk-policy.md` | the risk policy, point by point |
+| `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
+| `docs/adr/` | each design decision and what enforces it |
+| `docs/traceability.md` | each line of the target role, and the evidence for it |
 
 ## Design principles
 
