@@ -76,6 +76,7 @@ Each is planned in `specs/` before it is built. Order is a plan, not a law.
 | M8 Dashboard | approval queue, requests, audit trail | JD-R3, JD-P3 |
 | M9 REST API | serve the workflow over HTTP | JD-Q2, JD-P3 |
 | M10 Key management | add principals, issue and revoke keys, no lockout | JD-R5, JD-P4 |
+| M11 Close by hand | a reviewer closes a stuck request, with a reason | JD-S3, JD-R3 |
 
 Later: closing the questionnaire loop, a second ITSM backend, webhooks,
 PostgreSQL, an agent framework. Out of scope: multi-tenancy, secrets
