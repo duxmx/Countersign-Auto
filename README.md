@@ -17,7 +17,7 @@ append-only audit log.
 
 ## Status
 
-Every planned milestone, M0 to M10, is done. Each was planned in `specs/`
+Every planned milestone, M0 to M11, is done. Each was planned in `specs/`
 and pushed before it was built, then closed with a results file.
 
 | Milestone | Status |
@@ -33,6 +33,7 @@ and pushed before it was built, then closed with a results file.
 | M8 Dashboard: approval queue, decision screen, request monitoring, audit trail | done |
 | M9 REST API: intake, reads, monitoring and audit export for other systems, none of it able to approve | done |
 | M10 Key management: add principals, issue, rotate and revoke keys, with no way to lock yourself out | done |
+| M11 Close by hand: a reviewer closes a stuck request with a reason, once nothing on it is in flight | done |
 
 ## Documentation
 
