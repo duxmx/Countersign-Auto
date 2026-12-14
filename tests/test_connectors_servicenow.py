@@ -12,6 +12,7 @@ import pytest
 from fakes.servicenow import FakeServiceNow
 from fakes.wiring import http_service
 
+from countersign.config import Settings
 from countersign.connectors import (
     ConnectorRejected,
     ConnectorUnavailable,
@@ -21,6 +22,7 @@ from countersign.connectors import (
     TicketStatus,
     UnexpectedResponse,
 )
+from countersign.connectors.registry import build_connectors
 from countersign.connectors.servicenow import ServiceNowTicketSystem
 
 
@@ -197,3 +199,137 @@ def test_the_table_can_be_chosen(fake):
     with pytest.raises(ConnectorRejected, match="Invalid table"):
         tickets.create_ticket(draft())
     assert fake.requests[0].url.path == "/api/now/table/sn_vdr_risk_request"
+
+
+# The caller -------------------------------------------------------------------
+
+
+def system_as(fake: FakeServiceNow, **kwargs) -> ServiceNowTicketSystem:
+    """The connector as the registry builds it: knowing its own username."""
+    return ServiceNowTicketSystem(
+        http_service(
+            "servicenow", fake, base_url=fake.instance, auth=(fake.username, fake.password)
+        ),
+        username=fake.username,
+        **kwargs,
+    )
+
+
+def asking(email: str | None, key: str = "action-1") -> TicketDraft:
+    return draft(key).model_copy(update={"requester_email": email})
+
+
+def own_id(fake: FakeServiceNow) -> str:
+    (sys_id,) = [u for u, row in fake.users.items() if row["user_name"] == fake.username]
+    return sys_id
+
+
+def caller(fake: FakeServiceNow, ticket) -> str | None:
+    return fake.records[ticket.id].get("caller_id")
+
+
+def user_queries(fake: FakeServiceNow) -> list[str]:
+    return [
+        r.url.params["sysparm_query"]
+        for r in fake.requests
+        if r.url.path == "/api/now/table/sys_user"
+    ]
+
+
+def test_the_requester_is_the_caller_when_servicenow_knows_them(fake):
+    """The live run found an incident with no caller cannot be resolved in
+    ServiceNow's form until a person sets one.
+
+    Covers: M5-REQ-06a
+    """
+    scientist = fake.add_user("j.rivera", email="j.rivera@pharma.example")
+    ticket = system_as(fake).create_ticket(asking("j.rivera@pharma.example"))
+    assert caller(fake, ticket) == scientist
+    assert user_queries(fake) == ["email=j.rivera@pharma.example^active=true"]
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        pytest.param(lambda fake: None, id="unknown"),
+        pytest.param(
+            lambda fake: [fake.add_user(n, email="j.rivera@pharma.example") for n in "ab"],
+            id="two-users-share-the-address",
+        ),
+        pytest.param(
+            lambda fake: fake.add_user("gone", email="j.rivera@pharma.example", active=False),
+            id="inactive",
+        ),
+    ],
+)
+def test_the_integration_user_is_the_caller_when_the_requester_is_not_one_user(fake, setup):
+    """Covers: M5-REQ-06a"""
+    setup(fake)
+    ticket = system_as(fake).create_ticket(asking("j.rivera@pharma.example"))
+    assert caller(fake, ticket) == own_id(fake)
+
+
+@pytest.mark.parametrize(
+    "email", ["x@corp.example^active=false", "x@corp.example^ORuser_name=admin", "a b@corp.example"]
+)
+def test_an_address_that_could_change_the_query_is_not_searched_for(fake, email):
+    """Covers: M5-REQ-06a"""
+    ticket = system_as(fake).create_ticket(asking(email))
+    assert user_queries(fake) == [f"user_name={fake.username}"]
+    assert caller(fake, ticket) == own_id(fake)
+
+
+def test_the_integration_user_is_looked_up_once(fake):
+    """Covers: M5-REQ-06a"""
+    tickets = system_as(fake)
+    tickets.create_ticket(asking(None, key="action-1"))
+    tickets.create_ticket(asking(None, key="action-2"))
+    assert user_queries(fake) == [f"user_name={fake.username}"]
+
+
+def test_a_ticket_already_filed_costs_no_caller_lookup(fake):
+    """Covers: M5-REQ-03e"""
+    tickets = system_as(fake)
+    tickets.create_ticket(asking(None))
+    before = len(fake.requests)
+    tickets.create_ticket(asking(None))
+    assert len(fake.requests) == before + 1  # the key lookup only
+
+
+def test_another_table_gets_no_caller():
+    """``caller_id`` is an incident field.
+
+    Covers: M5-REQ-06a
+    """
+    seen: list[httpx2.Request] = []
+
+    def any_table(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if request.method == "POST":
+            record = {"sys_id": "abc", "number": "VRR0001", "state": "1"}
+            return httpx2.Response(201, json={"result": record})
+        users = [{"sys_id": "u1"}] if request.url.path.endswith("/sys_user") else []
+        return httpx2.Response(200, json={"result": users})
+
+    tickets = ServiceNowTicketSystem(
+        http_service("servicenow", any_table, base_url="https://x.service-now.com"),
+        table="sn_vdr_risk_request",
+        username="svc.countersign",
+    )
+    tickets.create_ticket(asking("x@corp.example"))
+    assert [r.url.path for r in seen] == ["/api/now/table/sn_vdr_risk_request"] * 2
+    assert "caller_id" not in json.loads(seen[-1].content)
+
+
+def test_the_registry_tells_the_connector_its_username(fake):
+    """Covers: M5-REQ-06a"""
+    settings = Settings(
+        servicenow_instance_url=fake.instance,
+        servicenow_username=fake.username,
+        servicenow_password=fake.password,
+    )
+    tickets = build_connectors(
+        settings, transport=httpx2.MockTransport(fake), sleep=lambda _: None
+    ).tickets
+    ticket = tickets.create_ticket(asking(None))
+    assert caller(fake, ticket) == own_id(fake)

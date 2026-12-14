@@ -109,7 +109,7 @@ DEFAULT_CLOSE_CODE = "Solution provided"
 # Fields read back after filing, to see what the instance kept.
 STORED_FIELDS = (
     "sys_id,number,state,short_description,description,urgency,impact,priority,"
-    "correlation_id,correlation_display"
+    "correlation_id,correlation_display,caller_id"
 )
 WAKE_HINT = (
     "a developer instance that is asleep answers with a wake-up page instead of JSON;"
@@ -368,8 +368,13 @@ def check_connector(
     lost = [name for name, value in sent.items() if str(stored.get(name, "")) != value]
     if lost:
         raise CheckFailed(f"the instance did not keep: {', '.join(lost)}")
+    if not stored.get("caller_id"):
+        raise CheckFailed("no caller was set, so a person cannot resolve it in the form")
     priority = stored.get("priority") or "not set"
-    report.ok("fields", f"all {len(sent)} fields kept; priority set by the instance: {priority}")
+    report.ok(
+        "fields",
+        f"all {len(sent)} fields kept, and a caller set; priority set by the instance: {priority}",
+    )
 
     again = tickets.create_ticket(draft)
     found = instance.by_key(key)

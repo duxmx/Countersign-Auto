@@ -4,7 +4,8 @@ Implements only what ``ServiceNowTicketSystem`` and the live-check script
 (``scripts/servicenow_live_check.py``) call, from the public Table API
 documentation: create, read by sys_id, update by sys_id (PATCH, used by the
 script to resolve an incident as a person would), and list with an encoded
-query of ``field=value`` conditions and ``ORDERBY``. It is strict where the real API
+query of ``field=value`` conditions and ``ORDERBY``. ``sys_user`` can be
+listed, to find a caller; ``caller_id`` must name a user that exists. It is strict where the real API
 is lenient (unknown fields are an error here, ignored there) so that a typo
 in the connector fails a test instead of being silently dropped.
 """
@@ -29,6 +30,7 @@ WRITABLE = {
     "impact",
     "correlation_id",
     "correlation_display",
+    "caller_id",
 }
 # What the live-check script changes on an existing incident.
 UPDATABLE = {"state", "close_code", "close_notes", "correlation_id"}
@@ -48,6 +50,8 @@ class FakeServiceNow:
         self.username = username
         self.password = password
         self.records: dict[str, dict[str, str]] = {}
+        self.users: dict[str, dict[str, str]] = {}
+        self.add_user(username, email="")
         self.requests: list[httpx2.Request] = []
         self.failures = FailureQueue()
         self._numbers = itertools.count(10001)
@@ -60,6 +64,16 @@ class FakeServiceNow:
 
     def count(self) -> int:
         return len(self.records)
+
+    def add_user(self, user_name: str, *, email: str, active: bool = True) -> str:
+        sys_id = uuid.uuid4().hex
+        self.users[sys_id] = {
+            "sys_id": sys_id,
+            "user_name": user_name,
+            "email": email,
+            "active": "true" if active else "false",
+        }
+        return sys_id
 
     # Transport ----------------------------------------------------------------
 
@@ -79,6 +93,8 @@ class FakeServiceNow:
         query = {k: v[0] for k, v in parse_qs(raw_query).items()}
         if segments[:3] != ["api", "now", "table"] or len(segments) not in (4, 5):
             return _error(400, "Invalid path")
+        if segments[3] == "sys_user" and len(segments) == 4 and request.method == "GET":
+            return self._list(self.users, query)
         if segments[3] != "incident":
             return _error(400, "Invalid table", segments[3])
 
@@ -96,7 +112,7 @@ class FakeServiceNow:
                 return self._update(request, record, query)
             return httpx2.Response(200, json={"result": self._fields(record, query)})
         if request.method == "GET":
-            return self._list(query)
+            return self._list(self.records, query)
         if request.method == "POST":
             return self._create(request, query)
         return _error(405, "Method not allowed")
@@ -109,6 +125,8 @@ class FakeServiceNow:
             return _error(400, "Unknown fields", ",".join(sorted(set(body) - WRITABLE)))
         if not body.get("short_description"):
             return _error(400, "short_description is required")
+        if "caller_id" in body and body["caller_id"] not in self.users:
+            return _error(400, "caller_id is not a user", str(body["caller_id"]))
         sys_id = uuid.uuid4().hex
         record = {
             **{k: str(v) for k, v in body.items()},
@@ -131,8 +149,8 @@ class FakeServiceNow:
         record.update({k: str(v) for k, v in body.items()})
         return httpx2.Response(200, json={"result": self._fields(record, query)})
 
-    def _list(self, query: dict[str, str]) -> httpx2.Response:
-        rows = list(self.records.values())
+    def _list(self, table: dict[str, dict[str, str]], query: dict[str, str]) -> httpx2.Response:
+        rows = list(table.values())
         order = None
         for condition in query.get("sysparm_query", "").split("^"):
             if not condition:

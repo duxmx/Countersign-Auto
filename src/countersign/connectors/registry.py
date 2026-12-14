@@ -84,6 +84,7 @@ def build_connectors(
                 auth=(settings.servicenow_username or "", settings.servicenow_password or ""),
             ),
             table=settings.servicenow_table,
+            username=settings.servicenow_username,
         )
     else:
         tickets = MockTicketSystem()

@@ -119,6 +119,7 @@ def draft_ticket(
         summary=summary,
         description="\n".join(lines),
         priority=PRIORITY[assessment.tier],
+        requester=request.sender,
     )
 
 
