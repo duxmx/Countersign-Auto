@@ -66,6 +66,7 @@ Everything is read from environment variables. Every one is optional.
 | `COUNTERSIGN_LLM_MODEL` | `claude-opus-5-5` | the Claude model for extraction |
 | `SERVICENOW_INSTANCE_URL`, `SERVICENOW_USERNAME`, `SERVICENOW_PASSWORD` | none | all three switch tickets from the mock to ServiceNow |
 | `COUNTERSIGN_SERVICENOW_TABLE` | `incident` | the ServiceNow table tickets are filed in |
+| `COUNTERSIGN_SERVICENOW_PRIORITIES` | `high=2/2,medium=3/2,low=3/3` | the urgency and impact each ticket priority is filed with (`docs/connectors.md`) |
 | `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, `GRAPH_MAILBOX` | none | all four switch mail from the mock to Microsoft Graph |
 
 Setting only some of a service's variables is an error, not a quiet

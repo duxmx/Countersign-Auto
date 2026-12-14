@@ -94,8 +94,9 @@ tested against the emulator only, not yet on the instance.
 **A high-tier review became a Priority 1 incident.** Countersign files a
 high-tier vendor as urgency 1 and impact 1, which this instance turned into
 Priority 1 - Critical and a one-hour resolution SLA. A low-tier one
-(urgency 3, impact 3) became Priority 4. Whether a vendor review should
-ever be filed at the priority of an outage is an open question.
+(urgency 3, impact 3) became Priority 4. Changed after the run: high is now
+filed as urgency 2 and impact 2 by default, and a team can set its own
+levels with `COUNTERSIGN_SERVICENOW_PRIORITIES`.
 
 **The ticket key repeats across databases.** Found while writing the
 script, before the run, and recorded in ADR-0011: the key is

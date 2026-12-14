@@ -79,6 +79,11 @@ class Settings:
     servicenow_table: str = field(
         default_factory=lambda: os.getenv("COUNTERSIGN_SERVICENOW_TABLE", "incident")
     )
+    # Overrides of the urgency and impact each priority is filed with, such
+    # as "high=1/2"; see connectors.servicenow.LEVELS.
+    servicenow_priorities: str = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_SERVICENOW_PRIORITIES", "")
+    )
 
     # Mail (M5). Unset means the mock; see connectors.registry.
     graph_tenant_id: str | None = field(
