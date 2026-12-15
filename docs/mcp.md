@@ -29,7 +29,7 @@ resolved; mail was still the mock (`docs/mcp-live-run.md`).
 | `plan_request` | propose the questionnaire email and the ticket | no |
 | `propose_follow_up_email` | propose an email to the requester; the model sets subject and body only | no |
 | `execute_action` | carry out an approved action at the version the model read | mailbox or ticketing |
-| `track_tickets` | read filed tickets, close requests whose ticket is finished | ticketing |
+| `track_tickets` | read filed tickets, close requests whose ticket is finished and that have nothing in flight; names the open proposals holding the others | ticketing |
 
 There is no tool to approve, reject, settle an unknown outcome, or manage
 principals and keys. Everything a model proposes waits for a person.

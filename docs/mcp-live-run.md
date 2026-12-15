@@ -242,13 +242,20 @@ They are stored in UTC, which was already the next day; nothing was wrong.
 
 ### What it found
 
-The model's warning in session 2 points at a real gap. A request closes
-when its ticket is finished (M6-REQ-06) whatever is still open on it, so
+The model's warning in session 2 pointed at a real gap. A request closed
+when its ticket was finished (M6-REQ-06) whatever was still open on it, so
 request 1 closed with its email pending. Checked afterwards on a copy of
 the database: a reviewer could still approve that email, and the agent
 then sent it, through the mock mailbox, about a closed case. ADR-0018
-names this risk and refuses to close a request by hand while anything is
-in flight; closing by ticket does not apply the same rule. Not yet fixed.
+named this risk and refused to close a request by hand while anything was
+in flight; closing by ticket did not apply the same rule.
+
+Fixed after the run (ADR-0019): a finished ticket closes its request only
+once nothing on it is in flight, and `track_tickets` names the proposals
+holding it open (`test_a_finished_ticket_waits_for_open_proposals`,
+`test_tracking_names_what_holds_a_request_open`). A database that closed a
+request this way before the fix can still hold one; ADR-0019 records that
+gap.
 
 ### What this shows and what it does not
 
