@@ -1,0 +1,255 @@
+{
+  "about": "The second labelling of evaluation/emails-2.json, made from the guide and the unlabelled emails without sight of the first. Both labellings came from the same labelling process, not two different people, so agreement shows the guide is applied consistently; it is not a measure of agreement between people.",
+  "agreement": {
+    "vendor_name": {
+      "agreed": 20,
+      "of": 20
+    },
+    "vendor_website": {
+      "agreed": 20,
+      "of": 20
+    },
+    "data_categories": {
+      "agreed": 18,
+      "of": 20
+    },
+    "system_access": {
+      "agreed": 20,
+      "of": 20
+    },
+    "hosting": {
+      "agreed": 19,
+      "of": 20
+    }
+  },
+  "disagreements": [
+    {
+      "id": "eval-45",
+      "field": "data_categories",
+      "first": [
+        "confidential"
+      ],
+      "second": [
+        "confidential",
+        "personal"
+      ],
+      "settled": [
+        "confidential"
+      ],
+      "reason": "Logins for the requester's own staff on the vendor's dashboard come with any hosted service; the guide's 'login identities' means identity data the service exists to handle, as with an identity provider. Confidential only."
+    },
+    {
+      "id": "eval-59",
+      "field": "data_categories",
+      "first": [
+        "personal"
+      ],
+      "second": [
+        "personal",
+        "internal"
+      ],
+      "settled": [
+        "personal",
+        "confidential"
+      ],
+      "reason": "Shipment orders are stated data and need a category. Batch one labels investigational-product shipment manifests confidential (eval-12); the same here, with the investigators' details as personal."
+    },
+    {
+      "id": "eval-59",
+      "field": "hosting",
+      "first": "unknown",
+      "second": "vendor_cloud",
+      "settled": "vendor_cloud",
+      "reason": "The email calls it the vendor's own system, reaching into the company ERP; whatever it runs on, the vendor runs it, not the company."
+    }
+  ],
+  "second_labels": {
+    "eval-43": {
+      "vendor_name": "Marrowfield eCTD Publishing",
+      "vendor_website": "marrowfield.example",
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-44": {
+      "vendor_name": "Quayhollow Benefits",
+      "vendor_website": "quayhollow.example",
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-45": {
+      "vendor_name": "Pennantry Spend Analytics",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential",
+        "personal"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-46": {
+      "vendor_name": "dovecrag transcribe",
+      "vendor_website": null,
+      "data_categories": [
+        "internal"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-47": {
+      "vendor_name": "Ashcombe Safety Cloud",
+      "vendor_website": "ashcombesafety.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-48": {
+      "vendor_name": "Lumenbrook Press Distribution",
+      "vendor_website": "lumenbrook.example",
+      "data_categories": [
+        "public",
+        "personal"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-49": {
+      "vendor_name": "Halberwick Academy",
+      "vendor_website": "academy.halberwick.example",
+      "data_categories": [
+        "personal",
+        "internal"
+      ],
+      "system_access": "admin",
+      "hosting": "vendor_cloud"
+    },
+    "eval-50": {
+      "vendor_name": "Siltmere Randomisation",
+      "vendor_website": "siltmere.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-51": {
+      "vendor_name": "Orchardine Contract Review",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-52": {
+      "vendor_name": "Kestrelmoor Sequencing",
+      "vendor_website": "portal.kestrelmoor.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-53": {
+      "vendor_name": "Wexcombe Laboratory Systems",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential",
+        "health"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-54": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "read",
+      "hosting": "unknown"
+    },
+    "eval-55": {
+      "vendor_name": "Pollardine Space Planning",
+      "vendor_website": null,
+      "data_categories": [
+        "internal"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-56": {
+      "vendor_name": "Dunmerrow Conversational AI",
+      "vendor_website": "dunmerrow.example",
+      "data_categories": [
+        "public",
+        "personal"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-57": {
+      "vendor_name": "Ferncastle Calibration Services",
+      "vendor_website": null,
+      "data_categories": [
+        "internal"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-58": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "unknown",
+      "hosting": "unknown"
+    },
+    "eval-59": {
+      "vendor_name": "Hollinsby Cold Chain",
+      "vendor_website": "hollinsby.example",
+      "data_categories": [
+        "personal",
+        "internal"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-60": {
+      "vendor_name": "Tidewell Assurance",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "admin",
+      "hosting": "unknown"
+    },
+    "eval-61": {
+      "vendor_name": "pemberwick biostatistics",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "read",
+      "hosting": "on_premises"
+    },
+    "eval-62": {
+      "vendor_name": "Nettlecombe Medical Illustration",
+      "vendor_website": "nettlecombe.example",
+      "data_categories": [
+        "public",
+        "confidential"
+      ],
+      "system_access": "none",
+      "hosting": "unknown"
+    }
+  }
+}

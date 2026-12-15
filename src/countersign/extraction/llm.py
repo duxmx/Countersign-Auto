@@ -45,7 +45,10 @@ supply a name that does not appear in the email.
 public, internal, confidential, personal, health. Data the email says will \
 NOT be shared does not count. If the email does not say, answer ["unknown"].
 - system_access: the broadest access to company systems the vendor needs: \
-none, read, write, admin, or unknown if not stated.
+none, read, write, admin, or unknown if not stated. Data the company sends \
+to the vendor, or staff logging in to the vendor's own service, is not \
+access to company systems and says nothing about it. Answer none only if \
+the email says the vendor needs no access to company systems.
 - hosting: vendor_cloud if the vendor runs it on their own infrastructure, \
 on_premises if it runs on company systems, unknown if not stated."""
 

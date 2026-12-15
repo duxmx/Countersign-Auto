@@ -129,14 +129,19 @@ Code CLI in print mode instead (`scripts/evaluate_claude_cli.py`):
   API call path: that request's server-side model fallback, and
   `messages.parse` enforcing the schema in place of Claude Code. The API
   path is still tested only with a stubbed client.
-- **Replay.** Every answer is saved in
-  `evaluation/runs/claude-code-opus-5-5.json`, and
-  `tests/test_evaluation_claude.py` replays them, so these figures are
-  checked on every run of the suite without calling a model.
+- **Replay.** Every answer is saved in `evaluation/runs/`, one file per
+  set and prompt, with the prompt it was given, and
+  `tests/test_evaluation_claude.py` replays them. These figures are checked
+  on every run of the suite without calling a model. Saved answers answer
+  only the prompt they were given, so a changed prompt cannot pass on old
+  answers.
 
 ```bash
-PYTHONPATH=src python scripts/evaluate_claude_cli.py          # replay the saved answers
-PYTHONPATH=src python scripts/evaluate_claude_cli.py --run    # ask again; needs claude, signed in
+PYTHONPATH=src python scripts/evaluate_claude_cli.py                  # today's prompt, set one
+PYTHONPATH=src python scripts/evaluate_claude_cli.py --as-recorded \
+    --answers evaluation/runs/emails-prompt-1.json                    # the first prompt's run
+PYTHONPATH=src python scripts/evaluate_claude_cli.py --run \
+    --answers evaluation/runs/<new file>.json                         # ask again; needs claude
 ```
 
 | Field | Right, of 42 | Share | Rules, for comparison |
@@ -174,17 +179,68 @@ Every email got a usable answer, so none fell back to the rules. By tier,
 **What it means.** The model reads these requests far better than the
 rules, and its errors mostly lean towards more risk, not less. Its one
 pattern of under-rating is inference where the prompt asks it not to
-infer. A prompt change could address that, for example by saying that data
-sent to the vendor's own platform says nothing about access to company
-systems. But a prompt tuned on this set is no longer measured by it, so
-that change would need new held-out emails to check. It is not made here.
+infer. A prompt tuned on this set is no longer measured by it, so the fix
+below was measured on new emails.
+
+## The prompt change, measured on a second batch
+
+The prompt's access instruction now adds: data the company sends to the
+vendor, or staff logging in to the vendor's own service, is not access to
+company systems and says nothing about it, and `none` needs the email to
+say so.
+
+**The second batch.** To measure the change, a second batch of 20
+requests (`evaluation/emails-2.json`) was written and labelled the same
+way as the first:
+
+- **Focus.** Half of it sends data to the vendor's own platform: five
+  emails also state the vendor's access to company systems, and five are
+  silent on it.
+- **Labelling.** It was labelled twice. Three labels in two emails
+  differed and were settled against the guide, with the reasons recorded
+  in `evaluation/agreement-2.json`.
+- **Order.** The batch was committed first. Then the old prompt was run
+  on it, and that run was committed. Only then did the prompt change.
+
+| Field, of 20 | Old prompt | New prompt | Rules |
+|---|---|---|---|
+| vendor name | 16 | 16 | 3 |
+| website | 18 | 18 | 17 |
+| data categories | 10 | 11 | 4 |
+| system access | 16 | 20 | 9 |
+| hosting | 19 | 20 | 11 |
+| tier lower than labelled | 4 | 0 | 4 |
+| tier higher than labelled | 0 | 1 | 8 |
+
+**Under the old prompt.** On the five silent emails, the old prompt
+answered `none` on four, and three of those came out a tier low. The
+fourth under-rated request, eval-60, a penetration test, read hosting as
+on premises.
+
+**Under the new prompt.** It answered unknown on all five. It also got
+eval-60's hosting right, which the change did not address. That is a
+reminder that a model's answers vary from run to run. Each prompt was run
+once. The access result, wrong on four of five before and none after, is
+what the change was for, and it is consistent with the change. One run
+cannot rule out chance. The one over-rated request, eval-46, gained a
+`personal` category.
+
+**On the first set, with the new prompt.** This is a regression check, not
+a measurement, since the change was prompted by this set. Every one of the
+42 requests now gets the same tier as its labels: none lower, none higher.
+The fields compare with the first run as vendor name 39 (39), website 40
+(41), data categories 32 (29), access 42 (40) and hosting 42 (42).
+
+What is left are misses of form, such as a kept legal suffix or `www.`,
+and extra data categories. Neither lowers a tier.
 
 ## What this does not show
 
 - **Historical data.** The set is synthetic, written by one author for this
   purpose. Real requests may be harder or easier.
 - **The Claude extractor through the API.** It was run through Claude Code,
-  not the API, and once; a model's answers vary between runs.
+  not the API, and each prompt once per set; a model's answers vary
+  between runs.
 - **Inter-person agreement.** See the note on labelling above.
 
 ## Keeping it honest
