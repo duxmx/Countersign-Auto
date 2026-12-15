@@ -42,3 +42,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0016](0016-rest-api-reports-and-takes-in-never-countersigns.md) | The REST API takes requests in and reports, and never countersigns | Accepted | M9 |
 | [0017](0017-no-principal-can-lock-itself-out.md) | No principal can take away its own access | Accepted | M10 |
 | [0018](0018-close-by-hand-only-with-nothing-in-flight.md) | A request closes by hand only with nothing in flight | Accepted | M11 |
+| [0019](0019-a-finished-ticket-closes-only-with-nothing-in-flight.md) | A finished ticket closes its request only with nothing in flight | Accepted | fix after M11 |
