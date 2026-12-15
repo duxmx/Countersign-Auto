@@ -118,11 +118,10 @@ def test_the_model_is_never_trusted_with_a_name_not_in_the_email():
     assert [(m.field, m.got) for m in report.misses] == [("vendor_name", "UNKNOWN")]
 
 
-# The recorded run (evaluation/runs/claude-code-opus-5-5.json), replayed.
-# Replay is exact, so these are equalities, not floors: a change to the
-# prompt, the schema or the evaluation that moves them shows here, and a
-# changed prompt needs a new run, which replays nothing it has no answer
-# for (the email falls back and the counts drop).
+# The recorded run (evaluation/runs/claude-code-opus-5-5.json), replayed
+# under the prompt it was given. Replay is exact, so these are equalities,
+# not floors. The answers belong to that prompt: under any other, the
+# client has none, so a changed prompt cannot pass on old answers.
 
 RECORDED = {
     "vendor_name": 39,
@@ -133,11 +132,32 @@ RECORDED = {
 }
 
 
+def replay(path, *, as_recorded=True):
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    client = cli.ClaudeCodeClient(
+        answers=saved["answers"], live=False, system_prompt=saved["system_prompt"]
+    )
+    prompt = saved["system_prompt"] if as_recorded else "a different prompt"
+    return cli.measure(SET, client, saved["model"], prompt=prompt)
+
+
 @pytest.fixture(scope="module")
 def replayed():
-    saved = json.loads(cli.DEFAULT_ANSWERS.read_text(encoding="utf-8"))
-    client = cli.ClaudeCodeClient(answers=saved["answers"], live=False)
-    return cli.measure(SET, client, saved["model"])
+    return replay(cli.DEFAULT_ANSWERS)
+
+
+def test_saved_answers_do_not_answer_another_prompt():
+    """Covers: M12-REQ-03c"""
+    _, fell_back = replay(cli.DEFAULT_ANSWERS, as_recorded=False)
+    assert len(fell_back) == len(SET)
+
+
+def test_a_run_is_refused_into_answers_recorded_under_another_prompt(tmp_path):
+    """Covers: M12-REQ-03c"""
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps({"system_prompt": "an older prompt", "answers": {}}))
+    with pytest.raises(SystemExit):
+        cli.main(["--run", "--answers", str(path)])
 
 
 def test_the_recorded_run_answered_every_email(replayed):

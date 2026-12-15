@@ -1,7 +1,8 @@
 """Measure the Claude extractor on the held-out set through Claude Code.
 
-    python scripts/evaluate_claude_cli.py --run      # ask the model, save its answers
-    python scripts/evaluate_claude_cli.py            # replay the saved answers
+    python scripts/evaluate_claude_cli.py --run           # ask the model, save its answers
+    python scripts/evaluate_claude_cli.py                 # replay them under today's prompt
+    python scripts/evaluate_claude_cli.py --as-recorded   # replay under the prompt they were given
 
 The product calls the Anthropic API, which bills per call. This script
 runs the product's own ``LlmExtractor`` (its system prompt, its output
@@ -30,6 +31,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, TextIO
 
+from countersign.extraction import llm
 from countersign.extraction.email import EmailText
 from countersign.extraction.evaluation import EvaluationReport, evaluate, load_set
 from countersign.extraction.facts import Extraction
@@ -67,11 +69,21 @@ class ClaudeCodeClient:
 
     In replay mode it answers from saved answers and calls nothing; a
     message it has no answer for is a failed extraction, as an API error
-    would be.
+    would be. Saved answers belong to the system prompt they were given:
+    asked under any other prompt, the client has no answer, so a changed
+    prompt cannot pass on its predecessor's answers.
     """
 
-    def __init__(self, *, answers: Answers, live: bool, runner: Runner = run_claude) -> None:
+    def __init__(
+        self,
+        *,
+        answers: Answers,
+        live: bool,
+        system_prompt: str | None = None,
+        runner: Runner = run_claude,
+    ) -> None:
         self.answers = answers
+        self.system_prompt = system_prompt
         self._live = live
         self._runner = runner
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
@@ -79,9 +91,13 @@ class ClaudeCodeClient:
     def _parse(self, **kwargs: Any) -> SimpleNamespace:
         (message,) = kwargs["messages"]
         user = message["content"]
-        if self._live and user not in self.answers:
-            self.answers[user] = self._ask(kwargs, user)
-        answer = self.answers.get(user, {})
+        if self.system_prompt is None:
+            self.system_prompt = kwargs["system"]
+        answer: dict[str, Any] = {}
+        if kwargs["system"] == self.system_prompt:
+            if self._live and user not in self.answers:
+                self.answers[user] = self._ask(kwargs, user)
+            answer = self.answers.get(user, {})
         structured = answer.get("structured_output")
         return SimpleNamespace(
             parsed_output=None if structured is None else kwargs["output_format"](**structured),
@@ -150,10 +166,23 @@ class Watched:
 
 
 def measure(
-    samples: list[dict[str, Any]], client: ClaudeCodeClient, model: str
+    samples: list[dict[str, Any]],
+    client: ClaudeCodeClient,
+    model: str,
+    *,
+    prompt: str | None = None,
 ) -> tuple[EvaluationReport, list[str]]:
+    """Run the extractor over ``samples``. With ``prompt``, the extractor
+    sends that system prompt instead of today's, to replay a run as it was
+    recorded."""
     extractor = Watched(client, model)
-    report = evaluate(extractor, samples)
+    original = llm.SYSTEM_PROMPT
+    if prompt is not None:
+        llm.SYSTEM_PROMPT = prompt
+    try:
+        report = evaluate(extractor, samples)
+    finally:
+        llm.SYSTEM_PROMPT = original
     by_subject = {s["email"]["subject"]: s["id"] for s in samples}
     return report, [by_subject[s] for s in extractor.fell_back]
 
@@ -167,11 +196,22 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser.add_argument("--set", type=Path, default=DEFAULT_SET)
     parser.add_argument("--answers", type=Path, default=DEFAULT_ANSWERS)
     parser.add_argument("--model", default="claude-opus-5-5")
+    parser.add_argument(
+        "--as-recorded",
+        action="store_true",
+        help="replay under the system prompt the answers were recorded with",
+    )
     args = parser.parse_args(argv)
 
     saved = json.loads(args.answers.read_text(encoding="utf-8")) if args.answers.exists() else {}
-    client = ClaudeCodeClient(answers=saved.get("answers", {}), live=args.run)
-    report, fell_back = measure(load_set(args.set), client, args.model)
+    recorded = saved.get("system_prompt")
+    if args.run and recorded is not None and recorded != llm.SYSTEM_PROMPT:
+        parser.error("those answers were recorded under another prompt; pass a new --answers file")
+    client = ClaudeCodeClient(
+        answers=saved.get("answers", {}), live=args.run, system_prompt=recorded
+    )
+    prompt = recorded if args.as_recorded else None
+    report, fell_back = measure(load_set(args.set), client, args.model, prompt=prompt)
     if args.run:
         version = subprocess.run(
             ["claude", "--version"], capture_output=True, text=True, check=False
@@ -180,11 +220,12 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         record = {
             "about": "Raw answers from the Claude extractor's prompt and schema, run through "
             "the Claude Code CLI rather than the API (scripts/evaluate_claude_cli.py). "
-            "Keyed by the user message the extractor sent.",
+            "Keyed by the user message the extractor sent, under system_prompt.",
             "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "host": version,
             "model": args.model,
             "effort": "low",
+            "system_prompt": llm.SYSTEM_PROMPT,
             "answers": client.answers,
         }
         args.answers.write_bytes(
