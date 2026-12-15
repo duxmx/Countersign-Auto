@@ -347,13 +347,16 @@ class RulesRecord:
 
 
 RULES_RECORDED = {
-    "emails": RulesRecord(
-        SET, (11, 34, 7, 18, 25), frozenset({"eval-08", "eval-18", "eval-33"}), 28
-    ),
-    "emails-2": RulesRecord(
-        SET_2, (3, 17, 4, 9, 11), frozenset({"eval-47", "eval-49", "eval-53", "eval-60"}), 13
-    ),
-    "emails-3": RulesRecord(SET_3, (2, 14, 7, 5, 8), frozenset(), 13),
+    # Changed because of the first two batches, which are no longer held
+    # out for the rules; first measured at (11, 34, 7, 18, 25), with
+    # eval-08 also under-rated and 28 answers scored below their labels.
+    "emails": RulesRecord(SET, (11, 34, 19, 26, 25), frozenset({"eval-18", "eval-33"}), 7),
+    # First measured at (3, 17, 4, 9, 11), under-rating eval-47, eval-49,
+    # eval-53 and eval-60, with 13 answers scored below their labels.
+    "emails-2": RulesRecord(SET_2, (3, 17, 10, 11, 11), frozenset(), 1),
+    # Held out: written and recorded at (2, 14, 7, 5, 8) with 13 answers
+    # scored below their labels before the rules changed.
+    "emails-3": RulesRecord(SET_3, (2, 14, 10, 9, 8), frozenset(), 7),
 }
 
 

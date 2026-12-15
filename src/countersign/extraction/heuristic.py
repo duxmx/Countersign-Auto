@@ -8,6 +8,17 @@ what is stated plainly and leaves the rest UNKNOWN, which M4 scores as risk.
 Negation is scoped to its own sentence. "We will not share patient data"
 excludes health data; it must not cancel "personal data" in the next
 sentence. The previous prototype let negation leak across sentences.
+
+A keyword matches its plural too ("patient" finds "patients"). The words
+for health and personal data and for write and admin access go wider than
+"stated plainly", because missing one of those scores a request below its
+label, the mistake ADR-0007 does not absorb: unknown data scores below
+personal and health data, unknown access below admin, and health data with
+write access is CRITICAL. A word found on weak evidence there only raises
+a score. The lists were widened against the first two held-out batches and
+measured on a third (``docs/evaluation.md``). A word that finds a low-risk
+category on weak evidence lowers one, so "internal" does not count when it
+describes the network or systems.
 """
 
 from __future__ import annotations
@@ -44,7 +55,33 @@ _CATEGORIES: dict[DataCategory, tuple[str, ...]] = {
         "medical record",
         "health record",
         "health data",
+        "health information",
         "clinical data",
+        "medical history",
+        "diagnosis",
+        "diagnoses",
+        "occupational health",
+        "adverse event",
+        "adverse reaction",
+        "side effect",
+        # The people a study collects data about, and what it takes from them.
+        "study participant",
+        "trial participant",
+        "participants in",
+        "study subject",
+        "trial subject",
+        "subjects in",
+        "enrolled in",
+        "volunteer",
+        "blood",
+        "serum",
+        "plasma",
+        "tissue",
+        "saliva",
+        "biological sample",
+        "scan",
+        "genotype",
+        "genetic",
     ),
     DataCategory.PERSONAL: (
         "personal data",
@@ -52,7 +89,19 @@ _CATEGORIES: dict[DataCategory, tuple[str, ...]] = {
         "pii",
         "names and emails",
         "employee data",
+        "employee record",
+        "roster",
+        "names",
         "home address",
+        "address",
+        "email address",
+        "phone number",
+        "contact details",
+        "date of birth",
+        "dates of birth",
+        "bank account",
+        "salary",
+        "salaries",
     ),
     DataCategory.CONFIDENTIAL: ("confidential", "proprietary", "trade secret"),
     DataCategory.INTERNAL: ("internal",),
@@ -61,10 +110,32 @@ _CATEGORIES: dict[DataCategory, tuple[str, ...]] = {
 
 # Highest first: when several are stated, the broadest access wins.
 _ACCESS: tuple[tuple[SystemAccess, tuple[str, ...]], ...] = (
-    (SystemAccess.ADMIN, ("admin access", "administrator access", "admin rights")),
-    (SystemAccess.WRITE, ("write access", "upload", "modify")),
+    (
+        SystemAccess.ADMIN,
+        (
+            "admin access",
+            "administrator access",
+            "admin rights",
+            "admin account",
+            "admin privilege",
+            "administrator",
+            "domain admin",
+            "privileged",
+            "superuser",
+            "root access",
+            "full access",
+        ),
+    ),
+    (
+        SystemAccess.WRITE,
+        ("write access", "write back", "upload", "modify", "edit", "update", "create", "delete"),
+    ),
     (SystemAccess.READ, ("read-only", "read only", "read access", "view access")),
 )
+# "Internal" describing infrastructure, not data: a penetration test of the
+# internal network handles no internal documents.
+_NOT_DATA = re.compile(r"\binternal\s+(?:network|system|server|environment)s?\b")
+
 _NO_ACCESS = ("no access", "no system access", "does not need access", "doesn't need access")
 
 _HOSTING: dict[Hosting, tuple[str, ...]] = {
@@ -82,7 +153,8 @@ def _affirmed(sentences: list[str], keywords: tuple[str, ...]) -> bool:
     for sentence in sentences:
         lowered = sentence.lower()
         for keyword in keywords:
-            for match in re.finditer(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", lowered):
+            pattern = r"(?<!\w)" + re.escape(keyword) + r"(?:s|es)?(?!\w)"
+            for match in re.finditer(pattern, lowered):
                 if not _NEGATIONS.search(lowered[: match.start()]):
                     return True
     return False
@@ -129,7 +201,8 @@ class HeuristicExtractor:
         sentences = _sentences(email.body)
         vendor = _vendor(email)
 
-        categories = [c for c, words in _CATEGORIES.items() if _affirmed(sentences, words)]
+        about_data = [_NOT_DATA.sub(" ", s.lower()) for s in sentences]
+        categories = [c for c, words in _CATEGORIES.items() if _affirmed(about_data, words)]
 
         access = SystemAccess.UNKNOWN
         for level, words in _ACCESS:
