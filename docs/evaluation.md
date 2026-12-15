@@ -306,7 +306,32 @@ access. A keyword list will keep missing wording it has not seen. The
 change narrows the gap the fallback leaves when the Claude extractor
 cannot answer; it does not close it. A partial answer still scores below
 none: "internal" found with "personal" missed scores 10 where unknown
-scores 30. The Claude extractor has not been run on the third batch.
+scores 30.
+
+**The Claude extractor on the third batch.** It was run once afterwards,
+with today's prompt, through Claude Code as before. For the model, unlike
+the rules, the batch was fully held out: neither its prompt nor anything
+else was changed because of it.
+
+| Field, of 20 | Claude | Rules, after the change |
+|---|---|---|
+| vendor name | 19 | 2 |
+| website | 19 | 14 |
+| data categories | 11 | 10 |
+| system access | 20 | 9 |
+| hosting | 20 | 8 |
+| answers scored below their labels | 1 | 7 |
+| tier lower than labelled | 1 | 0 |
+| tier higher than labelled | 0 | 7 |
+
+It never fell back to the rules. Eight of its nine data misses keep the
+most sensitive labelled category, so cannot lower a score; most add
+`personal` beside `health`. The ninth, eval-78, is the first time in any run that the model
+left out the most sensitive labelled category. It read line recipes and
+packaging specifications as internal only, where the guide calls
+manufacturing processes confidential. That took the request from HIGH to
+MEDIUM. The rules under-rated nothing here only because their other misses
+added points, as described above.
 
 ## What this does not show
 

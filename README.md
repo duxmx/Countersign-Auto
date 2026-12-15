@@ -104,8 +104,10 @@ through the Claude Code CLI instead of the API: vendor names 93%, data
 categories 69%, access 95%, with 2 requests a tier lower than their labels
 warrant, both where it guessed "no access" instead of unknown. The prompt
 was changed for that and measured on a second batch of 20 new requests:
-access right on all 20, and none rated below its labels
-(`docs/evaluation.md`).
+access right on all 20, and none rated below its labels. On a third batch
+of 20 it got access and hosting right on all 20 and rated one request
+below its labels, where it read manufacturing recipes as internal rather
+than confidential (`docs/evaluation.md`).
 
 ### Mail and ticketing (optional)
 
