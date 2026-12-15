@@ -21,7 +21,9 @@ SET_PATH = Path(__file__).resolve().parents[1] / "evaluation" / "emails.json"
 SET = load_set(SET_PATH)
 # The second batch, written to measure a prompt change (docs/evaluation.md).
 SET_2 = load_set(SET_PATH.with_name("emails-2.json"))
-EVERY = SET + SET_2
+# The third batch, written to measure a change to the rules (docs/evaluation.md).
+SET_3 = load_set(SET_PATH.with_name("emails-3.json"))
+EVERY = SET + SET_2 + SET_3
 
 
 class Answers:
@@ -199,6 +201,18 @@ def test_the_second_batch_is_apart_from_the_first_and_the_demo():
     assert not earlier & {s["email"]["body"] for s in SET_2}
     names = {s["expected"]["vendor_name"].casefold() for s in SET} - {UNKNOWN.casefold()}
     assert not names & {s["expected"]["vendor_name"].casefold() for s in SET_2}
+
+
+def test_the_third_batch_is_apart_from_everything_before_it():
+    """Covers: M12-REQ-01a"""
+    assert len(SET_3) >= 20
+    earlier = SET + SET_2
+    assert not {s["email"]["body"] for s in earlier + load_samples()} & {
+        s["email"]["body"] for s in SET_3
+    }
+    names = {s["expected"]["vendor_name"].casefold() for s in earlier} - {UNKNOWN.casefold()}
+    assert not names & {s["expected"]["vendor_name"].casefold() for s in SET_3}
+    assert len({s["email"]["message_id"] for s in EVERY}) == len(EVERY)
 
 
 def test_every_domain_in_the_set_is_reserved():
