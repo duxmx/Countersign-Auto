@@ -34,7 +34,18 @@ to the requester. Some vendors are over-tiered until clarified.
   `test_unknown_access_and_hosting_are_not_scored_as_safe`,
   `test_incomplete_intake_raises_score`, `test_a_vague_request_is_critical`,
   `test_every_missing_field_gets_a_clarifying_question`.
+- M12, measured: the held-out batches count every data, access or hosting
+  answer the policy scores below its label, and cap it for the rules
+  extractor (`docs/evaluation.md`). Tests:
+  `test_a_miss_scored_below_its_label_is_counted_when_the_tier_hides_it`,
+  `test_the_rules_score_no_more_answers_below_their_labels`.
 
 ## Known gaps
 
-None yet.
+- Unknown is risky, but not the riskiest. Unknown data scores below
+  personal and health data, and unknown access below admin, so an
+  extractor that misses those lowers the score. A partial answer is
+  worse: "internal" found with "personal" missed scores below unknown.
+  Scoring unknown data like health data was measured on the evaluation set
+  and rejected, because it over-rated far more requests than it fixed
+  (`docs/evaluation.md`).
