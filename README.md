@@ -99,7 +99,9 @@ they prove the wiring, the validation and the fallback. Its prompt and
 model have been measured on the same 42 held-out requests, run once
 through the Claude Code CLI instead of the API: vendor names 93%, data
 categories 69%, access 95%, with 2 requests a tier lower than their labels
-warrant, both where it guessed "no access" instead of unknown
+warrant, both where it guessed "no access" instead of unknown. The prompt
+was changed for that and measured on a second batch of 20 new requests:
+access right on all 20, and none rated below its labels
 (`docs/evaluation.md`).
 
 ### Mail and ticketing (optional)
