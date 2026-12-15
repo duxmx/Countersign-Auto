@@ -72,9 +72,9 @@ resolve one without it. The caller is the requester, the sender of the
 email, when exactly one active ServiceNow user has that address; otherwise
 it is the integration user. An address that could change the search (with
 `^`, `=` or a space in it) is not searched for. Another table is given no
-caller, since `caller_id` is an incident field. The second live run filed
-incidents with the integration user as caller; matching a requester who is
-a ServiceNow user has been tested against the emulator only.
+caller, since `caller_id` is an incident field. Both choices have been seen
+on a live instance: the integration user in the second live run, and the
+requester, matched by email, in the third.
 
 ### Checking against a real instance
 

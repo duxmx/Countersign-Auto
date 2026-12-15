@@ -230,6 +230,17 @@ class Instance:
         )
         return self._result_one(response, "read_stored")
 
+    def users(self, query: str) -> list[str]:
+        """The sys_ids of the users matching ``query``, at most two."""
+        response = self._http.call(
+            "find_users",
+            "GET",
+            "/api/now/table/sys_user",
+            changes_state=False,
+            params={"sysparm_query": query, "sysparm_fields": "sys_id", "sysparm_limit": "2"},
+        )
+        return [str(r.get("sys_id")) for r in self._result_list(response, "find_users")]
+
     def update(self, sys_id: str, fields: dict[str, str], operation: str) -> dict[str, Any]:
         response = self._http.call(
             operation,
@@ -414,7 +425,9 @@ def check_full_run(
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
         conn = connect(Path(scratch) / "live-check.db")
         try:
-            _full_run(report, instance, conn, wiring.tickets(creds), run_id, resolve)
+            _full_run(
+                report, instance, conn, wiring.tickets(creds), run_id, resolve, creds.username
+            )
         finally:
             conn.close()
 
@@ -426,6 +439,7 @@ def _full_run(
     tickets: TicketSystem,
     run_id: str,
     resolve: Resolve,
+    username: str,
 ) -> None:
     admin = bootstrap_admin(conn, name="live-check-admin").principal
     agent = ops.create_principal(conn, admin, name="live-check-agent", role=Role.AGENT)
@@ -468,6 +482,7 @@ def _full_run(
     if [r.get("sys_id") for r in matches] != [sys_id]:
         raise CheckFailed(f"{len(matches)} incidents carry {key}, expected only {number}")
     report.ok("execute", f"approved by the reviewer, filed by the agent as {number}")
+    report.ok("caller", _check_caller(instance, sys_id, number, email.sender, username))
 
     resolve(sys_id, number, "resolve_run_incident")
     third = runner.run_once()
@@ -479,6 +494,27 @@ def _full_run(
         "track",
         f"{number} resolved in ServiceNow; the agent closed request {request_id}"
         f" (audit: ticket {closing.detail.get('ticket')}, {closing.detail.get('ticket_status')})",
+    )
+
+
+def _check_caller(
+    instance: Instance, sys_id: str, number: str, requester: str, username: str
+) -> str:
+    """Whether the incident's caller is the one the connector should choose:
+    the requester if exactly one active user has their address, else the
+    integration user. Says which, since only the first proves the match."""
+    caller = instance.stored(sys_id).get("caller_id")
+    people = instance.users(f"email={requester}^active=true")
+    if len(people) == 1:
+        if caller != people[0]:
+            raise CheckFailed(f"{number}'s caller is not the requester, who is a user here")
+        return f"{number}'s caller is the requester, matched by email"
+    own = instance.users(f"user_name={username}")
+    if [caller] != own:
+        raise CheckFailed(f"{number}'s caller is not the integration user")
+    return (
+        f"{number}'s caller is the integration user; the requester is not one active user here,"
+        " so matching by email was not exercised"
     )
 
 

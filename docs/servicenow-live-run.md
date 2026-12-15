@@ -7,9 +7,9 @@ from the same public documentation as the connector, which cannot catch a
 misreading the two share.
 
 This page records what was run, what held, what did not, and what it found.
-A second run on 15 December, after fixes for what the first one found, is
-recorded at the end. It is evidence from two runs on one instance, not a
-test that runs in CI.
+Two more runs on 15 December, after fixes for what the first one found,
+are recorded at the end. It is evidence from three runs on one instance,
+not a test that runs in CI.
 
 ## How it was run
 
@@ -156,6 +156,35 @@ The high-tier review, read back from the instance before it was resolved:
 
 Both incidents in this run had the integration user as caller: the check
 incident has no requester, and the sample's requester is not a user on
-this instance. Matching a requester who is a ServiceNow user has still run
-only against the emulator. INC0010005, from the interrupted attempt, was
-left open.
+this instance. INC0010005, from the interrupted attempt, was left open at
+the time.
+
+## Third run: the requester as caller, and the new key
+
+Later on 15 December, after a test user with the sample requester's
+address (`j.rivera@pharma.example`, a reserved domain that receives no mail)
+was added to the instance, the same command ran again. By then ticket keys
+carried a random id per database (ADR-0011), so the run needed no step to
+rename its key afterwards, and the script now reads back each full-run
+incident's caller and says which choice it saw.
+
+```text
+Countersign ServiceNow live check, run 20261215T042627Z-32d16b
+ok    sign-in: devxxxxxx.service-now.com answered the Table API
+ok    file: INC0010008 filed, read as new
+ok    fields: all 6 fields kept, and a caller set; priority set by the instance: 4
+ok    idempotency: filing again returned INC0010008; one incident carries the key
+todo  resolve INC0010008 in ServiceNow now (State: Resolved, any resolution code and notes); waiting up to 15 minutes
+ok    read state: INC0010008 finished; the connector read resolved
+ok    plan: request 1 planned; ticket proposal 2 pending
+ok    execute: approved by the reviewer, filed by the agent as INC0010009
+ok    caller: INC0010009's caller is the requester, matched by email
+todo  resolve INC0010009 in ServiceNow now (State: Resolved, any resolution code and notes); waiting up to 15 minutes
+ok    track: INC0010009 resolved in ServiceNow; the agent closed request 1 (audit: ticket INC0010009, resolved)
+ok    wrong password: refused with HTTP 401 (servicenow check_sign_in: HTTP 401: User is not authenticated: Required to provide Auth information)
+Every check held.
+```
+
+With this run, both ways the connector picks a caller have been seen on a
+live instance. Every incident the three runs and the attempts between them
+filed has since been resolved.
