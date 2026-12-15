@@ -1,6 +1,6 @@
 # M12: A held-out evaluation set - Requirements
 
-- **Status:** Planned
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R1, JD-P1
 - **Related ADRs:** ADR-0005, ADR-0007, ADR-0008
 

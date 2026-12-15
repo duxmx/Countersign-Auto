@@ -1,6 +1,6 @@
 # M12: A held-out evaluation set - Design
 
-- **Status:** Planned
+- **Status:** Shipped (frozen)
 
 ## Files
 
