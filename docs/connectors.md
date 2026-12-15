@@ -41,6 +41,7 @@ every test (ADR-0006).
 | `SERVICENOW_USERNAME` | an integration user |
 | `SERVICENOW_PASSWORD` | its password (basic authentication) |
 | `COUNTERSIGN_SERVICENOW_TABLE` | optional; defaults to `incident` |
+| `COUNTERSIGN_SERVICENOW_PRIORITIES` | optional; the urgency and impact each priority is filed with, such as `high=1/2,low=3/3` |
 
 The user needs create and read access on the table. Each ticket carries the
 approving action's key in `correlation_id`, and the connector searches on
@@ -56,13 +57,24 @@ to Basic Auth Exceptions (`sys_user_basic_auth_exception`) with the decision
 "Maintain current login - Basic Auth API and UI", then runs **Execute
 decision**, which grants `snc_basic_auth_api_access`.
 
+ServiceNow works out an incident's priority from its urgency and impact,
+each 1 (high) to 3 (low). Countersign files a high-priority review (the
+high and critical risk tiers) as urgency 2 and impact 2, medium as 3 and 2,
+and low as 3 and 3. On the live run's instance, urgency 1 and impact 1 made
+a vendor review Priority 1 - Critical with a one-hour resolution SLA, the
+priority of an outage, so nothing is filed that high by default. A team
+whose scale differs sets `COUNTERSIGN_SERVICENOW_PRIORITIES` as
+`priority=urgency/impact` pairs; a value that does not fit stops startup.
+The priority each pair produces depends on the instance's own lookup rules.
+
 Every incident gets a caller, because ServiceNow's incident form will not
 resolve one without it. The caller is the requester, the sender of the
 email, when exactly one active ServiceNow user has that address; otherwise
 it is the integration user. An address that could change the search (with
 `^`, `=` or a space in it) is not searched for. Another table is given no
-caller, since `caller_id` is an incident field. This was added after the
-live run and has been tested against the emulator only.
+caller, since `caller_id` is an incident field. The second live run filed
+incidents with the integration user as caller; matching a requester who is
+a ServiceNow user has been tested against the emulator only.
 
 ### Checking against a real instance
 

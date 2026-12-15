@@ -21,7 +21,7 @@ from countersign.connectors.base import Mailbox, TicketSystem
 from countersign.connectors.graph import GraphMailbox
 from countersign.connectors.http import HttpService, Transport, make_client
 from countersign.connectors.mock import MockMailbox, MockTicketSystem
-from countersign.connectors.servicenow import ServiceNowTicketSystem
+from countersign.connectors.servicenow import ServiceNowTicketSystem, parse_levels
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +77,10 @@ def build_connectors(
                 "SERVICENOW_INSTANCE_URL must start with https://, so the password "
                 "is never sent in clear text"
             )
+        try:
+            levels = parse_levels(settings.servicenow_priorities)
+        except ValueError as exc:
+            raise ConfigurationError(f"COUNTERSIGN_SERVICENOW_PRIORITIES: {exc}") from None
         tickets = ServiceNowTicketSystem(
             http(
                 "servicenow",
@@ -85,6 +89,7 @@ def build_connectors(
             ),
             table=settings.servicenow_table,
             username=settings.servicenow_username,
+            levels=levels,
         )
     else:
         tickets = MockTicketSystem()

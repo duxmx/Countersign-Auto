@@ -15,8 +15,10 @@ Calls used:
   user with the requester's email if there is exactly one, otherwise the
   integration user itself. The live run found that ServiceNow's incident
   form will not resolve an incident without a caller, so one filed without
-  could not be finished by hand until a person set it. Added after that
-  run, so tested against the emulator only; incident table only.
+  could not be finished by hand until a person set it. A second live run
+  filed incidents with the integration user as caller; matching a requester
+  who is a ServiceNow user is tested against the emulator only. Incident
+  table only.
 * ``POST /api/now/table/{table}`` to create, with ``correlation_id`` set to
   the draft's idempotency key.
 * ``GET /api/now/table/{table}?sysparm_query=correlation_id=<key>`` to find a
@@ -53,12 +55,34 @@ STATES: dict[str, TicketStatus] = {
     "8": TicketStatus.CANCELLED,
 }
 
-# ServiceNow derives priority from urgency and impact (1 high, 3 low).
-LEVELS: dict[TicketPriority, str] = {
-    TicketPriority.HIGH: "1",
-    TicketPriority.MEDIUM: "2",
-    TicketPriority.LOW: "3",
+# ServiceNow derives priority from urgency and impact (1 high, 3 low), as
+# (urgency, impact). High is not 1/1: on the live run that made a vendor
+# review Priority 1 - Critical with a one-hour SLA, the priority of an
+# outage. Teams with their own scale set COUNTERSIGN_SERVICENOW_PRIORITIES.
+Level = tuple[str, str]
+LEVELS: dict[TicketPriority, Level] = {
+    TicketPriority.HIGH: ("2", "2"),
+    TicketPriority.MEDIUM: ("3", "2"),
+    TicketPriority.LOW: ("3", "3"),
 }
+_LEVEL = re.compile(r"\s*(high|medium|low)\s*=\s*([123])\s*/\s*([123])\s*")
+
+
+def parse_levels(text: str) -> dict[TicketPriority, Level]:
+    """``LEVELS`` with the overrides in ``text``, such as
+    ``high=1/2,low=3/3`` (urgency/impact). ``ValueError`` names a part that
+    does not fit."""
+    levels = dict(LEVELS)
+    for part in filter(str.strip, text.split(",")):
+        match = _LEVEL.fullmatch(part.lower())
+        if match is None:
+            raise ValueError(
+                f"{part.strip()!r} is not priority=urgency/impact, such as high=2/2;"
+                " priorities are high, medium and low, and each level 1 to 3"
+            )
+        levels[TicketPriority(match[1])] = (match[2], match[3])
+    return levels
+
 
 FIELDS = "sys_id,number,state,correlation_id"
 USERS_PATH = "/api/now/table/sys_user"
@@ -102,9 +126,15 @@ class ServiceNowTicketSystem:
     service = SERVICE
 
     def __init__(
-        self, http: HttpService, *, table: str = "incident", username: str | None = None
+        self,
+        http: HttpService,
+        *,
+        table: str = "incident",
+        username: str | None = None,
+        levels: dict[TicketPriority, Level] | None = None,
     ) -> None:
         self._http = http
+        self._levels = levels or LEVELS
         self._path = f"/api/now/table/{quote(table, safe='')}"
         # ``caller_id`` is an incident field; another table may not have it.
         self._sets_caller = table == "incident"
@@ -150,12 +180,12 @@ class ServiceNowTicketSystem:
         return _ticket(record.result)
 
     def _create(self, draft: TicketDraft) -> Ticket:
-        level = LEVELS[draft.priority]
+        urgency, impact = self._levels[draft.priority]
         fields = {
             "short_description": draft.summary,
             "description": draft.description,
-            "urgency": level,
-            "impact": level,
+            "urgency": urgency,
+            "impact": impact,
             "correlation_id": draft.idempotency_key,
             "correlation_display": "countersign",
         }

@@ -313,3 +313,22 @@ def test_an_incident_filed_without_a_caller_fails_the_check(tmp_path):
     code, out = run(env_file(tmp_path), emulator(SetsNoCaller()))
     assert code == 1
     assert "FAIL  connector: no caller was set" in out
+
+
+def test_by_hand_a_dropped_connection_does_not_end_the_wait(tmp_path):
+    """The first live attempt at this stopped when the laptop lost the
+    instance for a few minutes in the middle of the wait."""
+    fake = FakeServiceNow()
+    polls: list[float] = []
+
+    def outage_then_a_person(seconds: float) -> None:
+        polls.append(seconds)
+        if len(polls) == 1:
+            fake.failures.add(httpx2.ConnectError, method="GET", times=8)
+        for record in fake.records.values():
+            if record["state"] == "1" and len(polls) > 3:
+                fake.set_state(record["sys_id"], "6")
+
+    code, out = run_by_hand(env_file(tmp_path), fake, outage_then_a_person)
+    assert code == 0, out
+    assert out.count("wait  the instance did not answer; still waiting") == 1

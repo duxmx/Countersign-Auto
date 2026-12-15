@@ -86,6 +86,7 @@ from countersign.config import Settings  # noqa: E402
 from countersign.connectors import (  # noqa: E402
     ConnectorError,
     ConnectorRejected,
+    ConnectorUnavailable,
     TicketStatus,
     TicketSystem,
     UnexpectedResponse,
@@ -281,6 +282,7 @@ class Wiring:
             servicenow_username=creds.username,
             servicenow_password=creds.password,
             servicenow_table="incident",
+            servicenow_priorities="",  # the defaults, which the field check expects
         )
         built = build_connectors(
             settings, transport=self.transport, sleep=self.sleep, rand=self.rand
@@ -325,9 +327,20 @@ class ResolveByHand:
             f"todo  resolve {number} in ServiceNow now (State: Resolved, any resolution code"
             f" and notes); waiting up to {minutes} minutes"
         )
+        unreachable = False
         for _ in range(int(self.wait_seconds // self.poll_seconds)):
             self.sleep(self.poll_seconds)
-            if self.instance.stored(sys_id).get("state") in FINISHED_STATES:
+            # A wait of minutes outlasts a dropped connection or a laptop
+            # asleep; the next poll tries again instead of ending the run.
+            try:
+                state = self.instance.stored(sys_id).get("state")
+            except ConnectorUnavailable:
+                if not unreachable:
+                    self.report.line("wait  the instance did not answer; still waiting")
+                unreachable = True
+                continue
+            unreachable = False
+            if state in FINISHED_STATES:
                 return
         raise CheckFailed(f"{number} was not resolved within {minutes} minutes")
 

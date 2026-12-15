@@ -12,8 +12,13 @@ def _no_credentials(monkeypatch):
     developer with a real API key exported would get live network calls from
     the suite. Covers: M0-REQ-03a, ADR-0006
     """
-    for name in (*CREDENTIAL_ENV_VARS, *SECRET_ENV_VARS):
+    for name in (*CREDENTIAL_ENV_VARS, *SECRET_ENV_VARS, *CONNECTOR_TUNING):
         monkeypatch.delenv(name, raising=False)
+
+
+# Not credentials, but they change what a connector sends, so a value left in
+# a developer's shell must not change what the tests see.
+CONNECTOR_TUNING = ("COUNTERSIGN_SERVICENOW_TABLE", "COUNTERSIGN_SERVICENOW_PRIORITIES")
 
 
 @pytest.fixture

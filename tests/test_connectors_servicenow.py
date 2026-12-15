@@ -22,7 +22,7 @@ from countersign.connectors import (
     TicketStatus,
     UnexpectedResponse,
 )
-from countersign.connectors.registry import build_connectors
+from countersign.connectors.registry import ConfigurationError, build_connectors
 from countersign.connectors.servicenow import ServiceNowTicketSystem
 
 
@@ -333,3 +333,59 @@ def test_the_registry_tells_the_connector_its_username(fake):
     ).tickets
     ticket = tickets.create_ticket(asking(None))
     assert caller(fake, ticket) == own_id(fake)
+
+
+# Priority ---------------------------------------------------------------------
+
+
+def levels_sent(fake: FakeServiceNow) -> tuple[str, str]:
+    body = json.loads(posts(fake)[-1].content)
+    return body["urgency"], body["impact"]
+
+
+@pytest.mark.parametrize(
+    ("priority", "levels"),
+    [
+        (TicketPriority.HIGH, ("2", "2")),
+        (TicketPriority.MEDIUM, ("3", "2")),
+        (TicketPriority.LOW, ("3", "3")),
+    ],
+)
+def test_no_priority_is_filed_at_the_level_of_an_outage(fake, priority, levels):
+    """Urgency 1 with impact 1 made a high-tier review Priority 1 - Critical
+    with a one-hour SLA on the live run.
+
+    Covers: M5-REQ-06a
+    """
+    system(fake).create_ticket(draft(priority=priority))
+    assert levels_sent(fake) == levels
+
+
+def test_a_team_can_set_its_own_levels(fake):
+    """Covers: M5-REQ-06a"""
+    settings = Settings(
+        servicenow_instance_url=fake.instance,
+        servicenow_username=fake.username,
+        servicenow_password=fake.password,
+        servicenow_priorities=" HIGH = 1/2 , low=3/3",
+    )
+    tickets = build_connectors(settings, transport=httpx2.MockTransport(fake)).tickets
+    tickets.create_ticket(draft("action-1", priority=TicketPriority.HIGH))
+    assert levels_sent(fake) == ("1", "2")
+    tickets.create_ticket(draft("action-2", priority=TicketPriority.MEDIUM))
+    assert levels_sent(fake) == ("3", "2")  # not overridden: the default
+
+
+@pytest.mark.parametrize(
+    "text", ["high=4/1", "urgent=1/1", "high=1", "high:1/1", "high=1/1;low=3/3"]
+)
+def test_a_level_setting_that_does_not_fit_stops_startup(fake, text):
+    """Covers: M5-REQ-06a"""
+    settings = Settings(
+        servicenow_instance_url=fake.instance,
+        servicenow_username=fake.username,
+        servicenow_password=fake.password,
+        servicenow_priorities=text,
+    )
+    with pytest.raises(ConfigurationError, match="COUNTERSIGN_SERVICENOW_PRIORITIES"):
+        build_connectors(settings, transport=httpx2.MockTransport(fake))
