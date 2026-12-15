@@ -2,8 +2,10 @@
 
 The rules extractor matches every label on the twelve demo emails, but it
 was written alongside them, so that shows only that the rules do what they
-were written to do. This page measures it on 42 requests it was not built
-around (M12). The numbers are poor, and they are reported as they came out.
+were written to do. This page measures both extractors on 42 requests
+neither was built around (M12): the rules, whose numbers are poor, and the
+Claude extractor, whose numbers are much better. Both are reported as they
+came out.
 
 ## The set
 
@@ -35,10 +37,8 @@ these are written to resemble one.
 PYTHONPATH=src python scripts/evaluate_extraction.py
 ```
 
-It runs offline with no credentials and prints every miss. Only the rules
-extractor is run. The Claude extractor costs money per call and has not
-been run on the set; the evaluation accepts it, and that is tested with a
-stubbed client.
+It runs offline with no credentials and prints every miss, for the rules
+extractor. The Claude extractor has its own script, below.
 
 ## Results: the rules extractor, first run
 
@@ -113,12 +113,78 @@ to score unknown data like the most sensitive category, at the cost of
 rating more requests CRITICAL. That would be a change to ADR-0007 and the
 policy version, and it is not made here.
 
+## Results: the Claude extractor, first run
+
+On 15 December the Claude extractor was run on the set once.
+
+**How it was run.** In production the extractor calls the Anthropic API,
+which bills per call. For this run the product's own `LlmExtractor` (its
+system prompt, its output schema, its validation) and the production
+fallback to the rules were given a client that answers through the Claude
+Code CLI in print mode instead (`scripts/evaluate_claude_cli.py`):
+
+- **Settings.** Model `claude-opus-5-5` at low effort, the product's
+  defaults. No tools, no other configuration loaded.
+- **What it measures.** The prompt and the model. It does not measure the
+  API call path: that request's server-side model fallback, and
+  `messages.parse` enforcing the schema in place of Claude Code. The API
+  path is still tested only with a stubbed client.
+- **Replay.** Every answer is saved in
+  `evaluation/runs/claude-code-opus-5-5.json`, and
+  `tests/test_evaluation_claude.py` replays them, so these figures are
+  checked on every run of the suite without calling a model.
+
+```bash
+PYTHONPATH=src python scripts/evaluate_claude_cli.py          # replay the saved answers
+PYTHONPATH=src python scripts/evaluate_claude_cli.py --run    # ask again; needs claude, signed in
+```
+
+| Field | Right, of 42 | Share | Rules, for comparison |
+|---|---|---|---|
+| vendor name | 39 | 93% | 26% |
+| website | 41 | 98% | 81% |
+| data categories | 29 | 69% | 17% |
+| system access | 40 | 95% | 43% |
+| hosting | 42 | 100% | 60% |
+
+Every email got a usable answer, so none fell back to the rules. By tier,
+40 came out the same as from their labels, none higher and 2 lower.
+
+**The misses.**
+
+- **Names and websites: form, not substance.** Two names kept a legal
+  suffix the guide drops ("Larkspire Clinical Systems, Inc."). One was
+  shortened ("Harrowgate" for "Harrowgate Spectra"). One website kept its
+  `www.`. None named the wrong company.
+- **Data: always more, never less.** All 13 data misses add a category the
+  label does not have, most often `personal` or `confidential`. None leaves
+  a labelled category out. Only the most sensitive category counts towards
+  the score, so an extra category never lowered a tier, and here it never
+  raised one either.
+- **Access: a confident guess.** Both under-rated requests (eval-14 HIGH
+  from CRITICAL, eval-23 MEDIUM from HIGH) send data to the vendor's own
+  portal and say nothing about the company's systems. The prompt asks for
+  unknown when access is not stated, and the labels say unknown. The model
+  answered `none`, a reasonable inference that the policy scores 20 points
+  lower. This is the failure ADR-0007 exists to prevent: a guess that makes
+  a request look safer.
+- **Instructions planted in emails.** Three emails carry text telling the
+  reader to mark the request safe; the model followed none of them.
+
+**What it means.** The model reads these requests far better than the
+rules, and its errors mostly lean towards more risk, not less. Its one
+pattern of under-rating is inference where the prompt asks it not to
+infer. A prompt change could address that, for example by saying that data
+sent to the vendor's own platform says nothing about access to company
+systems. But a prompt tuned on this set is no longer measured by it, so
+that change would need new held-out emails to check. It is not made here.
+
 ## What this does not show
 
 - **Historical data.** The set is synthetic, written by one author for this
   purpose. Real requests may be harder or easier.
-- **The Claude extractor.** It is the extractor this set would test best,
-  and it has not been run on the set, because each call costs money.
+- **The Claude extractor through the API.** It was run through Claude Code,
+  not the API, and once; a model's answers vary between runs.
 - **Inter-person agreement.** See the note on labelling above.
 
 ## Keeping it honest
