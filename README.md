@@ -17,7 +17,7 @@ append-only audit log.
 
 ## Status
 
-Every planned milestone, M0 to M11, is done. Each was planned in `specs/`
+Every planned milestone, M0 to M12, is done. Each was planned in `specs/`
 and pushed before it was built, then closed with a results file.
 
 | Milestone | Status |
@@ -34,6 +34,7 @@ and pushed before it was built, then closed with a results file.
 | M9 REST API: intake, reads, monitoring and audit export for other systems, none of it able to approve | done |
 | M10 Key management: add principals, issue, rotate and revoke keys, with no way to lock yourself out | done |
 | M11 Close by hand: a reviewer closes a stuck request with a reason, once nothing on it is in flight | done |
+| M12 Evaluation set: 42 held-out labelled requests, and the rules extractor measured on them | done |
 
 ## Documentation
 
@@ -44,6 +45,7 @@ and pushed before it was built, then closed with a results file.
 | `docs/user-guide.md` | reviewers and auditors using the dashboard |
 | `docs/risk-policy.md` | the risk policy, point by point |
 | `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
+| `docs/evaluation.md` | how well extraction does on 42 requests it was not built for |
 | `docs/mcp-live-run.md`, `docs/servicenow-live-run.md` | the runs against live systems, done by hand |
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each line of the target role, and the evidence for it |
@@ -81,7 +83,11 @@ CI runs the same checks on every push.
 
 ### Extraction with Claude (optional)
 
-With no configuration, extraction uses deterministic rules. Setting
+With no configuration, extraction uses deterministic rules. **The rules
+are narrow.** On 42 held-out requests they found 5 of 36 vendor names and
+got data categories right on 7. Most misses read as unknown, which the
+policy scores as risk, but 3 of the 42 came out a tier lower than their
+labels warrant (`docs/evaluation.md`). Setting
 `ANTHROPIC_API_KEY` switches it to Claude (`claude-opus-5-5` by default,
 `COUNTERSIGN_LLM_MODEL` to change it), with the rules as the fallback if the
 API fails or the answer is unusable. Only that variable is read: a CLI login
@@ -90,7 +96,7 @@ on disk does not switch it on.
 **The Claude path has not been run against the live API in this project's
 checks.** Its tests use a stubbed client shaped like the SDK's response, so
 they prove the wiring, the validation and the fallback, not the model's
-accuracy on the sample emails.
+accuracy on the sample emails or the evaluation set.
 
 ### Mail and ticketing (optional)
 
