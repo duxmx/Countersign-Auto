@@ -11,8 +11,9 @@ every request's method, path, authentication and body, and drive every
 failure path, but an emulator written from the same documentation shares
 any misreading of it.
 
-**ServiceNow has been run once against a real instance** (a developer
-instance on the Brazil release, by hand; `docs/servicenow-live-run.md`):
+**ServiceNow has been run against a real instance** (a developer
+instance on the Brazil release, by hand, three times on its own and once
+behind the MCP server; `docs/servicenow-live-run.md`, `docs/mcp-live-run.md`):
 filing, field storage, the key lookup, reading state and the full approval
 run held. Its failure paths have been run only against the emulator.
 **Microsoft Graph has never been run against a live tenant**; treat it as
@@ -109,8 +110,9 @@ on the live run the write returned 200 and left it empty. Then run with
 minutes for a person to resolve it.
 
 Its tests (`tests/test_servicenow_live_check.py`) run it against the
-emulator, which proves the script, not the connector. It was run once
-against a real instance; `docs/servicenow-live-run.md` has the output.
+emulator, which proves the script, not the connector. It has been run
+three times against a real instance; `docs/servicenow-live-run.md` has the
+output.
 
 ## Mail: Microsoft Graph
 

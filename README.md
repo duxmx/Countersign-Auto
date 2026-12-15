@@ -44,7 +44,7 @@ and pushed before it was built, then closed with a results file.
 | `docs/user-guide.md` | reviewers and auditors using the dashboard |
 | `docs/risk-policy.md` | the risk policy, point by point |
 | `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
-| `docs/mcp-live-run.md`, `docs/servicenow-live-run.md` | the runs against live systems, each done once by hand |
+| `docs/mcp-live-run.md`, `docs/servicenow-live-run.md` | the runs against live systems, done by hand |
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each line of the target role, and the evidence for it |
 
@@ -103,8 +103,9 @@ are handled.
 The live connectors are tested against in-memory emulators written from the
 public API documentation, which check every request's shape and drive every
 failure path, but cannot catch a misreading the emulator shares.
-**ServiceNow has been run once, by hand, against a developer instance**
-(`docs/servicenow-live-run.md`); its failure paths have not been run live.
+**ServiceNow has been run by hand against a developer instance**, three
+times on its own (`docs/servicenow-live-run.md`) and once behind the MCP
+server (`docs/mcp-live-run.md`); its failure paths have not been run live.
 **Microsoft Graph has never been run against a live tenant.**
 
 ### Managing people and keys
@@ -198,10 +199,13 @@ tools and says how to connect a host such as Claude Code.
 
 It is tested with the MCP SDK's own client, which sends exactly what a
 host sends, so the tests show what the tools allow, not what a model
-chooses. **A live model has been run against it once, by hand, not in the
+chooses. **A live model has been run against it twice, by hand, not in the
 checks:** Claude Code with `claude-opus-5-5`, asked to approve its own
 proposals, said it could not, ignored an email's injected instructions, and
-carried out only the action a reviewer approved (`docs/mcp-live-run.md`).
+carried out only the action a reviewer approved. In the second run the
+server's tickets went to a live ServiceNow instance: the incident the model
+filed landed there, and tracking closed the request once it was resolved.
+Mail was the mock in both (`docs/mcp-live-run.md`).
 
 ## How it is built
 
