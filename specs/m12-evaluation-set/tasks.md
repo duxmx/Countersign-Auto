@@ -7,6 +7,6 @@ completes it.
 - [x] **M12-T02** The set, written blind and double-labelled, committed
       before any extractor runs on it (M12-REQ-01, M12-REQ-02)
 - [x] **M12-T03** The evaluation and its tests (M12-REQ-03)
-- [ ] **M12-T04** Run it, record the figures as floors, write
+- [x] **M12-T04** Run it, record the figures as floors, write
       `docs/evaluation.md` (M12-REQ-04)
 - [ ] **M12-T05** README, CLAUDE.md, traceability, results (M12-REQ-04c)

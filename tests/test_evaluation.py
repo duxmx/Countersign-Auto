@@ -235,3 +235,83 @@ def test_the_set_covers_what_the_guide_asks_for():
             assert count(field, value) >= 4, (field, value)
     assert count("vendor_name", UNKNOWN) >= 5
     assert sum(len(label["data_categories"]) > 1 for label in labels) >= 4
+
+
+# The rules extractor on the set (M12-T04). The figures are the first
+# measurement, taken after the set was committed. A change that does worse
+# on any field, or under-rates an email not listed here, fails. A change
+# that does better should raise the floor in the same commit; and once the
+# rules are changed because of this set, it is no longer held out for them
+# (docs/evaluation.md).
+
+FLOORS = {
+    "vendor_name": 11,
+    "vendor_website": 34,
+    "data_categories": 7,
+    "system_access": 18,
+    "hosting": 25,
+}
+UNDER_RATED = {"eval-08", "eval-18", "eval-33"}
+
+
+@pytest.fixture(scope="module")
+def rules_report():
+    from countersign.extraction.heuristic import HeuristicExtractor
+
+    return evaluate(HeuristicExtractor(), SET)
+
+
+@pytest.mark.parametrize("field", FIELDS)
+def test_the_rules_do_no_worse_than_recorded(rules_report, field):
+    """Covers: M12-REQ-04a"""
+    assert rules_report.correct(field) >= FLOORS[field]
+
+
+def test_the_rules_under_rate_no_email_beyond_those_recorded(rules_report):
+    """Covers: M12-REQ-04a, ADR-0007"""
+    assert {c.sample_id for c in rules_report.under_rated} <= UNDER_RATED
+
+
+def test_every_vendor_name_returned_appears_in_its_email():
+    """Covers: M12-REQ-04b, ADR-0008"""
+    from countersign.extraction.heuristic import HeuristicExtractor
+    from countersign.extraction.pipeline import extract_email
+
+    for s in SET:
+        e = s["email"]
+        email = EmailText(sender=e["sender"], subject=e["subject"], body=e["body"])
+        facts = extract_email(HeuristicExtractor(), email).facts
+        assert enforce_vendor_grounding(facts, email.text)[1] is None, s["id"]
+
+
+def test_the_script_reports_the_demo_set_as_all_right():
+    """The demo's twelve were written with the rules, so they match every
+    label (M3-REQ-07b); the script says so in the same report.
+
+    Covers: M12-REQ-03a"""
+    import io
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import evaluate_extraction
+
+    demo = Path(__file__).resolve().parents[1] / "src/countersign/demo/sample_emails.json"
+    out = io.StringIO()
+    assert evaluate_extraction.main(["--set", str(demo)], out=out) == 0
+    text = out.getvalue()
+    assert "12 emails" in text
+    assert text.count("100%") == len(FIELDS)
+    assert "0 under-rated, 0 over-rated" in text
+    assert "misses" not in text
+
+
+def test_a_field_left_out_of_a_label_is_not_counted_and_the_tier_is_not_compared():
+    """Covers: M12-REQ-03a"""
+    s = sample(1, "Onboard Zarvell Labs.", vendor_name="Zarvell Labs")
+    del s["expected"]["hosting"]
+    report = evaluate(
+        Answers({"s1": {"vendor_name": "Zarvell Labs", "hosting": "on_premises"}}), [s]
+    )
+    assert report.labelled["hosting"] == 0 and report.labelled["vendor_name"] == 1
+    assert report.misses == ()
+    assert report.tiers_compared == 0

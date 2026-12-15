@@ -9,6 +9,10 @@ difference is the extraction's doing, not the policy's.
 
 Every email goes through ``extract_email``, so vendor grounding (ADR-0008)
 applies exactly as it does in production.
+
+A label may leave a field out, as some of the demo's do: that field is not
+counted for that email, and the email's tier is not compared, since an
+unlabelled field would be scored as unknown.
 """
 
 from __future__ import annotations
@@ -45,14 +49,18 @@ class TierChange:
 @dataclass(frozen=True)
 class EvaluationReport:
     total: int
+    # field -> emails whose label states it
+    labelled: Mapping[str, int]
     misses: tuple[Miss, ...]
     # Extracted tier below the labelled one: the request would get less
     # scrutiny than it needs (ADR-0007). The costly direction.
     under_rated: tuple[TierChange, ...]
     over_rated: tuple[TierChange, ...]
+    # emails labelled in full, whose tiers were compared
+    tiers_compared: int
 
     def correct(self, field: str) -> int:
-        return self.total - sum(1 for m in self.misses if m.field == field)
+        return self.labelled[field] - sum(1 for m in self.misses if m.field == field)
 
 
 def load_set(path: Path) -> list[dict[str, Any]]:
@@ -81,6 +89,8 @@ def evaluate(extractor: Extractor, samples: Iterable[Mapping[str, Any]]) -> Eval
     misses: list[Miss] = []
     under: list[TierChange] = []
     over: list[TierChange] = []
+    labelled = dict.fromkeys(FIELDS, 0)
+    compared = 0
     total = 0
     for sample in samples:
         total += 1
@@ -90,12 +100,18 @@ def evaluate(extractor: Extractor, samples: Iterable[Mapping[str, Any]]) -> Eval
         got = facts.model_dump(mode="json")
         expected = sample["expected"]
         for field in FIELDS:
+            if field not in expected:
+                continue
+            labelled[field] += 1
             if comparable(field, got[field]) != comparable(field, expected[field]):
                 misses.append(Miss(sample["id"], field, expected[field], got[field]))
-        labelled = assess(VendorFacts.model_validate(dict(expected))).tier
-        extracted = assess(_labelled_only(facts)).tier
-        if extracted.rank < labelled.rank:
-            under.append(TierChange(sample["id"], labelled, extracted))
-        elif extracted.rank > labelled.rank:
-            over.append(TierChange(sample["id"], labelled, extracted))
-    return EvaluationReport(total, tuple(misses), tuple(under), tuple(over))
+        if not set(FIELDS) <= set(expected):
+            continue
+        compared += 1
+        want = assess(VendorFacts.model_validate(dict(expected))).tier
+        have = assess(_labelled_only(facts)).tier
+        if have.rank < want.rank:
+            under.append(TierChange(sample["id"], want, have))
+        elif have.rank > want.rank:
+            over.append(TierChange(sample["id"], want, have))
+    return EvaluationReport(total, labelled, tuple(misses), tuple(under), tuple(over), compared)
