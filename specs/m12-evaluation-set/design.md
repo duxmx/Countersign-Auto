@@ -36,10 +36,11 @@ test fails.
 @dataclass(frozen=True)
 class EvaluationReport:
     total: int
-    correct: dict[str, int]          # field -> emails right
-    misses: dict[str, list[str]]     # field -> sample ids
-    under_rated: list[str]           # extracted tier below labelled tier
-    over_rated: list[str]
+    misses: tuple[Miss, ...]  # sample id, field, label, answer
+    under_rated: tuple[TierChange, ...]  # extracted tier below labelled tier
+    over_rated: tuple[TierChange, ...]
+
+    def correct(self, field: str) -> int: ...
 ```
 
 A field is right when it equals the label; data categories compare as
