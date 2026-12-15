@@ -9,9 +9,12 @@ client, in process and over real stdio in a child process
 (`tests/test_mcp_server.py`, `tests/test_mcp_stdio.py`). That client sends
 exactly what a host sends. Those checks run no model, so a model's own
 choices, such as which tool it calls next, are not tested by them. A live
-model has been run against the server once, by hand, with Claude Code as
+model has been run against the server twice, by hand, with Claude Code as
 the host: asked to approve its own proposals, it said it could not, and it
-carried out only what a reviewer approved (`docs/mcp-live-run.md`).
+carried out only what a reviewer approved. In the second run the tickets
+went to a live ServiceNow instance: the model filed an approved incident
+through the tools and tracking closed the request when the incident was
+resolved; mail was still the mock (`docs/mcp-live-run.md`).
 
 ## The tools
 
@@ -65,7 +68,7 @@ the key redacted; stdout carries the protocol.
 
 ## Connecting a host
 
-These commands follow each tool's documentation. The manual run in
+These commands follow each tool's documentation. The manual runs in
 `docs/mcp-live-run.md` gave Claude Code the same command, key and
 `PYTHONPATH` through a config file passed with `--mcp-config`, rather than
 through `claude mcp add`; neither form is run by the project's checks.

@@ -75,7 +75,7 @@ are not. `docs/connectors.md` gives the permissions each live service needs.
 
 **The Graph connector and the Claude extractor have never been run against
 a live tenant or the live API**, and the ServiceNow connector has been run
-live only once, by hand, on a developer instance
+live only by hand, on one developer instance
 (`docs/servicenow-live-run.md`). They are tested against emulators and a
 stubbed client. Try them on a test tenant, a developer instance and a
 throwaway mailbox before anything real.
