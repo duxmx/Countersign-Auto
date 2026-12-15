@@ -101,9 +101,10 @@ filed as urgency 2 and impact 2 by default, and a team can set its own
 levels with `COUNTERSIGN_SERVICENOW_PRIORITIES`. Confirmed by the second
 run below.
 
-**The ticket key repeats across databases.** Found while writing the
-script, before the run, and recorded in ADR-0011: the key is
-`countersign-action-<id>`, unique only within one database.
+**The ticket key repeated across databases.** Found while writing the
+script, before the run: the key was `countersign-action-<id>`, unique only
+within one database, so the script had to rename each run's key after it.
+Fixed since: keys carry a random id made once per database (ADR-0011).
 
 ## What it does not show
 

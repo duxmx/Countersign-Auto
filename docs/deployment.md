@@ -222,9 +222,13 @@ git pull
 The next command to open the database applies any new migrations, each in
 its own transaction, so a failed migration leaves the database at the last
 version that fully applied. Back up first: code older than the database
-refuses to open it (for now with a Python traceback ending in
-`SchemaTooNewError`, not a tidy message), so going back to an older version of the code means
-restoring the backup taken before the upgrade.
+refuses to open it (a command says so and exits with status 2), so going
+back to an older version of the code means restoring the backup taken
+before the upgrade.
+
+Migration 0007 gives the database a random id that ticket keys carry from
+then on (ADR-0011). Proposals made before it keep their old key, so one
+already filed is still found.
 
 ## Before trusting it with real data
 

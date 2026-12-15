@@ -95,8 +95,13 @@ def test_a_second_run_files_new_incidents_instead_of_finding_the_first(tmp_path)
     assert fake.count() == 4
 
 
-def test_an_incident_already_carrying_the_runs_key_stops_the_full_run(tmp_path):
-    """Covers: M5-REQ-06a"""
+def test_an_incident_already_carrying_the_runs_key_stops_the_full_run(tmp_path, monkeypatch):
+    """Keys carry a random id per database, so this needs a key fixed in
+    advance to happen at all.
+
+    Covers: M5-REQ-06a
+    """
+    monkeypatch.setattr(check, "ticket_key", lambda conn, action_id: "countersign-action-2")
     fake = FakeServiceNow()
     left_over = ServiceNowTicketSystem(
         http_service("servicenow", fake, base_url=fake.instance, auth=(fake.username, PASSWORD))

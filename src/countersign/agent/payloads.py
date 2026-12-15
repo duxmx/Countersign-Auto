@@ -46,11 +46,12 @@ class CreateTicketPayload(_Payload):
     # Optional, so a proposal stored before it existed still parses.
     requester: str | None = Field(default=None, max_length=254)
 
-    def to_draft(self, action_id: int) -> TicketDraft:
-        """The ticket to file. The idempotency key comes from the action, so a
-        retry of the same action finds the ticket it already filed (ADR-0011)."""
+    def to_draft(self, idempotency_key: str) -> TicketDraft:
+        """The ticket to file. The key comes from the action
+        (``db.ticket_key``), so a retry of the same action finds the ticket it
+        already filed (ADR-0011)."""
         return TicketDraft(
-            idempotency_key=f"countersign-action-{action_id}",
+            idempotency_key=idempotency_key,
             summary=self.summary,
             description=self.description,
             priority=self.priority,

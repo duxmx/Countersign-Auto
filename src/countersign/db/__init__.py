@@ -29,6 +29,7 @@ from countersign.db.errors import (
     SchemaTooNewError,
     SelfApprovalError,
 )
+from countersign.db.installation import ticket_key
 from countersign.db.models import (
     ActionStatus,
     AuditEntry,
@@ -81,5 +82,6 @@ __all__ = [
     "resolve_action",
     "schema_version",
     "set_request_status",
+    "ticket_key",
     "transaction",
 ]

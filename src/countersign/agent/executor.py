@@ -43,6 +43,7 @@ from countersign.connectors.errors import (
 )
 from countersign.connectors.registry import Connectors
 from countersign.db.actions import Outcome, claim_action, finish_action
+from countersign.db.installation import ticket_key
 from countersign.db.models import ProposedAction
 
 log = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ def execute_action(
         return finish(Outcome.FAILED, detail=str(exc))
 
     try:
-        result = _send(action_id, payload, connectors)
+        result = _send(conn, action_id, payload, connectors)
     except ConnectorRejected as exc:
         return finish(Outcome.FAILED, detail=str(exc))
     except ConnectorUnavailable as exc:
@@ -97,12 +98,15 @@ def execute_action(
     return finish(Outcome.EXECUTED, result=result)
 
 
-def _send(action_id: int, payload: Payload, connectors: Connectors) -> dict[str, Any]:
+def _send(
+    conn: sqlite3.Connection, action_id: int, payload: Payload, connectors: Connectors
+) -> dict[str, Any]:
     if isinstance(payload, SendEmailPayload):
         connectors.mailbox.send(payload.to_outbound())
         return {"service": connectors.mailbox.service, "sent_to": list(payload.to)}
     if isinstance(payload, CreateTicketPayload):
-        ticket = connectors.tickets.create_ticket(payload.to_draft(action_id))
+        draft = payload.to_draft(ticket_key(conn, action_id))
+        ticket = connectors.tickets.create_ticket(draft)
         return {
             "service": connectors.tickets.service,
             "ticket_id": ticket.id,
