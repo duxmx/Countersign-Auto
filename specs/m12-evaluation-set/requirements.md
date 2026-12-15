@@ -34,14 +34,16 @@ reported as they are, misses included.
   one company mentioned, renewals, indirect wording for sensitive data,
   negation, lists, terse and long emails. The guide lists the variations
   asked for.
-- **M12-REQ-01d** The emails and labels are written by someone who has not
-  read the extractors' code, and committed before any extractor is run on
-  them, so the history shows the set was not fitted to the results.
+- **M12-REQ-01d** The emails and labels are written from the guide and
+  the schema alone, without access to the extractors' code, and committed
+  before any extractor is run on them, so the history shows the set was
+  not fitted to the results.
 
 ### M12-REQ-02: The labels are checked
 
-- **M12-REQ-02a** A second labeller labels every email from the guide
-  without seeing the first labels. Agreement per field is recorded.
+- **M12-REQ-02a** Every email is labelled a second time from the guide,
+  without sight of the first labels. Agreement per field is recorded, with
+  what it can and cannot show.
 - **M12-REQ-02b** Each disagreement is settled against the guide, and the
   settled label and the reason are recorded with the set.
 

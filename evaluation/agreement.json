@@ -1,0 +1,470 @@
+{
+  "about": "The second labelling of the set (M12-REQ-02), made from the guide and the unlabelled emails without sight of the first. Both labellings came from the same labelling process, not two different people, so agreement shows the guide is applied consistently; it is not a measure of agreement between people.",
+  "agreement": {
+    "vendor_name": {
+      "agreed": 42,
+      "of": 42
+    },
+    "vendor_website": {
+      "agreed": 42,
+      "of": 42
+    },
+    "data_categories": {
+      "agreed": 42,
+      "of": 42
+    },
+    "system_access": {
+      "agreed": 42,
+      "of": 42
+    },
+    "hosting": {
+      "agreed": 42,
+      "of": 42
+    }
+  },
+  "disagreements": [],
+  "judgement_calls": [
+    {
+      "id": "eval-06",
+      "field": "data_categories",
+      "call": "internal hostnames, IP ranges and server metrics labelled internal; confidential is arguable, since network layout helps an attacker"
+    },
+    {
+      "id": "eval-12",
+      "field": "data_categories",
+      "call": "shipment manifests for investigational product labelled confidential; internal is arguable"
+    },
+    {
+      "id": "eval-25",
+      "field": "data_categories",
+      "call": "interview recordings with patients labelled health only; the guide defines personal as not health data"
+    },
+    {
+      "id": "eval-34",
+      "field": "data_categories",
+      "call": "samples tracked by participant study ID and consent status labelled health (coded patient-level data)"
+    },
+    {
+      "id": "eval-26",
+      "field": "hosting",
+      "call": "an outsourced service working only in the company's own safety database labelled on_premises; the hosting definitions are written for software"
+    },
+    {
+      "id": "eval-35",
+      "field": "hosting",
+      "call": "an agency working in the company's CMS, with nothing said about where its own service runs, labelled unknown"
+    },
+    {
+      "id": "eval-21",
+      "field": "data_categories",
+      "call": "lab PC software that obviously touches data but names none labelled unknown, following the guide literally"
+    },
+    {
+      "id": "eval-37",
+      "field": "data_categories",
+      "call": "a backup appliance that names no data labelled unknown, following the guide literally"
+    },
+    {
+      "id": "eval-27",
+      "field": "system_access",
+      "call": "admin rights for a two-week install only labelled admin, the highest level granted"
+    },
+    {
+      "id": "eval-09",
+      "field": "vendor_name",
+      "call": "a lowercase name, 'fennimore rsvp', kept as written; whether 'rsvp' is part of the name is unclear"
+    }
+  ],
+  "second_labels": {
+    "eval-01": {
+      "vendor_name": "Quillmoss Bio",
+      "vendor_website": "quillmoss.example",
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-02": {
+      "vendor_name": "Tarnwick Scheduling",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "unknown",
+      "hosting": "unknown"
+    },
+    "eval-03": {
+      "vendor_name": "Larkspire Clinical Systems",
+      "vendor_website": "larkspire-clinical.example",
+      "data_categories": [
+        "health",
+        "personal"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-04": {
+      "vendor_name": "Brindlegate Screening",
+      "vendor_website": null,
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-05": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential",
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-06": {
+      "vendor_name": "Hexfield Telemetry",
+      "vendor_website": "hexfieldtelemetry.example",
+      "data_categories": [
+        "internal"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-07": {
+      "vendor_name": "Plumcrest Signals",
+      "vendor_website": "plumcrest.example",
+      "data_categories": [
+        "public"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-08": {
+      "vendor_name": "Corvane Instruments",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential",
+        "health"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-09": {
+      "vendor_name": "fennimore rsvp",
+      "vendor_website": null,
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-10": {
+      "vendor_name": "Vantorell Translate",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-11": {
+      "vendor_name": "Sablewood Analytics",
+      "vendor_website": "sablewood-analytics.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-12": {
+      "vendor_name": "Grisholm Logistics",
+      "vendor_website": "grisholm.example",
+      "data_categories": [
+        "confidential",
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-13": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-14": {
+      "vendor_name": "Ombrelline Data Labs",
+      "vendor_website": "portal.ombrelline.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-15": {
+      "vendor_name": "Wrenfold Surveys",
+      "vendor_website": "wrenfold.example",
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-16": {
+      "vendor_name": "Cindermoor Process Control",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-17": {
+      "vendor_name": "Pellucine Archive",
+      "vendor_website": null,
+      "data_categories": [
+        "internal"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-18": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "read",
+      "hosting": "unknown"
+    },
+    "eval-19": {
+      "vendor_name": "Tolliver Media Monitoring",
+      "vendor_website": "tolliver-media.example",
+      "data_categories": [
+        "public"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-20": {
+      "vendor_name": "Quenby Identity",
+      "vendor_website": "quenby-id.example",
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "admin",
+      "hosting": "vendor_cloud"
+    },
+    "eval-21": {
+      "vendor_name": "Harrowgate Spectra",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "none",
+      "hosting": "on_premises"
+    },
+    "eval-22": {
+      "vendor_name": "Bramblecote Expenses",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential",
+        "personal"
+      ],
+      "system_access": "admin",
+      "hosting": "vendor_cloud"
+    },
+    "eval-23": {
+      "vendor_name": "Fernhallow Insights",
+      "vendor_website": "fernhallow.example",
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-24": {
+      "vendor_name": "Saltreed Video",
+      "vendor_website": "saltreed.example",
+      "data_categories": [
+        "public"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-25": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "unknown",
+      "hosting": "unknown"
+    },
+    "eval-26": {
+      "vendor_name": "Thistledown PV Services",
+      "vendor_website": null,
+      "data_categories": [
+        "health",
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-27": {
+      "vendor_name": "Ravelstone Search",
+      "vendor_website": "ravelstone.example",
+      "data_categories": [
+        "confidential",
+        "internal"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-28": {
+      "vendor_name": "Gallimore Cytometry",
+      "vendor_website": "gallimore-cyto.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-29": {
+      "vendor_name": "Ostrander Learning",
+      "vendor_website": "ostrander-lms.example",
+      "data_categories": [
+        "internal",
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-30": {
+      "vendor_name": "Kilnworth Barcode",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "unknown",
+      "hosting": "on_premises"
+    },
+    "eval-31": {
+      "vendor_name": "Mistlebrook Clinical Imaging",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "read",
+      "hosting": "unknown"
+    },
+    "eval-32": {
+      "vendor_name": "Oriel Bramwell Consulting",
+      "vendor_website": "oriel-bramwell.example",
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "read",
+      "hosting": "unknown"
+    },
+    "eval-33": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "internal",
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-34": {
+      "vendor_name": "Lindqvist-Faro Biobank",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-35": {
+      "vendor_name": "Cobaltine Digital",
+      "vendor_website": "cobaltine.example",
+      "data_categories": [
+        "internal",
+        "public"
+      ],
+      "system_access": "admin",
+      "hosting": "unknown"
+    },
+    "eval-36": {
+      "vendor_name": "Peregrine Wharf Payroll",
+      "vendor_website": null,
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-37": {
+      "vendor_name": "Brackenhurst Backup",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-38": {
+      "vendor_name": "Ivywell Occupational Health",
+      "vendor_website": "ivywell.example",
+      "data_categories": [
+        "health",
+        "personal"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-39": {
+      "vendor_name": "Quarrington Literature Watch",
+      "vendor_website": null,
+      "data_categories": [
+        "personal",
+        "public"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-40": {
+      "vendor_name": "ambergrist labs",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "write",
+      "hosting": "unknown"
+    },
+    "eval-41": {
+      "vendor_name": "Thorncastle Talent",
+      "vendor_website": "thorncastle-talent.example",
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-42": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    }
+  }
+}

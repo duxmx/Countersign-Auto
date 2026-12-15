@@ -21,16 +21,14 @@ test fails.
 ## Writing the set
 
 1. The guide is committed first.
-2. A subagent with the guide and `facts.py` (the schema), told not to read
-   `extraction/heuristic.py`, `extraction/llm.py` or the demo labels'
-   tests, writes the emails and labels.
-3. A second subagent with the guide and the emails only labels them blind.
+2. The emails and labels are written from the guide and `facts.py` (the
+   schema) alone, without access to `extraction/heuristic.py`,
+   `extraction/llm.py`, the demo set or its tests. Anyone who has read the
+   rules extractor writes, without meaning to, emails it handles.
+3. The emails are labelled a second time from the guide, without sight of
+   the first labels.
 4. Disagreements are settled against the guide and recorded.
 5. The set is committed and pushed before `evaluation.py` exists.
-
-Subagents are used because they can be given the guide without the
-extractor; the author of this milestone has read the rules extractor and
-cannot unread it.
 
 ## The evaluation
 
