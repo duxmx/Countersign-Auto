@@ -132,6 +132,30 @@ def test_finished_tickets_close_their_requests(db, agent, connectors, reviewer, 
     assert len(ops.view_requests(db, agent_principal, status=RequestStatus.IN_REVIEW)) == 7
 
 
+def test_a_finished_ticket_with_its_email_pending_is_held(
+    db, agent, connectors, reviewer, agent_principal
+):
+    """Covers: M6-REQ-06a, M6-REQ-07a, ADR-0019"""
+    agent.run_once()
+    for action in ops.view_queue(db, reviewer):
+        if action.kind == "create_ticket":
+            ops.decide(
+                db,
+                reviewer,
+                action.id,
+                expected_version=action.version,
+                decision=ActionStatus.APPROVED,
+            )
+    agent.run_once()
+    filed = ops.view_actions(db, agent_principal, status=ActionStatus.EXECUTED)
+    for action in filed[:5]:
+        connectors.tickets.set_status(action.result["ticket_id"], TicketStatus.RESOLVED)
+    summary = agent.run_once().summary()
+    assert (summary["closed"], summary["held"]) == (0, 5)
+    assert ops.view_requests(db, agent_principal, status=RequestStatus.CLOSED) == []
+    assert connectors.mailbox.sent == []
+
+
 def test_a_mailbox_outage_does_not_stop_the_rest_of_the_run(db, agent, connectors, reviewer):
     """Covers: M6-REQ-07b"""
     agent.run_once()
@@ -158,6 +182,7 @@ def test_the_report_counts_what_happened(db, agent, reviewer):
         "unknown": 0,
         "released": 0,
         "closed": 0,
+        "held": 0,
         "problems": 0,
     }
     approve_all(db, reviewer)

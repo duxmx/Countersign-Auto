@@ -348,11 +348,8 @@ def resolve(
 
 STALE_AFTER = timedelta(minutes=15)
 
-# Proposals that may still change or still reach another system. Closing
-# over one would leave work in flight on a case the record calls closed.
-OPEN_ACTION_STATUSES = frozenset(
-    {ActionStatus.PENDING, ActionStatus.APPROVED, ActionStatus.EXECUTING, ActionStatus.UNKNOWN}
-)
+# One definition for both ways a request closes (ADR-0018, ADR-0019).
+OPEN_ACTION_STATUSES = _actions.OPEN_ACTION_STATUSES
 CLOSE_REASON_MAX = 2000
 
 
@@ -425,7 +422,8 @@ def recover_stale(
 @requires(Permission.REQUEST_TRACK)
 def track(conn: sqlite3.Connection, principal: Principal, *, tickets: TicketSystem) -> TrackReport:
     """Read each filed ticket on an open request, and close the request when
-    its ticket is resolved, closed or cancelled (M6-REQ-06)."""
+    its ticket is resolved, closed or cancelled and nothing on it is still
+    in flight (M6-REQ-06, ADR-0019)."""
     return track_tickets(conn, tickets, actor=principal.name)
 
 

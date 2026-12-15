@@ -1,4 +1,4 @@
-"""Tracking filed tickets and closing their requests (M6-REQ-06)."""
+"""Tracking filed tickets and closing their requests (M6-REQ-06, ADR-0019)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,16 @@ from countersign.connectors import ConnectorUnavailable, TicketStatus
 from countersign.connectors.mock import MockMailbox, MockTicketSystem
 from countersign.connectors.registry import Connectors
 from countersign.connectors.servicenow import ServiceNowTicketSystem
-from countersign.db import ActionStatus, get_request, ingest_request, list_audit
+from countersign.db import (
+    ActionStatus,
+    Outcome,
+    claim_action,
+    decide_action,
+    finish_action,
+    get_request,
+    ingest_request,
+    list_audit,
+)
 from countersign.db.models import RequestStatus
 from countersign.extraction.facts import Extraction, VendorFacts
 from countersign.extraction.store import record_extraction
@@ -29,8 +38,9 @@ def reviewer(principals):
     return principals["reviewer"].principal
 
 
-def filed_ticket(db, agent, reviewer, tickets, n: int = 1):
-    """A request planned, its ticket approved and filed; returns (request id, action)."""
+def filed_ticket(db, agent, reviewer, tickets, n: int = 1, *, email: str = "rejected"):
+    """A request planned, its ticket approved and filed, and its email left in
+    ``email``; returns (request id, ticket action)."""
     request_id = ingest_request(
         db,
         source_message_id=f"<track-{n}@example.com>",
@@ -43,7 +53,8 @@ def filed_ticket(db, agent, reviewer, tickets, n: int = 1):
     facts = VendorFacts(vendor_name="Acme Labs")
     record_extraction(db, request_id, Extraction(facts=facts, extractor="heuristic"), actor="a")
     assess_request(db, request_id, actor="agent-1")
-    _, ticket = ops.plan(db, agent, request_id)
+    first, ticket = ops.plan(db, agent, request_id)
+    put_in(db, first, email)
     approved = ops.decide(
         db, reviewer, ticket.id, expected_version=1, decision=ActionStatus.APPROVED
     )
@@ -56,6 +67,30 @@ def filed_ticket(db, agent, reviewer, tickets, n: int = 1):
     )
     assert done.status is ActionStatus.EXECUTED
     return request_id, done
+
+
+def put_in(db, action, status: str) -> None:
+    """Move a pending proposal to ``status`` the way the system would."""
+    if status == "pending":
+        return
+    decision = ActionStatus.REJECTED if status == "rejected" else ActionStatus.APPROVED
+    action = decide_action(
+        db, action.id, expected_version=action.version, decision=decision, decided_by="reviewer-1"
+    )
+    if status in ("rejected", "approved"):
+        return
+    action = claim_action(db, action.id, expected_version=action.version, actor="agent-1")
+    if status == "executing":
+        return
+    outcome = {"executed": Outcome.EXECUTED, "failed": Outcome.FAILED}.get(status, Outcome.UNKNOWN)
+    finish_action(db, action.id, expected_version=action.version, outcome=outcome, actor="a")
+
+
+def email_of(db, reviewer, request_id):
+    (email,) = [
+        a for a in ops.view_request(db, reviewer, request_id).actions if a.kind == "send_email"
+    ]
+    return email
 
 
 def test_an_open_ticket_changes_nothing(db, agent, reviewer):
@@ -88,6 +123,53 @@ def test_a_finished_ticket_closes_its_request(db, agent, reviewer, status):
     assert entry.detail["ticket"] == action.result["ticket_number"]
     # Closed requests are not read again.
     assert ops.track(db, agent, tickets=tickets).tickets == ()
+
+
+@pytest.mark.parametrize("open_status", ["pending", "approved", "executing", "unknown"])
+def test_a_finished_ticket_waits_for_open_proposals(db, agent, reviewer, open_status):
+    """A pending email could still be approved, and an approved one would
+    still be sent, about a case the record calls closed. Found in the MCP
+    run with live ServiceNow (docs/mcp-live-run.md).
+
+    Covers: M6-REQ-06a, ADR-0019
+    """
+    tickets = MockTicketSystem()
+    request_id, action = filed_ticket(db, agent, reviewer, tickets, email=open_status)
+    email = email_of(db, reviewer, request_id)
+    tickets.set_status(action.result["ticket_id"], TicketStatus.RESOLVED)
+    before = len(list_audit(db))
+    (seen,) = ops.track(db, agent, tickets=tickets).tickets
+    assert seen.status is TicketStatus.RESOLVED
+    assert not seen.request_closed
+    assert seen.waiting_on == (email.id,)
+    assert get_request(db, request_id).status is RequestStatus.IN_REVIEW
+    assert len(list_audit(db)) == before
+
+
+def test_the_request_closes_once_the_open_proposals_are_settled(db, agent, reviewer):
+    """Covers: M6-REQ-06a, ADR-0019"""
+    tickets = MockTicketSystem()
+    request_id, action = filed_ticket(db, agent, reviewer, tickets, email="pending")
+    tickets.set_status(action.result["ticket_id"], TicketStatus.RESOLVED)
+    assert not ops.track(db, agent, tickets=tickets).tickets[0].request_closed
+    email = email_of(db, reviewer, request_id)
+    ops.decide(
+        db, reviewer, email.id, expected_version=email.version, decision=ActionStatus.REJECTED
+    )
+    (seen,) = ops.track(db, agent, tickets=tickets).tickets
+    assert seen.request_closed
+    assert seen.waiting_on == ()
+    assert get_request(db, request_id).status is RequestStatus.CLOSED
+
+
+@pytest.mark.parametrize("finished", ["rejected", "executed", "failed"])
+def test_finished_proposals_do_not_hold_a_request_open(db, agent, reviewer, finished):
+    """Covers: M6-REQ-06a, ADR-0019"""
+    tickets = MockTicketSystem()
+    request_id, action = filed_ticket(db, agent, reviewer, tickets, email=finished)
+    tickets.set_status(action.result["ticket_id"], TicketStatus.CLOSED)
+    assert ops.track(db, agent, tickets=tickets).tickets[0].request_closed
+    assert get_request(db, request_id).status is RequestStatus.CLOSED
 
 
 def test_tracking_reads_servicenow_state(db, agent, reviewer):
