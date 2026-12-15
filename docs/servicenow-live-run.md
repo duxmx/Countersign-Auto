@@ -1,13 +1,15 @@
 # ServiceNow connector: a live run
 
-On 14 December 2026 the ServiceNow connector was run, once and by hand,
-against a real ServiceNow instance: a free personal developer instance on
+On 14 December 2026 the ServiceNow connector was run by hand against a real
+ServiceNow instance: a free personal developer instance on
 the Brazil release. Until then it had only met an in-memory emulator written
 from the same public documentation as the connector, which cannot catch a
 misreading the two share.
 
 This page records what was run, what held, what did not, and what it found.
-It is evidence from one run on one instance, not a test that runs in CI.
+A second run on 15 December, after fixes for what the first one found, is
+recorded at the end. It is evidence from two runs on one instance, not a
+test that runs in CI.
 
 ## How it was run
 
@@ -88,15 +90,16 @@ Countersign needs.
 ServiceNow form, the person had to set the Caller field first, which the
 form makes mandatory. Fixed after the run: the connector now sets the
 requester as caller when ServiceNow knows exactly one active user with
-their address, and the integration user otherwise. That fix has been
-tested against the emulator only, not yet on the instance.
+their address, and the integration user otherwise. Confirmed by the second
+run below.
 
 **A high-tier review became a Priority 1 incident.** Countersign files a
 high-tier vendor as urgency 1 and impact 1, which this instance turned into
 Priority 1 - Critical and a one-hour resolution SLA. A low-tier one
 (urgency 3, impact 3) became Priority 4. Changed after the run: high is now
 filed as urgency 2 and impact 2 by default, and a team can set its own
-levels with `COUNTERSIGN_SERVICENOW_PRIORITIES`.
+levels with `COUNTERSIGN_SERVICENOW_PRIORITIES`. Confirmed by the second
+run below.
 
 **The ticket key repeats across databases.** Found while writing the
 script, before the run, and recorded in ADR-0011: the key is
@@ -117,3 +120,41 @@ script, before the run, and recorded in ADR-0011: the key is
 Two earlier attempts on the same day filed INC0010001 and INC0010002
 before the resolve problem was understood. They were left open on the
 instance and played no part in the result above.
+
+## Second run: the caller and the priority
+
+On 15 December 2026 the same command was run again on the same instance,
+after the connector gained a caller and a lower default priority. A run
+attempted before it stopped when the laptop lost the instance during the
+wait; the script now keeps waiting through a dropped connection.
+
+```text
+Countersign ServiceNow live check, run 20261215T030829Z-5a51f1
+ok    sign-in: devxxxxxx.service-now.com answered the Table API
+ok    file: INC0010006 filed, read as new
+ok    fields: all 6 fields kept, and a caller set; priority set by the instance: 4
+ok    idempotency: filing again returned INC0010006; one incident carries the key
+todo  resolve INC0010006 in ServiceNow now (State: Resolved, any resolution code and notes); waiting up to 15 minutes
+ok    read state: INC0010006 finished; the connector read resolved
+ok    plan: request 1 planned; ticket proposal 2 pending
+ok    execute: approved by the reviewer, filed by the agent as INC0010007
+todo  resolve INC0010007 in ServiceNow now (State: Resolved, any resolution code and notes); waiting up to 15 minutes
+ok    track: INC0010007 resolved in ServiceNow; the agent closed request 1 (audit: ticket INC0010007, resolved)
+ok    tidy: INC0010007 no longer carries countersign-action-2, so the next run can file afresh
+ok    wrong password: refused with HTTP 401 (servicenow check_sign_in: HTTP 401: User is not authenticated: Required to provide Auth information)
+Every check held.
+```
+
+The high-tier review, read back from the instance before it was resolved:
+
+| | First run (INC0010004) | Second run (INC0010007) |
+|---|---|---|
+| Urgency and impact | 1 and 1 | 2 and 2 |
+| Priority | 1 - Critical, with a one-hour SLA | 3 - Moderate |
+| Caller | empty | Countersign Integration |
+
+Both incidents in this run had the integration user as caller: the check
+incident has no requester, and the sample's requester is not a user on
+this instance. Matching a requester who is a ServiceNow user has still run
+only against the emulator. INC0010005, from the interrupted attempt, was
+left open.
