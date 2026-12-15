@@ -58,6 +58,7 @@ class RunReport:
             "unknown": by_status.get("unknown", 0),
             "released": by_status.get("approved", 0),
             "closed": sum(t.request_closed for t in self.tracked.tickets) if self.tracked else 0,
+            "held": sum(bool(t.waiting_on) for t in self.tracked.tickets) if self.tracked else 0,
             "problems": len(self.problems),
         }
 

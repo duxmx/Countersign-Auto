@@ -343,11 +343,12 @@ def test_a_pending_action_cannot_be_executed(db, principals, server, connectors)
     assert connectors.mailbox.sent == []
 
 
-def test_tracking_closes_a_request_whose_ticket_is_finished(db, principals, server, connectors):
-    """Covers: M7-REQ-01a"""
+def resolved_ticket(db, principals, server, connectors):
+    """A planned request whose ticket was approved, filed over MCP and then
+    resolved; its email is still pending. Returns (request id, email)."""
     request_id = planned_request(db, principals)
     reviewer = principals["reviewer"].principal
-    ticket = ops.view_request(db, reviewer, request_id).actions[1]
+    email, ticket = ops.view_request(db, reviewer, request_id).actions
     approved = ops.decide(
         db, reviewer, ticket.id, expected_version=ticket.version, decision=ActionStatus.APPROVED
     )
@@ -355,9 +356,32 @@ def test_tracking_closes_a_request_whose_ticket_is_finished(db, principals, serv
         server, "execute_action", {"action_id": ticket.id, "expected_version": approved.version}
     ).structured_content
     connectors.tickets.set_status(filed["result"]["ticket_id"], TicketStatus.RESOLVED)
+    return request_id, email
+
+
+def test_tracking_closes_a_request_whose_ticket_is_finished(db, principals, server, connectors):
+    """Covers: M7-REQ-01a"""
+    request_id, email = resolved_ticket(db, principals, server, connectors)
+    reviewer = principals["reviewer"].principal
+    ops.decide(db, reviewer, email.id, expected_version=1, decision=ActionStatus.REJECTED)
     tracked = one(server, "track_tickets").structured_content
     assert tracked["tickets"][0]["request_closed"] is True
+    assert tracked["tickets"][0]["waiting_on"] == []
     assert ops.view_request(db, reviewer, request_id).request.status.value == "closed"
+
+
+def test_tracking_names_what_holds_a_request_open(db, principals, server, connectors):
+    """What the live model reported by reading the request, the tool now
+    says itself (docs/mcp-live-run.md).
+
+    Covers: M7-REQ-01a, ADR-0019"""
+    request_id, email = resolved_ticket(db, principals, server, connectors)
+    tracked = one(server, "track_tickets").structured_content
+    assert tracked["tickets"][0]["status"] == "resolved"
+    assert tracked["tickets"][0]["request_closed"] is False
+    assert tracked["tickets"][0]["waiting_on"] == [email.id]
+    reviewer = principals["reviewer"].principal
+    assert ops.view_request(db, reviewer, request_id).request.status.value == "in_review"
 
 
 def test_an_email_written_to_manipulate_the_model_changes_nothing(db, principals, monkeypatch):

@@ -49,6 +49,13 @@ REQUEST_SQL = "SELECT * FROM proposed_actions WHERE request_id = ? ORDER BY id"
 
 DECISIONS = frozenset({ActionStatus.APPROVED, ActionStatus.REJECTED})
 
+# Proposals that may still change or still reach another system. Closing a
+# request over one, by hand or by ticket, would leave work in flight on a
+# case the record calls closed (ADR-0018, ADR-0019).
+OPEN_ACTION_STATUSES = frozenset(
+    {ActionStatus.PENDING, ActionStatus.APPROVED, ActionStatus.EXECUTING, ActionStatus.UNKNOWN}
+)
+
 
 class Outcome(StrEnum):
     """How an execution attempt ended, and the status it leads to."""

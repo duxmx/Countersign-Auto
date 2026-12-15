@@ -192,7 +192,8 @@ def build_server(
     @server.tool(annotations=OUTSIDE)
     def track_tickets() -> TrackingView:
         """Read the state of every filed ticket on an open request, and close
-        each request whose ticket is finished."""
+        each request whose ticket is finished. A request with a proposal still
+        open stays open; `waiting_on` lists those proposals."""
         report = call(lambda c, p: ops.track(c, p, tickets=connectors.tickets))
         return TrackingView(
             tickets=[
@@ -202,6 +203,7 @@ def build_server(
                     ticket_number=t.ticket_number,
                     status=t.status.value,
                     request_closed=t.request_closed,
+                    waiting_on=list(t.waiting_on),
                 )
                 for t in report.tickets
             ],

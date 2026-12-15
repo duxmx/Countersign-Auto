@@ -96,8 +96,9 @@ arguments or prints them. It checks, stopping at the first failure:
    it), filing again with the key returns the same incident, and a resolved
    incident reads as resolved;
 3. on a scratch database of synthetic data, deleted after, the agent plans a
-   request, a reviewer approves the ticket, the agent files it, the script
-   resolves it, and the agent's next run closes the request;
+   request, a reviewer approves the ticket and rejects the email, the agent
+   files the ticket, the script resolves it, and the agent's next run closes
+   the request;
 4. a wrong password is refused, and the error does not repeat it.
 
 The script resolves incidents itself with `PATCH`, which the connector never

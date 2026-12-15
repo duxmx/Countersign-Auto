@@ -119,7 +119,10 @@ every proposal made for it, and its history. Above the list are counts of
 requests by status and of open requests by tier.
 
 A request closes when its review ticket is resolved, closed or cancelled
-in the ticketing system.
+in the ticketing system and nothing on it is still in flight. If a
+proposal is still waiting for a decision, approved but not yet sent, or of
+unknown outcome, the request stays in review until you decide or settle
+it; the agent closes it on its next run.
 
 ### Closing a request by hand
 

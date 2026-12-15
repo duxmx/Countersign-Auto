@@ -112,7 +112,8 @@ agent's run (`agent/runner.py`); step 5 is a person.
    sends exactly that payload, and records the outcome. A model connected
    through the MCP server can do this step too, for approved actions only.
 7. **Track.** `agent/tracking.py` reads each filed ticket. When the
-   security team resolves, closes or cancels it, the request closes.
+   security team resolves, closes or cancels it, the request closes, once
+   no proposal on it is still in flight (ADR-0019).
 
 ## State
 
@@ -139,8 +140,9 @@ stateDiagram-v2
 
 Requests go `received` (stored) to `in_review` (planned) to `closed`.
 A request closes when its ticket is finished, or when a reviewer closes it
-by hand with a reason, which is allowed only once no proposal on it is
-pending, approved, being carried out or of unknown outcome (ADR-0018).
+by hand with a reason. Either way it closes only once no proposal on it is
+pending, approved, being carried out or of unknown outcome (ADR-0018,
+ADR-0019); a finished ticket's request waits in review until then.
 Nothing can be proposed for a closed request.
 
 ## Data

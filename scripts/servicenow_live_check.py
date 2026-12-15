@@ -473,6 +473,18 @@ def _full_run(
     ops.decide(
         conn, reviewer, action.id, expected_version=action.version, decision=ActionStatus.APPROVED
     )
+    # The check is of ticketing: the questionnaire email is rejected, so
+    # nothing is left in flight when the ticket is resolved (ADR-0019).
+    for other in detail.actions:
+        if other.id != action.id:
+            ops.decide(
+                conn,
+                reviewer,
+                other.id,
+                expected_version=other.version,
+                decision=ActionStatus.REJECTED,
+                note="live check: ticketing only",
+            )
     second = runner.run_once()
     filed = ops.view_action(conn, reviewer, action.id)
     if filed.status is not ActionStatus.EXECUTED or second.problems:

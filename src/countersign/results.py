@@ -145,6 +145,8 @@ class TicketState(_Result):
     ticket_number: str
     status: str
     request_closed: bool
+    # Open proposals keeping a finished ticket's request open (ADR-0019).
+    waiting_on: list[int]
 
 
 class TrackingView(_Result):
