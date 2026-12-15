@@ -48,12 +48,10 @@ ServiceNow, which is also how a ticket is finished in real use.
 It leaves two resolved incidents behind, both marked as synthetic in their
 short description.
 
-Action ids in the scratch database start at 1 on every run, so the full-run
-ticket's key (``countersign-action-<id>``) is the same each time. Before
-filing, the script checks that no incident already carries it, and after
-the run it renames that incident's ``correlation_id`` so the next run does
-not find it. The same collision would hit any two Countersign databases
-pointed at one instance; that is a limit of the key, not of this script.
+Each scratch database has its own random id, which the full-run ticket's
+key carries (``db.ticket_key``), so runs do not find each other's incidents.
+Before filing, the script still checks that no incident carries the key,
+since reusing one would pass the check without filing anything.
 """
 
 from __future__ import annotations
@@ -78,7 +76,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from countersign import operations as ops  # noqa: E402
-from countersign.agent.payloads import ActionKind, parse_payload  # noqa: E402
+from countersign.agent.payloads import ActionKind  # noqa: E402
 from countersign.agent.runner import Agent  # noqa: E402
 from countersign.auth import Role  # noqa: E402
 from countersign.auth.principals import bootstrap_admin  # noqa: E402
@@ -95,7 +93,7 @@ from countersign.connectors.http import HttpService, Transport, make_client  # n
 from countersign.connectors.mock import MockMailbox  # noqa: E402
 from countersign.connectors.models import InboundEmail, TicketDraft, TicketPriority  # noqa: E402
 from countersign.connectors.registry import Connectors, build_connectors  # noqa: E402
-from countersign.db import ActionStatus, DataError, connect, list_audit  # noqa: E402
+from countersign.db import ActionStatus, DataError, connect, list_audit, ticket_key  # noqa: E402
 from countersign.db.models import RequestStatus  # noqa: E402
 from countersign.demo import load_samples  # noqa: E402
 from countersign.extraction.heuristic import HeuristicExtractor  # noqa: E402
@@ -447,7 +445,7 @@ def _full_run(
     (request_id,) = first.planned
     detail = ops.view_request(conn, reviewer, request_id)
     (action,) = [a for a in detail.actions if a.kind == ActionKind.CREATE_TICKET.value]
-    key = parse_payload(action.kind, action.payload).to_draft(action.id).idempotency_key
+    key = ticket_key(conn, action.id)
     stale = instance.by_key(key)
     if stale:
         numbers = ", ".join(str(r.get("number")) for r in stale)
@@ -482,10 +480,6 @@ def _full_run(
         f"{number} resolved in ServiceNow; the agent closed request {request_id}"
         f" (audit: ticket {closing.detail.get('ticket')}, {closing.detail.get('ticket_status')})",
     )
-
-    retired = f"{key}-done-{run_id}"[:100]
-    instance.update(sys_id, {"correlation_id": retired}, "retire_key")
-    report.ok("tidy", f"{number} no longer carries {key}, so the next run can file afresh")
 
 
 def check_wrong_password(report: Report, wiring: Wiring, creds: Credentials) -> None:

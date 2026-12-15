@@ -28,6 +28,7 @@ from countersign.db import (
     get_action,
     ingest_request,
     list_audit,
+    ticket_key,
 )
 from countersign.extraction.facts import Extraction, VendorFacts
 from countersign.extraction.store import record_extraction
@@ -241,7 +242,7 @@ def test_an_approved_ticket_is_filed_and_its_number_kept(db, agent, reviewer, pl
     (record,) = fake.records.values()
     assert done.status is ActionStatus.EXECUTED
     assert done.result["ticket_number"] == record["number"]
-    assert record["correlation_id"] == f"countersign-action-{ticket.id}"
+    assert record["correlation_id"] == ticket_key(db, ticket.id)
     assert record["short_description"] == approved.payload["summary"]
     assert record["description"] == approved.payload["description"]
 

@@ -111,17 +111,22 @@ def test_a_payload_that_does_not_fit_is_refused_with_the_reason(kind, payload, w
         parse_payload(kind, payload)
 
 
-def test_a_ticket_key_comes_from_its_action():
-    """Covers: M6-REQ-04b, ADR-0011"""
+def test_a_ticket_is_filed_under_the_key_it_is_given():
+    """The key itself comes from ``db.ticket_key`` (``test_db_installation``).
+
+    Covers: M6-REQ-04b, ADR-0011
+    """
     payload = CreateTicketPayload(summary="s", description="d", priority=TicketPriority.LOW)
-    assert payload.to_draft(42).idempotency_key == "countersign-action-42"
+    assert payload.to_draft("countersign-0a1b2c3d4e5f-action-42").idempotency_key == (
+        "countersign-0a1b2c3d4e5f-action-42"
+    )
 
 
 def test_the_ticket_names_its_requester_for_the_caller(request_row):
     """Covers: M6-REQ-01a"""
     payload = draft_ticket(request_row, KNOWN, record_for(KNOWN))
     assert payload.requester == "scientist@corp.example"
-    assert payload.to_draft(1).requester_email == "scientist@corp.example"
+    assert payload.to_draft("k-1").requester_email == "scientist@corp.example"
 
 
 def test_a_ticket_proposed_before_the_requester_was_kept_still_parses():
@@ -131,7 +136,7 @@ def test_a_ticket_proposed_before_the_requester_was_kept_still_parses():
     """
     parsed = parse_payload(ActionKind.CREATE_TICKET, GOOD[ActionKind.CREATE_TICKET])
     assert parsed.requester is None
-    assert parsed.to_draft(1).requester_email is None
+    assert parsed.to_draft("k-1").requester_email is None
 
 
 # The email --------------------------------------------------------------------
