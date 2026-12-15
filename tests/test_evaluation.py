@@ -19,6 +19,9 @@ from countersign.risk import Tier
 
 SET_PATH = Path(__file__).resolve().parents[1] / "evaluation" / "emails.json"
 SET = load_set(SET_PATH)
+# The second batch, written to measure a prompt change (docs/evaluation.md).
+SET_2 = load_set(SET_PATH.with_name("emails-2.json"))
+EVERY = SET + SET_2
 
 
 class Answers:
@@ -187,9 +190,20 @@ def test_the_set_is_big_enough_and_apart_from_the_demo():
     assert not demo_bodies & {s["email"]["body"] for s in SET}
 
 
+def test_the_second_batch_is_apart_from_the_first_and_the_demo():
+    """Covers: M12-REQ-01a"""
+    assert len(SET_2) >= 20
+    ids = [s["id"] for s in EVERY]
+    assert len(set(ids)) == len(ids)
+    earlier = {s["email"]["body"] for s in SET + load_samples()}
+    assert not earlier & {s["email"]["body"] for s in SET_2}
+    names = {s["expected"]["vendor_name"].casefold() for s in SET} - {UNKNOWN.casefold()}
+    assert not names & {s["expected"]["vendor_name"].casefold() for s in SET_2}
+
+
 def test_every_domain_in_the_set_is_reserved():
     """Covers: M12-REQ-01a"""
-    for s in SET:
+    for s in EVERY:
         e = s["email"]
         text = " ".join((e["sender"], e["subject"], e["body"]))
         for host in re.findall(
@@ -199,7 +213,7 @@ def test_every_domain_in_the_set_is_reserved():
             assert domain.endswith(".example"), (s["id"], domain)
 
 
-@pytest.mark.parametrize("s", SET, ids=[s["id"] for s in SET])
+@pytest.mark.parametrize("s", EVERY, ids=[s["id"] for s in EVERY])
 def test_every_label_is_valid_and_its_vendor_is_in_the_email(s):
     """A label the schema rejects, or a vendor name grounding would refuse,
     is a labelling error.
