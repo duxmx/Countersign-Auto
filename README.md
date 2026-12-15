@@ -95,8 +95,12 @@ on disk does not switch it on.
 
 **The Claude path has not been run against the live API in this project's
 checks.** Its tests use a stubbed client shaped like the SDK's response, so
-they prove the wiring, the validation and the fallback, not the model's
-accuracy on the sample emails or the evaluation set.
+they prove the wiring, the validation and the fallback. Its prompt and
+model have been measured on the same 42 held-out requests, run once
+through the Claude Code CLI instead of the API: vendor names 93%, data
+categories 69%, access 95%, with 2 requests a tier lower than their labels
+warrant, both where it guessed "no access" instead of unknown
+(`docs/evaluation.md`).
 
 ### Mail and ticketing (optional)
 
