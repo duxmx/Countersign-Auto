@@ -337,3 +337,41 @@ def test_by_hand_a_dropped_connection_does_not_end_the_wait(tmp_path):
     code, out = run_by_hand(env_file(tmp_path), fake, outage_then_a_person)
     assert code == 0, out
     assert out.count("wait  the instance did not answer; still waiting") == 1
+
+
+def test_the_full_run_says_when_the_caller_is_the_integration_user(tmp_path):
+    code, out = run(env_file(tmp_path), emulator(FakeServiceNow()))
+    assert code == 0, out
+    assert "caller is the integration user" in out
+    assert "matching by email was not exercised" in out
+
+
+def test_the_full_run_checks_the_requester_is_the_caller_when_they_are_a_user(tmp_path):
+    """Covers: M5-REQ-06a"""
+    fake = FakeServiceNow()
+    fake.add_user("j.rivera", email="j.rivera@pharma.example")
+    code, out = run(env_file(tmp_path), emulator(fake))
+    assert code == 0, out
+    assert "caller is the requester, matched by email" in out
+
+
+class FilesUnderSomeoneElse(FakeServiceNow):
+    """Replaces any caller with an unrelated user."""
+
+    def __init__(self):
+        super().__init__()
+        self.stranger = self.add_user("stranger", email="stranger@corp.example")
+
+    def _create(self, request, query):
+        response = super()._create(request, query)
+        for record in self.records.values():
+            record["caller_id"] = self.stranger
+        return response
+
+
+def test_a_caller_who_is_neither_the_requester_nor_the_integration_user_fails(tmp_path):
+    fake = FilesUnderSomeoneElse()
+    fake.add_user("j.rivera", email="j.rivera@pharma.example")
+    code, out = run(env_file(tmp_path), emulator(fake))
+    assert code == 1
+    assert "caller is not the requester, who is a user here" in out
