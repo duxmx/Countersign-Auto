@@ -154,6 +154,7 @@ Nothing can be proposed for a closed request.
 | `principals` | each agent, person or system with a role | active flag only; name and role are fixed |
 | `api_keys` | a SHA-256 hash and an 8-character prefix per key, never the key | revocation |
 | `web_sessions` | dashboard sessions, stored as hashes of the cookie token | ending only |
+| `installation` | one row: this database's random id, which ticket keys carry (ADR-0011) | never |
 | `audit_log` | one entry per change, with who, what and when | never: a trigger refuses update and delete (ADR-0004) |
 
 Where the table says never, a trigger in the database refuses the change.

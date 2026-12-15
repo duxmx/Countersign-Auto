@@ -54,18 +54,19 @@ instead of quietly getting the read rule.
   (`test_send_is_not_repeated_after_an_ambiguous_failure`).
 - M5: `test_only_the_http_module_can_send_a_request` fails if any other
   module imports an HTTP library, so no call can go around the rule.
+- After M11: the ticket key carries a random id made once per database
+  (migration 0007, `db.ticket_key`), as `countersign-<id>-action-<n>`, so
+  two databases filing into one instance never find each other's tickets.
+  Actions from before the migration keep `countersign-action-<n>`, the key
+  they may already have filed under (`tests/test_db_installation.py`).
 
 ## Known gaps
 
 - The ServiceNow lookup after an unknown outcome assumes a ticket the
   instance created is visible to the next read. That holds for a single
   instance database; it has not been tested against a live instance.
-- The ticket key is `countersign-action-<id>`, unique only within one
-  database. Two Countersign databases filing into one instance, or a
-  database recreated with `init`, would reuse keys, and the lookup would
-  return the other database's ticket instead of filing a new one. Found
-  while writing the ServiceNow live check, which works around it by
-  checking for the key before filing and renaming it after; a fix would put
-  a per-database identifier in the key.
+- A copy of a database file run alongside the original shares its id, so
+  the two would find each other's tickets. A restored backup sharing it is
+  the point: its retries must find what it filed.
 - The Anthropic SDK retries its own calls and is not wrapped. Extraction
   changes nothing outside the system, so a repeat is safe there anyway.
