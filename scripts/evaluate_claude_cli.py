@@ -41,7 +41,7 @@ from countersign.extraction.pipeline import FallbackExtractor
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SET = ROOT / "evaluation" / "emails.json"
-DEFAULT_ANSWERS = ROOT / "evaluation" / "runs" / "claude-code-opus-5-5.json"
+DEFAULT_ANSWERS = ROOT / "evaluation" / "runs" / "emails-prompt-2.json"
 
 # A user message the extractor builds, keyed to the answer it got.
 Answers = dict[str, dict[str, Any]]
