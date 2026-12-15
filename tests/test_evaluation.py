@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -112,6 +113,68 @@ def test_reading_more_risk_than_labelled_is_over_rated_not_under():
     report = evaluate(Answers({"s1": {**s["expected"], "system_access": "admin"}}), [s])
     assert [c.sample_id for c in report.over_rated] == ["t-1"]
     assert report.under_rated == ()
+
+
+def test_a_miss_scored_below_its_label_is_counted_when_the_tier_hides_it():
+    """Health read as unknown, with the vendor's name missed too: the
+    unnamed vendor's 10 points keep it CRITICAL (95 labelled, 85
+    extracted), so the tier says nothing, and the data miss is still
+    counted.
+
+    Covers: M12-REQ-03b, ADR-0007"""
+    s = sample(
+        1,
+        "Onboard Zarvell Labs for patient records, with admin access, hosted.",
+        vendor_name="Zarvell Labs",
+        data_categories=["health"],
+        system_access="admin",
+        hosting="vendor_cloud",
+    )
+    missed = {**s["expected"], "vendor_name": UNKNOWN, "data_categories": ["unknown"]}
+    report = evaluate(Answers({"s1": missed}), [s])
+    assert report.under_rated == ()
+    (miss,) = report.under_scored
+    assert (miss.sample_id, miss.field) == ("t-1", "data_categories")
+
+
+def test_misses_scored_the_same_or_higher_are_not_under_scored():
+    """Write and unknown access score the same; personal read as health
+    scores higher; a website scores nothing. All misses, none under-scored.
+
+    Covers: M12-REQ-03b"""
+    s = sample(
+        1,
+        "Zarvell Labs (zarvell.example), names, write access.",
+        vendor_name="Zarvell Labs",
+        vendor_website="zarvell.example",
+        data_categories=["personal"],
+        system_access="write",
+    )
+    answer = {
+        **s["expected"],
+        "vendor_website": None,
+        "data_categories": ["health"],
+        "system_access": "unknown",
+    }
+    report = evaluate(Answers({"s1": answer}), [s])
+    assert len(report.misses) == 3
+    assert report.under_scored == ()
+
+
+def test_only_the_most_sensitive_category_decides_the_score():
+    """Missing a lesser category beside the top one costs no points.
+
+    Covers: M12-REQ-03b"""
+    s = sample(
+        1,
+        "Zarvell Labs gets patient records and staff names.",
+        vendor_name="Zarvell Labs",
+        data_categories=["health", "personal"],
+    )
+    answer = {**s["expected"], "data_categories": ["health"]}
+    report = evaluate(Answers({"s1": answer}), [s])
+    assert len(report.misses) == 1
+    assert report.under_scored == ()
 
 
 def test_names_and_domains_ignore_case_and_categories_ignore_order():
@@ -265,39 +328,60 @@ def test_the_set_covers_what_the_guide_asks_for():
     assert sum(len(label["data_categories"]) > 1 for label in labels) >= 4
 
 
-# The rules extractor on the set (M12-T04). The figures are the first
-# measurement, taken after the set was committed. A change that does worse
-# on any field, or under-rates an email not listed here, fails. A change
-# that does better should raise the floor in the same commit; and once the
-# rules are changed because of this set, it is no longer held out for them
+# The rules extractor on each batch (M12-T04). The figures are floors and
+# ceilings: a change that does worse on any field, under-rates an email not
+# listed, or scores more answers below their labels, fails. A change that
+# does better should tighten them in the same commit. A batch the rules
+# were changed because of is no longer held out for them
 # (docs/evaluation.md).
 
-FLOORS = {
-    "vendor_name": 11,
-    "vendor_website": 34,
-    "data_categories": 7,
-    "system_access": 18,
-    "hosting": 25,
+
+@dataclass(frozen=True)
+class RulesRecord:
+    batch: list
+    # right per field, in FIELDS order
+    right: tuple[int, ...]
+    under_rated: frozenset[str]
+    # answers the policy scores below their label, at most
+    under_scored: int
+
+
+RULES_RECORDED = {
+    "emails": RulesRecord(
+        SET, (11, 34, 7, 18, 25), frozenset({"eval-08", "eval-18", "eval-33"}), 28
+    ),
+    "emails-2": RulesRecord(
+        SET_2, (3, 17, 4, 9, 11), frozenset({"eval-47", "eval-49", "eval-53", "eval-60"}), 13
+    ),
+    "emails-3": RulesRecord(SET_3, (2, 14, 7, 5, 8), frozenset(), 13),
 }
-UNDER_RATED = {"eval-08", "eval-18", "eval-33"}
 
 
-@pytest.fixture(scope="module")
-def rules_report():
+@pytest.fixture(scope="module", params=list(RULES_RECORDED))
+def rules_run(request):
     from countersign.extraction.heuristic import HeuristicExtractor
 
-    return evaluate(HeuristicExtractor(), SET)
+    record = RULES_RECORDED[request.param]
+    return record, evaluate(HeuristicExtractor(), record.batch)
 
 
-@pytest.mark.parametrize("field", FIELDS)
-def test_the_rules_do_no_worse_than_recorded(rules_report, field):
+def test_the_rules_do_no_worse_than_recorded(rules_run):
     """Covers: M12-REQ-04a"""
-    assert rules_report.correct(field) >= FLOORS[field]
+    record, report = rules_run
+    for field, floor in zip(FIELDS, record.right, strict=True):
+        assert report.correct(field) >= floor, field
 
 
-def test_the_rules_under_rate_no_email_beyond_those_recorded(rules_report):
+def test_the_rules_under_rate_no_email_beyond_those_recorded(rules_run):
     """Covers: M12-REQ-04a, ADR-0007"""
-    assert {c.sample_id for c in rules_report.under_rated} <= UNDER_RATED
+    record, report = rules_run
+    assert {c.sample_id for c in report.under_rated} <= record.under_rated
+
+
+def test_the_rules_score_no_more_answers_below_their_labels(rules_run):
+    """Covers: M12-REQ-04a, ADR-0007"""
+    record, report = rules_run
+    assert len(report.under_scored) <= record.under_scored
 
 
 def test_every_vendor_name_returned_appears_in_its_email():
@@ -305,7 +389,7 @@ def test_every_vendor_name_returned_appears_in_its_email():
     from countersign.extraction.heuristic import HeuristicExtractor
     from countersign.extraction.pipeline import extract_email
 
-    for s in SET:
+    for s in EVERY:
         e = s["email"]
         email = EmailText(sender=e["sender"], subject=e["subject"], body=e["body"])
         facts = extract_email(HeuristicExtractor(), email).facts

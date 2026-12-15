@@ -3,8 +3,8 @@
     python scripts/evaluate_extraction.py                    # the held-out set
     python scripts/evaluate_extraction.py --set src/countersign/demo/sample_emails.json
 
-Runs offline with no credentials. Only the rules extractor is run: the
-Claude extractor costs money per call and has not been run on the set.
+Runs offline with no credentials. Only the rules extractor is run here;
+the Claude extractor's runs are replayed by ``evaluate_claude_cli.py``.
 """
 
 from __future__ import annotations
@@ -37,6 +37,11 @@ def render(report: EvaluationReport, out: TextIO) -> None:
             out.write(
                 f"  {label:<5} {c.sample_id}: labelled {c.labelled}, extracted {c.extracted}\n"
             )
+    out.write(
+        f"\nscored below the label: {len(report.under_scored)} data, access or hosting answers\n"
+    )
+    for m in report.under_scored:
+        out.write(f"  {m.sample_id} {m.field}: label {m.expected!r}, got {m.got!r}\n")
     if report.misses:
         out.write("\nmisses\n")
         for m in report.misses:
