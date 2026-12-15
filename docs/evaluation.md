@@ -2,10 +2,10 @@
 
 The rules extractor matches every label on the twelve demo emails, but it
 was written alongside them, so that shows only that the rules do what they
-were written to do. This page measures both extractors on 42 requests
-neither was built around (M12): the rules, whose numbers are poor, and the
-Claude extractor, whose numbers are much better. Both are reported as they
-came out.
+were written to do. This page measures both extractors on requests
+neither was built around (M12): a first set of 42, and two later batches of
+20, each written to measure a change. The rules' numbers are poor and the
+Claude extractor's much better. Both are reported as they came out.
 
 ## The set
 
@@ -108,10 +108,9 @@ were CRITICAL read as HIGH, for two reasons the policy allows:
   policy cannot tell a complete answer from a partial one.
 
 **The second point is a policy question, not an extraction one.** A better
-extractor makes it rarer; only the policy can make it safe. One option is
-to score unknown data like the most sensitive category, at the cost of
-rating more requests CRITICAL. That would be a change to ADR-0007 and the
-policy version, and it is not made here.
+extractor makes it rarer; only the policy can make it safe. One option was
+to score unknown data like the most sensitive category. It was measured
+and not made; the rules were changed instead (below).
 
 ## Results: the Claude extractor, first run
 
@@ -234,6 +233,81 @@ The fields compare with the first run as vendor name 39 (39), website 40
 What is left are misses of form, such as a kept legal suffix or `www.`,
 and extra data categories. Neither lowers a tier.
 
+## The rules change, measured on a third batch
+
+After the second batch, the rules had under-rated 7 of 62 labelled
+requests, each CRITICAL read as HIGH.
+
+**Changing the policy instead was measured first, and rejected.** Scoring
+unknown data like health data (50 points instead of 30) was tried on the
+62, with the rules' answers unchanged. It fixed 3 of the 7, but rated 35
+requests higher than their labels instead of 25, and the tiers that
+matched their labels fell from 30 to 23. Nearly every vague request would
+become CRITICAL, which empties the tier of meaning. The causes were in the
+rules, so the rules were changed:
+
+- **Plurals.** Keywords match their plurals. "Patients" was missed
+  because only "patient" was listed.
+- **Wider lists where a miss lowers the score.** Health data gained study
+  participants and what is taken from them (blood, serum, tissue, scans,
+  genotypes). Personal data gained the details that identify people
+  (names, addresses, dates of birth, salaries). Admin access gained
+  "privileged", "domain admin" and "administrator". Write access gained
+  edit, update, create and delete. A word found on weak evidence in
+  those lists can only raise a score.
+- **One false low.** "Internal network" was read as internal data, 10
+  points where unknown scores 30. "Internal" describing a network, system,
+  server or environment no longer counts as data.
+
+**The third batch.** The words were chosen by reading the first two
+batches, so those can no longer measure them. A third batch of 20
+(`evaluation/emails-3.json`) was written and labelled the same way:
+
+- **Focus.** Most of it involves health data or write and admin access,
+  where an under-rating matters most.
+- **Labelling.** It was labelled twice. One label in one email differed and
+  was settled against the guide (`evaluation/agreement-3.json`).
+- **Order.** The change was frozen before the batch was run. The batch was
+  committed first, then the old rules' figures on it, then the change.
+
+**A tier can hide a dangerous miss.** On the third batch the old rules
+under-rated no request at all, yet read health data as unknown five times.
+They also missed the vendor's name in 18 of 20 emails, and an unnamed
+vendor adds 10 points, which kept those requests CRITICAL. So the
+evaluation now also counts each data, access or hosting answer that the
+policy scores below its label, whatever the tier did.
+
+| Rules, of 20 | Before | After |
+|---|---|---|
+| data categories right | 7 | 10 |
+| system access right | 5 | 9 |
+| answers scored below their labels | 13 | 7 |
+| tier lower than labelled | 0 | 0 |
+| tier higher than labelled | 8 | 7 |
+
+Vendor name, website and hosting did not change (2, 14 and 8).
+
+**On the first two batches.** These figures are a regression check, not a
+measurement, since the words were chosen from these emails:
+
+- Data right on 29 of 62 (11 before) and access on 37 (27).
+- Answers scored below their labels: 8 (41 before).
+- Under-rated requests: 2 (7 before).
+- Over-rated requests: 30 (25 before), with matching tiers unchanged at
+  30.
+
+The two left under-rated are eval-18 ("the subjects' visit records") and
+eval-33 ("the employee's name and email", beside "internal" found). Each
+would take a rule written for one sentence.
+
+**What is left.** Half the third batch's data categories are still wrong.
+Five of its seven answers scored below their labels are data, and two are
+access. A keyword list will keep missing wording it has not seen. The
+change narrows the gap the fallback leaves when the Claude extractor
+cannot answer; it does not close it. A partial answer still scores below
+none: "internal" found with "personal" missed scores 10 where unknown
+scores 30. The Claude extractor has not been run on the third batch.
+
 ## What this does not show
 
 - **Historical data.** The set is synthetic, written by one author for this
@@ -245,14 +319,15 @@ and extra data categories. Neither lowers a tier.
 
 ## Keeping it honest
 
-- **The floors.** `tests/test_evaluation.py` holds this run's figures as
-  floors. A change that does worse on any field, or under-rates an email
-  not already listed, fails. A change that does better raises the floor in
-  the same commit.
+- **The floors.** `tests/test_evaluation.py` holds the rules' figures on
+  each batch as floors. A change that does worse on any field, under-rates
+  an email not already listed, or scores more answers below their labels,
+  fails. A change that does better tightens them in the same commit.
 - **Labels stay put.** Labels are not changed to fit results. A label
   shown to be wrong against the guide is corrected, with the reason
   recorded in `evaluation/agreement.json`.
 - **Held out only until used.** Once the rules are changed because of
-  something this set showed, it is no longer held out for them. A change
-  like that must say so here, and new emails written the same way would
-  be needed to measure it again.
+  something a batch showed, it is no longer held out for them. A change
+  like that must say so here, and new emails written the same way are
+  needed to measure it. The first two batches are no longer held out for
+  the rules; the third still is.

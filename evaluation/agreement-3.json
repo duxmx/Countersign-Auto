@@ -1,0 +1,234 @@
+{
+  "about": "The second labelling of evaluation/emails-3.json, made from the guide and the unlabelled emails without sight of the first. Both labellings came from the same labelling process, not two different people, so agreement shows the guide is applied consistently; it is not a measure of agreement between people.",
+  "agreement": {
+    "vendor_name": {
+      "agreed": 20,
+      "of": 20
+    },
+    "vendor_website": {
+      "agreed": 20,
+      "of": 20
+    },
+    "data_categories": {
+      "agreed": 19,
+      "of": 20
+    },
+    "system_access": {
+      "agreed": 20,
+      "of": 20
+    },
+    "hosting": {
+      "agreed": 20,
+      "of": 20
+    }
+  },
+  "disagreements": [
+    {
+      "id": "eval-77",
+      "field": "data_categories",
+      "first": [
+        "health",
+        "personal"
+      ],
+      "second": [
+        "health",
+        "personal",
+        "internal"
+      ],
+      "settled": [
+        "health",
+        "personal",
+        "internal"
+      ],
+      "reason": "The guide counts data the vendor will see or have access to. The helpdesk agents read site and visit details in the CTMS, which is internal-only operational data. Health still decides the tier."
+    }
+  ],
+  "second_labels": {
+    "eval-63": {
+      "vendor_name": "Corriemoor ePRO",
+      "vendor_website": "corriemoor.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-64": {
+      "vendor_name": "Gorsefield Rota",
+      "vendor_website": null,
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "unknown"
+    },
+    "eval-65": {
+      "vendor_name": "Stonechat Managed IT",
+      "vendor_website": "stonechat-it.example",
+      "data_categories": [
+        "confidential",
+        "internal"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-66": {
+      "vendor_name": "Wychbury Genomics",
+      "vendor_website": "wychburygenomics.example",
+      "data_categories": [
+        "health",
+        "personal"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-67": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    },
+    "eval-68": {
+      "vendor_name": "UNKNOWN",
+      "vendor_website": null,
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-69": {
+      "vendor_name": "Ellerby Safety Hosting",
+      "vendor_website": "ellerbysafety.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "none",
+      "hosting": "vendor_cloud"
+    },
+    "eval-70": {
+      "vendor_name": "Copperbeck Creative Studio",
+      "vendor_website": null,
+      "data_categories": [
+        "public"
+      ],
+      "system_access": "none",
+      "hosting": "unknown"
+    },
+    "eval-71": {
+      "vendor_name": "Veltham Mass Analytics",
+      "vendor_website": "support.veltham.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-72": {
+      "vendor_name": "Ladderbrook Events",
+      "vendor_website": null,
+      "data_categories": [
+        "unknown"
+      ],
+      "system_access": "unknown",
+      "hosting": "unknown"
+    },
+    "eval-73": {
+      "vendor_name": "Marlowmere Health Data",
+      "vendor_website": "marlowmere.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "admin",
+      "hosting": "on_premises"
+    },
+    "eval-74": {
+      "vendor_name": "fallowfield sync",
+      "vendor_website": null,
+      "data_categories": [
+        "personal"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-75": {
+      "vendor_name": "Brenmoor Nursing Services",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "write",
+      "hosting": "unknown"
+    },
+    "eval-76": {
+      "vendor_name": "Quintock Formulate",
+      "vendor_website": "quintock.example",
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-77": {
+      "vendor_name": "Hepworth Site Support",
+      "vendor_website": null,
+      "data_categories": [
+        "health",
+        "personal",
+        "internal"
+      ],
+      "system_access": "read",
+      "hosting": "vendor_cloud"
+    },
+    "eval-78": {
+      "vendor_name": "Aldermoss Serialisation",
+      "vendor_website": "aldermoss.example",
+      "data_categories": [
+        "confidential",
+        "internal"
+      ],
+      "system_access": "write",
+      "hosting": "on_premises"
+    },
+    "eval-79": {
+      "vendor_name": "Ottercombe Imaging Reads",
+      "vendor_website": null,
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "write",
+      "hosting": "vendor_cloud"
+    },
+    "eval-80": {
+      "vendor_name": "Sparrowhill Statistics",
+      "vendor_website": "sparrowhill.example",
+      "data_categories": [
+        "confidential"
+      ],
+      "system_access": "none",
+      "hosting": "on_premises"
+    },
+    "eval-81": {
+      "vendor_name": "Hawksworth ERP Services",
+      "vendor_website": "hawksworth.example",
+      "data_categories": [
+        "confidential",
+        "personal"
+      ],
+      "system_access": "admin",
+      "hosting": "unknown"
+    },
+    "eval-82": {
+      "vendor_name": "Pimbury Surveys Online",
+      "vendor_website": "surveys.pimbury.example",
+      "data_categories": [
+        "health"
+      ],
+      "system_access": "unknown",
+      "hosting": "vendor_cloud"
+    }
+  }
+}

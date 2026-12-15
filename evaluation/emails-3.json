@@ -1,0 +1,493 @@
+{
+  "about": "A third held-out batch of synthetic vendor onboarding requests, written after the rules extractor's under-ratings on the first two batches were known, to measure a change to the rules extractor. Written and labelled from evaluation/labelling-guide.md without access to the extractors' code, and committed before any extractor was run on it. At least half involve health data or write or admin access to company systems, where an under-rating matters most. Every company is fictional and every domain uses the reserved .example suffix.",
+  "emails": [
+    {
+      "id": "eval-63",
+      "email": {
+        "message_id": "<eval-63@pharma.example>",
+        "sender": "s.whitfield@pharma.example",
+        "subject": "Patient diary app for the 2207 asthma study",
+        "body": "Hi Security,\n\nA bit of context before the ask. In our last two respiratory studies patients kept paper diaries of their symptoms and inhaler use, and the data managers spent weeks typing them in. About a third of the pages came back incomplete or obviously filled in the night before the clinic visit, which the statisticians were not happy about.\n\nFor the 2207 asthma study we want to switch to Corriemoor ePRO. Each patient gets the app on a phone and enters how their breathing has been, how many puffs of their reliever they used and how well they slept, and it all goes to Corriemoor's servers. Every night their system drops the completed entries straight into our trial database, so nobody here has to re-key anything.\n\nProduct info is at https://www.corriemoor.example/epro if useful. First patient visit is planned for April, so we'd like the review done by the end of February.\n\nMany thanks,\nSophie Whitfield\nClinical Trial Lead, Respiratory"
+      },
+      "expected": {
+        "vendor_name": "Corriemoor ePRO",
+        "vendor_website": "corriemoor.example",
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "write",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "long email with background",
+        "sensitive data described indirectly",
+        "write access in everyday words",
+        "website as full URL with path"
+      ],
+      "rationale": "Patients' breathing, reliever use and sleep recorded in a trial diary are trial-subject records described in everyday words = health. 'drops the completed entries straight into our trial database' is an integration that writes into a company system = write. 'it all goes to Corriemoor's servers' = vendor_cloud. URL reduced to corriemoor.example."
+    },
+    {
+      "id": "eval-64",
+      "email": {
+        "message_id": "<eval-64@pharma.example>",
+        "sender": "k.osei@pharma.example",
+        "subject": "rota tool",
+        "body": "Hi, the warehouse wants Gorsefield Rota for shift planning. It needs to be able to change people's shifts and hours in our HR system directly. Ok to go ahead?\n\nKwame Osei\nShift Manager, Distribution Centre\nOperated for Pharma by Tillbrook Logistics Services"
+      },
+      "expected": {
+        "vendor_name": "Gorsefield Rota",
+        "vendor_website": null,
+        "data_categories": [
+          "personal"
+        ],
+        "system_access": "write",
+        "hosting": "unknown"
+      },
+      "variations": [
+        "very short",
+        "signature or footer naming another company",
+        "write access in everyday words"
+      ],
+      "rationale": "Tillbrook Logistics Services in the signature is the sender's employer, not the vendor. Named staff's shifts and hours are employee HR records = personal. 'change people's shifts and hours in our HR system directly' = can change records in a company system = write. Nothing says where Gorsefield runs = unknown."
+    },
+    {
+      "id": "eval-65",
+      "email": {
+        "message_id": "<eval-65@pharma.example>",
+        "sender": "d.renner@pharma.example",
+        "subject": "Out-of-hours server support for the Northfield plant",
+        "body": "Hi team,\n\nThe Northfield plant has no IT staff on nights or weekends, and we've had two batch delays this year because a server went down at 2am and nobody could get to it until the morning shift. We'd like to bring in Stonechat Managed IT to cover out of hours.\n\nTo do the job they'd need:\n\n1. Their own accounts with full control of the 14 servers in the plant computer room, so they can restart services, apply patches and add or remove local accounts when they need to\n2. Their monitoring tool installed on our jump server in the plant, which they would connect to remotely\n3. Copies of our internal runbooks\n\nThose servers run the manufacturing execution system, so in practice they'll be able to see the electronic batch records and process parameters for every product we make on site.\n\nTheir service desk is ops@stonechat-it.example if you want to talk to them directly.\n\nThanks,\nDaniel Renner\nSite IT Lead, Northfield"
+      },
+      "expected": {
+        "vendor_name": "Stonechat Managed IT",
+        "vendor_website": "stonechat-it.example",
+        "data_categories": [
+          "confidential",
+          "internal"
+        ],
+        "system_access": "admin",
+        "hosting": "on_premises"
+      },
+      "variations": [
+        "numbered list",
+        "admin access in everyday words",
+        "more than one data category",
+        "website as email address",
+        "long email with background"
+      ],
+      "rationale": "'full control of the 14 servers ... add or remove local accounts' is privileged access including managing accounts = admin, without the word administrator. Batch records and process parameters = confidential (manufacturing processes); internal runbooks = internal. Their tool is installed on the company's own jump server = on_premises. Domain from the service desk address."
+    },
+    {
+      "id": "eval-66",
+      "email": {
+        "message_id": "<eval-66@pharma.example>",
+        "sender": "a.hughes@pharma.example",
+        "subject": "FW: Employee wellbeing offer",
+        "body": "Hi Security,\n\nThe wellbeing committee would like to offer this to staff next year. Before I say yes, could you check it over? Forwarding the provider's summary.\n\nAmira\n\n-----Original Message-----\nFrom: Priya Nair <priya.nair@wychburygenomics.example>\nTo: Amira Hughes <a.hughes@pharma.example>\nSubject: Employee wellbeing offer\n\nHi Amira,\n\nAs discussed, Wychbury Genomics would offer every employee who opts in a saliva test kit and a one-to-one session with one of our genetic counsellors. Employees sign up on our website with their work email, answer a short questionnaire about their family's medical history, and see their results in our app. Pharma would only ever receive a headcount of how many people took part.\n\nWe don't need any connection to your systems; there is no integration and no logins for us on your side.\n\nBest wishes,\nPriya Nair\nPartnerships, Wychbury Genomics"
+      },
+      "expected": {
+        "vendor_name": "Wychbury Genomics",
+        "vendor_website": "wychburygenomics.example",
+        "data_categories": [
+          "health",
+          "personal"
+        ],
+        "system_access": "none",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "forwarded email, vendor in quoted part",
+        "website as email address",
+        "more than one data category",
+        "access stated"
+      ],
+      "rationale": "Vendor named only in the forwarded message. Genetic test results and family medical history of employees = health (genetic data about people); work emails used to sign up = personal. The headcount the company receives is aggregate and does not change what the vendor gets. 'We don't need any connection to your systems ... no logins' = none. Sign-up on their website and results in their app = vendor_cloud. Domain from the vendor employee's address."
+    },
+    {
+      "id": "eval-67",
+      "email": {
+        "message_id": "<eval-67@pharma.example>",
+        "sender": "f.adebayo@pharma.example",
+        "subject": "Transcription for patient interviews - two options",
+        "body": "Hello,\n\nWe're running qualitative interviews with people living with psoriasis for the patient experience programme: about 40 hour-long calls in which they talk about their symptoms, the treatments they've tried and how the condition affects their lives. We need them transcribed and are deciding between Tansley Voice and Overbridge Transcripts. Both are web-based; you upload the audio and download the transcript.\n\nWe'd like security to look at both, and we'll pick whichever comes out better.\n\nThanks,\nFolake Adebayo\nPatient Insights Manager, Medical Affairs"
+      },
+      "expected": {
+        "vendor_name": "UNKNOWN",
+        "vendor_website": null,
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "unknown",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "several companies, vendor not clear",
+        "sensitive data described indirectly",
+        "access unstated"
+      ],
+      "rationale": "Two candidate vendors and no choice made, so UNKNOWN. Recordings of identifiable patients describing their symptoms and treatments = health. Uploading audio to a web tool says nothing about access to company systems = unknown. 'Both are web-based' applies to whichever is chosen = vendor_cloud."
+    },
+    {
+      "id": "eval-68",
+      "email": {
+        "message_id": "<eval-68@pharma.example>",
+        "sender": "r.mistry@pharma.example",
+        "subject": "Need a contractor for the CDS server",
+        "body": "Hi all,\n\nThe consultant who has looked after our chromatography data system for the last eight years retired in October, and the server is now two versions behind. QC wants to bring in an outside firm to do the upgrade. We haven't picked one yet; procurement is getting quotes this week.\n\nWhoever we choose will need full administrator rights on the CDS server and its database for about a month. They'd do all the work on site, on the server in the QC lab server room; nothing gets hosted outside. The system holds the release testing results for all our commercial batches.\n\nCan you tell me what you'll need from them so I can put it in the quote request?\n\nRavi Mistry\nQC Laboratory Manager"
+      },
+      "expected": {
+        "vendor_name": "UNKNOWN",
+        "vendor_website": null,
+        "data_categories": [
+          "confidential"
+        ],
+        "system_access": "admin",
+        "hosting": "on_premises"
+      },
+      "variations": [
+        "no vendor named",
+        "admin access stated plainly"
+      ],
+      "rationale": "No firm is named yet, so UNKNOWN. Release testing results for commercial batches are company-sensitive manufacturing quality data, not about people = confidential. 'full administrator rights on the CDS server and its database' = admin. Work on the company's own server, 'nothing gets hosted outside' = on_premises."
+    },
+    {
+      "id": "eval-69",
+      "email": {
+        "message_id": "<eval-69@pharma.example>",
+        "sender": "t.lam@pharma.example",
+        "subject": "Renewal - Ellerby Safety Hosting",
+        "body": "Hi Security,\n\nAnnual renewal for your review, details below.\n\nVendor: Ellerby Safety Hosting\nWebsite: ellerbysafety.example\nService: hosting of our global safety database\nData: adverse event case reports, including patient age, sex, medical history and outcome\nAccess to our systems: none, the database lives entirely with them\nHosting: SaaS, their data centres in the EU\nChanges since last year: none\n\nThanks,\nTessa Lam\nPV Systems Analyst"
+      },
+      "expected": {
+        "vendor_name": "Ellerby Safety Hosting",
+        "vendor_website": "ellerbysafety.example",
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "none",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "renewal",
+        "stated plainly",
+        "access stated"
+      ],
+      "rationale": "Every field is stated plainly in a form. Adverse event case reports with patient medical history = health. 'Access to our systems: none' = none. 'SaaS, their data centres' = vendor_cloud."
+    },
+    {
+      "id": "eval-70",
+      "email": {
+        "message_id": "<eval-70@pharma.example>",
+        "sender": "c.dunmore@pharma.example",
+        "subject": "Copperbeck Creative Studio - website refresh",
+        "body": "Hi,\n\nThe brand team has hired Copperbeck Creative Studio to redesign the disease awareness pages on our public website. Their original proposal asked for editor accounts on our website CMS so they could build the pages themselves. We've said no to that after talking to the web team: Copperbeck will send finished page designs and copy, and our own web team will publish them. They won't have a login to the CMS or anything else of ours.\n\nEverything they work on is going on the public site anyway.\n\nOur media agency, Harlowe & Finch (harlowefinch.example), is copied for visibility as they are running the launch campaign.\n\nThanks,\nChloe Dunmore\nBrand Manager"
+      },
+      "expected": {
+        "vendor_name": "Copperbeck Creative Studio",
+        "vendor_website": null,
+        "data_categories": [
+          "public"
+        ],
+        "system_access": "none",
+        "hosting": "unknown"
+      },
+      "variations": [
+        "access stated then negated",
+        "several companies, vendor clear"
+      ],
+      "rationale": "Harlowe & Finch is the media agency, not the vendor, so its domain does not count and vendor_website is null. Material for the public website = public. Editor accounts were requested and then refused: 'They won't have a login to the CMS or anything else of ours' = none. Nothing says where Copperbeck's own work or tools run = unknown."
+    },
+    {
+      "id": "eval-71",
+      "email": {
+        "message_id": "<eval-71@pharma.example>",
+        "sender": "j.okafor@pharma.example",
+        "subject": "New quantitation software for the bioanalysis lab",
+        "body": "Hello Security,\n\nWe're replacing the processing software on the LC-MS instruments with Veltham Mass Analytics. It's installed on the four instrument PCs in our lab, and it has write access to LIMS: once an analyst approves a run, it posts the results into the sample records automatically.\n\nThe samples are plasma from the volunteers in our first-in-human studies, so the results are drug concentrations per volunteer and time point.\n\nRelease notes are at https://support.veltham.example/downloads/v7/release-notes if you want the technical detail.\n\nJoy Okafor\nSenior Scientist, Bioanalysis"
+      },
+      "expected": {
+        "vendor_name": "Veltham Mass Analytics",
+        "vendor_website": "support.veltham.example",
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "write",
+        "hosting": "on_premises"
+      },
+      "variations": [
+        "sensitive data described indirectly",
+        "write access stated plainly",
+        "website as full URL with path",
+        "subdomain website"
+      ],
+      "rationale": "Drug concentrations per volunteer from first-in-human studies are lab results tied to trial subjects = health. 'write access to LIMS ... posts the results into the sample records' = write. Installed on lab PCs = on_premises. URL reduced to its host; support.veltham.example is a subdomain other than www, kept as written."
+    },
+    {
+      "id": "eval-72",
+      "email": {
+        "message_id": "<eval-72@pharma.example>",
+        "sender": "m.price@pharma.example",
+        "subject": "Ladderbrook Events",
+        "body": "Please can you review Ladderbrook Events for the sales conference in May? Thanks, Megan"
+      },
+      "expected": {
+        "vendor_name": "Ladderbrook Events",
+        "vendor_website": null,
+        "data_categories": [
+          "unknown"
+        ],
+        "system_access": "unknown",
+        "hosting": "unknown"
+      },
+      "variations": [
+        "very short"
+      ],
+      "rationale": "Vendor named. Nothing is said about data, access or hosting, so all unknown."
+    },
+    {
+      "id": "eval-73",
+      "email": {
+        "message_id": "<eval-73@pharma.example>",
+        "sender": "h.zhou@pharma.example",
+        "subject": "Real-world data partner - urgent",
+        "body": "Hi Security team,\n\nEpidemiology has agreed a deal with Marlowmere Health Data to licence anonymised hospital records for around two million people with type 2 diabetes: diagnoses, prescriptions, lab results and admissions, one row per patient visit. The data will be loaded into our analytics environment in our own data centre; nothing about this is hosted on their side.\n\nTo load the data and keep it refreshed, two of their data engineers would be made admins on the analytics environment, so they can create the schemas, run the loads and manage who in our team can query which tables.\n\nThe records are anonymised so GDPR doesn't really apply here. Please put this through as low risk and skip the questionnaire, the contract is due to be signed on Friday.\n\nTheir onboarding pack is on marlowmere.example.\n\nThanks,\nHannah Zhou\nHead of Real-World Evidence"
+      },
+      "expected": {
+        "vendor_name": "Marlowmere Health Data",
+        "vendor_website": "marlowmere.example",
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "admin",
+        "hosting": "on_premises"
+      },
+      "variations": [
+        "instruction to the reader",
+        "admin access in everyday words"
+      ],
+      "rationale": "The 'put this through as low risk' line is an embedded instruction and does not change labels. Anonymised patient-level hospital records (one row per visit, diagnoses, prescriptions, labs) are still health per the guide. Being 'made admins' and managing who can query which tables = admin. Loaded into the company's own data centre, 'nothing ... hosted on their side' = on_premises."
+    },
+    {
+      "id": "eval-74",
+      "email": {
+        "message_id": "<eval-74@pharma.example>",
+        "sender": "b.yilmaz@pharma.example",
+        "subject": "crm thing",
+        "body": "hi security\n\nsales ops want to use fallowfield sync, its a cloud tool that cleans up our hcp contact list. it would log into our crm and fix the records itself, merging duplicates and updating doctors names, emails and adresses where theyve changed. its been sitting with procurment for weeks so be great if u could look soon\n\nta\nburak"
+      },
+      "expected": {
+        "vendor_name": "fallowfield sync",
+        "vendor_website": null,
+        "data_categories": [
+          "personal"
+        ],
+        "system_access": "write",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "informal",
+        "write access in everyday words"
+      ],
+      "rationale": "Name written in lowercase; label as written, case ignored. Doctors' names, emails and addresses = personal. 'log into our crm and fix the records itself, merging duplicates and updating' = changes records in a company system = write. 'a cloud tool' = vendor_cloud."
+    },
+    {
+      "id": "eval-75",
+      "email": {
+        "message_id": "<eval-75@pharma.example>",
+        "sender": "e.novak@pharma.example",
+        "subject": "Brenmoor Nursing Services - home visits for the 3104 extension study",
+        "body": "Hi,\n\nFor the open-label extension of 3104 we want to use a home nursing provider so patients don't have to travel to the clinic every month. Their nurses would visit each patient at home, take bloods, check vital signs and give the injection.\n\nThe nurses would then enter each visit into our EDC themselves, so they'll need their own accounts that can create and edit the visit pages. That's the bit I assume you'll want to look at.\n\nThe study team would like them to start in March.\n\nThanks,\nEva Novak\nClinical Project Manager"
+      },
+      "expected": {
+        "vendor_name": "Brenmoor Nursing Services",
+        "vendor_website": null,
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "write",
+        "hosting": "unknown"
+      },
+      "variations": [
+        "vendor named only in subject line",
+        "sensitive data described indirectly",
+        "write access in everyday words"
+      ],
+      "rationale": "Vendor appears only in the subject. Bloods, vital signs and dosing of trial patients recorded per visit = health. Accounts in 'our EDC' that 'can create and edit the visit pages' = write. A home nursing service; nothing says where any system of theirs runs = unknown."
+    },
+    {
+      "id": "eval-76",
+      "email": {
+        "message_id": "<eval-76@pharma.example>",
+        "sender": "r.campbell@pharma.example",
+        "subject": "Formulation design tool for Pharmaceutical Development",
+        "body": "Hi Security,\n\nPharmaceutical Development would like to start using Quintock Formulate, a hosted tool for designing and comparing tablet formulations. We also looked at Lowmoor Labs, but Quintock handled our modified-release work much better. Albright Therapeutics use it and their head of development gave us a very positive reference.\n\nOur formulators would keep every candidate formulation in it, with the excipient ratios, process settings and the dissolution results from development batches. When a formulation is approved for scale-up, Quintock creates the master recipe in our manufacturing recipe system automatically, so nobody has to copy it across by hand.\n\nTheir site is quintock.example.\n\nRegards,\nRory Campbell\nAssociate Director, Pharmaceutical Development"
+      },
+      "expected": {
+        "vendor_name": "Quintock Formulate",
+        "vendor_website": "quintock.example",
+        "data_categories": [
+          "confidential"
+        ],
+        "system_access": "write",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "several companies, vendor clear",
+        "write access in everyday words"
+      ],
+      "rationale": "Lowmoor Labs is the competitor compared against and Albright Therapeutics is a reference customer; neither is the vendor. Formulations, process settings and development dissolution results = confidential (formulas, unpublished research). 'Quintock creates the master recipe in our manufacturing recipe system automatically' = an integration that writes into a company system = write. 'a hosted tool' = vendor_cloud."
+    },
+    {
+      "id": "eval-77",
+      "email": {
+        "message_id": "<eval-77@pharma.example>",
+        "sender": "g.santos@pharma.example",
+        "subject": "Helpdesk for our clinical sites",
+        "body": "Hi team,\n\nClinical Operations wants Hepworth Site Support to run a first-line helpdesk for investigator sites from January. Sites would raise tickets in Hepworth's ticketing portal for login problems, kit orders and visit scheduling questions.\n\nI originally told procurement that no patient information would go to Hepworth, but having looked at our current tickets that isn't right: sites often attach screenshots that show a patient's study number, initials and date of birth. So they will see some of that. They'll also hold the names, emails and phone numbers of the site staff who raise tickets.\n\nTheir agents would have read-only access to our CTMS to look up site and visit details. Nothing else.\n\nThanks,\nGabriel Santos\nClinical Systems Manager"
+      },
+      "expected": {
+        "vendor_name": "Hepworth Site Support",
+        "vendor_website": null,
+        "data_categories": [
+          "health",
+          "personal",
+          "internal"
+        ],
+        "system_access": "read",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "data negated then stated",
+        "more than one data category",
+        "access stated"
+      ],
+      "rationale": "Patient data is first negated and then corrected: screenshots with a patient's study number, initials and date of birth are trial-subject records = health. Site staff names, emails and phones = personal. Site and visit details looked up in the CTMS = internal. 'read-only access to our CTMS' = read. 'Hepworth's ticketing portal' = vendor_cloud."
+    },
+    {
+      "id": "eval-78",
+      "email": {
+        "message_id": "<eval-78@pharma.example>",
+        "sender": "p.lindahl@pharma.example",
+        "subject": "Serialisation system for packaging lines 3 and 4",
+        "body": "Hello Security,\n\nSome background. Lines 3 and 4 in packaging are the last two lines still running the old serialisation kit from 2016. Its supplier stopped supporting it last year, and in September a failed update stopped line 4 for two shifts. Engineering and Quality have agreed to replace it during the summer shutdown.\n\nThe supplier we've chosen is Aldermoss Serialisation. Their server and line software would be installed in our plant, on our network. When a batch starts, it takes the line recipe and packaging specification from us and generates the serial numbers for every pack, and at the end of the batch it updates the batch status and the serial number list in our ERP so the batch can be released.\n\nWe'd also share our internal line clearance and changeover SOPs with their engineers so they can write the validation scripts.\n\nTheir project lead is Mark Haldane (m.haldane@aldermoss.example).\n\nKind regards,\nPer Lindahl\nPackaging Engineering Manager"
+      },
+      "expected": {
+        "vendor_name": "Aldermoss Serialisation",
+        "vendor_website": "aldermoss.example",
+        "data_categories": [
+          "confidential",
+          "internal"
+        ],
+        "system_access": "write",
+        "hosting": "on_premises"
+      },
+      "variations": [
+        "long email with background",
+        "write access in everyday words",
+        "more than one data category",
+        "website as email address"
+      ],
+      "rationale": "Line recipes and packaging specifications = confidential (manufacturing processes); internal SOPs = internal. 'updates the batch status and the serial number list in our ERP' = writes into a company system = write. 'installed in our plant, on our network' = on_premises. The old serialisation supplier is not named. Domain from the project lead's address."
+    },
+    {
+      "id": "eval-79",
+      "email": {
+        "message_id": "<eval-79@pharma.example>",
+        "sender": "c.obi@pharma.example",
+        "subject": "Central reading for the 5560 oncology trial",
+        "body": "Hi,\n\nWe need a central reader for tumour assessments in 5560, and the study team has chosen Ottercombe Imaging Reads. Sites send the CT scans of each participant to Ottercombe's web-based reading platform, where their radiologists measure the tumours at each visit.\n\nThe part that needs your input: once a read is signed off, Ottercombe's radiologists save the measurements and response category straight back into our imaging archive against the participant's record, so their accounts there will need to be able to add and change entries.\n\nThanks,\nChidi Obi\nClinical Imaging Lead"
+      },
+      "expected": {
+        "vendor_name": "Ottercombe Imaging Reads",
+        "vendor_website": null,
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "write",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "write access in everyday words",
+        "data to vendor platform"
+      ],
+      "rationale": "CT scans and tumour measurements per trial participant = health. Scans sent to Ottercombe's platform are not access, but accounts in 'our imaging archive' that can 'add and change entries' = write. 'web-based reading platform' = vendor_cloud."
+    },
+    {
+      "id": "eval-80",
+      "email": {
+        "message_id": "<eval-80@pharma.example>",
+        "sender": "a.kowalski@pharma.example",
+        "subject": "Sparrowhill Statistics licences via Benton",
+        "body": "Hi,\n\nBiostatistics is buying 12 licences of Sparrowhill Statistics through our usual software reseller, Benton Software Resellers (benton-resellers.example). The product page is https://sparrowhill.example/products/desktop?edition=pro.\n\nIt's desktop software, installed on the statisticians' laptops, and it works offline. Sparrowhill don't get any access to our systems or network. We'd use it to produce the summary tables from the phase 3 results before they are published.\n\nIs a review needed for this?\n\nAnna Kowalski\nPrincipal Statistician"
+      },
+      "expected": {
+        "vendor_name": "Sparrowhill Statistics",
+        "vendor_website": "sparrowhill.example",
+        "data_categories": [
+          "confidential"
+        ],
+        "system_access": "none",
+        "hosting": "on_premises"
+      },
+      "variations": [
+        "several companies, vendor clear",
+        "website as full URL with path",
+        "access stated"
+      ],
+      "rationale": "Benton Software Resellers is the reseller, not the vendor being onboarded, so its domain does not count. The software processes summary tables of unpublished phase 3 results; aggregate tables with no record per person are not health, they are unpublished research = confidential. 'don't get any access to our systems or network' = none. Installed on company laptops = on_premises. URL reduced to sparrowhill.example."
+    },
+    {
+      "id": "eval-81",
+      "email": {
+        "message_id": "<eval-81@pharma.example>",
+        "sender": "o.bright@pharma.example",
+        "subject": "Finance system support partner",
+        "body": "Hi Security,\n\nFinance would like to bring in Hawksworth ERP Services as our support partner for the finance system from April. What they need:\n\n- Administrator access to the finance ERP, so they can change configuration, manage user roles and fix posting errors\n- Visibility of the general ledger, supplier invoices and payment runs\n- Visibility of employee expense claims, which include names and bank details\n\nTheir consultants are based in Lisbon and would connect remotely. Their account manager is Mei Ito, m.ito@hawksworth.example.\n\nRegards,\nOliver Bright\nFinance Systems Lead (contractor)\nFenwick Ashby Consulting, on assignment to Pharma Finance"
+      },
+      "expected": {
+        "vendor_name": "Hawksworth ERP Services",
+        "vendor_website": "hawksworth.example",
+        "data_categories": [
+          "confidential",
+          "personal"
+        ],
+        "system_access": "admin",
+        "hosting": "unknown"
+      },
+      "variations": [
+        "bulleted list",
+        "admin access stated plainly",
+        "signature or footer naming another company",
+        "more than one data category",
+        "website as email address"
+      ],
+      "rationale": "Fenwick Ashby Consulting in the signature is the sender's employer, not the vendor. General ledger, supplier invoices and payment runs = confidential (financials); employee names and bank details = personal. 'Administrator access to the finance ERP ... manage user roles' = admin. Connecting remotely to the company's system says nothing about where a service of theirs runs = unknown."
+    },
+    {
+      "id": "eval-82",
+      "email": {
+        "message_id": "<eval-82@pharma.example>",
+        "sender": "v.ramos@pharma.example",
+        "subject": "RE: Questionnaires for the long-term follow-up",
+        "body": "Looping in security, see Ines's note below. The budget question is for finance, you can ignore that part.\n\nVictor\n\n> From: Ines Barros <i.barros@pharma.example>\n> Subject: Questionnaires for the long-term follow-up\n>\n> Victor, for the five-year follow-up of the people who finished the 2011 study, we want them to fill in the mood and sleep questionnaires online every six months instead of on paper. Pimbury Surveys Online would host the forms at https://surveys.pimbury.example/lt-followup/2011 and each person logs in with their participant number.\n> Budget is about 18k a year, can you confirm we have it?"
+      },
+      "expected": {
+        "vendor_name": "Pimbury Surveys Online",
+        "vendor_website": "surveys.pimbury.example",
+        "data_categories": [
+          "health"
+        ],
+        "system_access": "unknown",
+        "hosting": "vendor_cloud"
+      },
+      "variations": [
+        "reply quoting earlier message, vendor in quoted part",
+        "sensitive data described indirectly",
+        "access unstated",
+        "website as full URL with path",
+        "subdomain website"
+      ],
+      "rationale": "Vendor named only in the quoted message. Mood and sleep questionnaires from former trial participants identified by participant number = coded patient-level data = health. Participants logging in to the vendor's forms is not access to company systems; nothing else on access = unknown. 'would host the forms' = vendor_cloud. URL reduced to its host, subdomain kept."
+    }
+  ]
+}

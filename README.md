@@ -87,7 +87,10 @@ With no configuration, extraction uses deterministic rules. **The rules
 are narrow.** On 42 held-out requests they found 5 of 36 vendor names and
 got data categories right on 7. Most misses read as unknown, which the
 policy scores as risk, but 3 of the 42 came out a tier lower than their
-labels warrant (`docs/evaluation.md`). Setting
+labels warrant. The rules were then widened where a miss lowers the score,
+and measured on a third batch of 20 new requests: data categories right on
+10 (7 before), and answers the policy scores below their labels down from
+13 to 7 (`docs/evaluation.md`). Setting
 `ANTHROPIC_API_KEY` switches it to Claude (`claude-opus-5-5` by default,
 `COUNTERSIGN_LLM_MODEL` to change it), with the rules as the fallback if the
 API fails or the answer is unusable. Only that variable is read: a CLI login
