@@ -15,10 +15,9 @@ Calls used:
   user with the requester's email if there is exactly one, otherwise the
   integration user itself. The live run found that ServiceNow's incident
   form will not resolve an incident without a caller, so one filed without
-  could not be finished by hand until a person set it. A second live run
-  filed incidents with the integration user as caller; matching a requester
-  who is a ServiceNow user is tested against the emulator only. Incident
-  table only.
+  could not be finished by hand until a person set it. Later live runs
+  filed one incident under the integration user and one under the
+  requester, matched by email. Incident table only.
 * ``POST /api/now/table/{table}`` to create, with ``correlation_id`` set to
   the draft's idempotency key.
 * ``GET /api/now/table/{table}?sysparm_query=correlation_id=<key>`` to find a
