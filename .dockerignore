@@ -1,0 +1,6 @@
+# Only what the image copies gets sent to the build.
+*
+!requirements.lock
+!src
+!docker
+**/__pycache__

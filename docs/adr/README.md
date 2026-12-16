@@ -45,3 +45,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0018](0018-close-by-hand-only-with-nothing-in-flight.md) | A request closes by hand only with nothing in flight | Accepted | M11 |
 | [0019](0019-a-finished-ticket-closes-only-with-nothing-in-flight.md) | A finished ticket closes its request only with nothing in flight | Accepted | fix after M11 |
 | [0020](0020-people-sign-in-with-microsoft-keys-are-for-software.md) | People sign in with Microsoft; keys are for software | Accepted | M13 |
+| [0021](0021-in-a-container-the-host-keeps-the-dashboard-local.md) | In a container, the host keeps the dashboard local | Accepted | after M13 |

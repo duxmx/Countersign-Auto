@@ -42,8 +42,32 @@ python -m venv .venv
 # .venv/bin/python -m pip install -r requirements.txt        # macOS and Linux
 ```
 
-`requirements.txt` holds what Countersign needs to run;
-`requirements-dev.txt` adds pytest and ruff for the checks.
+`requirements.txt` holds what Countersign needs to run, as version
+ranges; `requirements-dev.txt` adds pytest and ruff for the checks. For an
+install that is the same every time, `requirements.lock` pins every
+package to one version and checks each download against its hash:
+
+```bash
+python -m pip install --require-hashes -r requirements.lock
+```
+
+### In a container
+
+```bash
+docker compose up
+```
+
+builds an image from the lock file, creates the database with the demo
+principals and the synthetic requests on first start, prints the demo keys
+once in the log, and serves the dashboard at http://localhost:8000/. The
+database lives in a named volume; `docker compose down --volumes` deletes
+it. The container runs as a user that is not root, on a read-only file
+system, and its port is published on this machine's loopback only
+(ADR-0021). To use it with single sign-on or the live connectors, pass the
+variables below to the service.
+
+I have not run the container on my own machine, which has no Docker. CI
+builds it and starts it on every push.
 
 Countersign runs from source, so `src` must be on the Python path for every
 command below:
