@@ -167,8 +167,10 @@ opens the dashboard. Keys stay for the agent, the MCP server, the REST API
 and the commands on this page.
 
 **I have tested this against a fake Microsoft that signs real tokens, and
-in a real browser against that fake (`scripts/sso_browser_check.py`), but
-not yet against Microsoft itself.**
+in a real browser against that fake (`scripts/sso_browser_check.py`). I
+have run it once against Microsoft itself, with a personal account rather
+than a work one (`docs/sso-live-run.md`), so a company's own sign-in
+rules have not taken part.**
 
 1. **Register the dashboard** in the Microsoft Entra admin center, under
    App registrations, as its own app, separate from any mail app:

@@ -96,7 +96,9 @@ with different SameSite rules (see `specs/m13-single-sign-on/design.md`).
   `test_unlinking_ends_the_session_on_the_next_click`.
 - The cookies in a real browser, against the fake Microsoft:
   `scripts/sso_browser_check.py`.
-- Against Microsoft itself: planned in M13-T06, `docs/sso-live-run.md`.
+- Against Microsoft itself: run once by hand with a personal account,
+  through sign-in and enrolment (`docs/sso-live-run.md`); never against a
+  company's tenant.
 
 ## Known gaps
 

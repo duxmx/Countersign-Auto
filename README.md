@@ -124,12 +124,12 @@ key opens the dashboard (`docs/deployment.md`).
 | Microsoft Graph mail | I ran it once against a real personal mailbox, signed in as myself. I have not run it the way a company would, as an app with its own identity on a shared mailbox |
 | Claude extractor | I measured its prompt and model on the labelled emails through Claude Code. The API call itself is tested against a stub only, because I make no paid API calls in this project |
 | A language model using the tools | I ran Claude Code against it twice, by hand; mail was the mock both times |
-| Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). Not yet run against Microsoft itself |
+| Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). I ran it once against Microsoft itself, with a personal account: sign-in and enrolment held (`docs/sso-live-run.md`). Not run against a company's tenant |
 | Deployment | Local only: one machine, 127.0.0.1, plain HTTP, SQLite |
 
 ## What running it for real found
 
-Each live run found something the tests could not, and I fixed or wrote
+Most live runs found something the tests could not, and I fixed or wrote
 down each one:
 
 - **A vendor review became an outage.** ServiceNow turned a high-risk
@@ -151,6 +151,11 @@ down each one:
   scored some requests a tier too low. I measured a policy change
   and rejected it because it over-rated far more than it fixed, and widened
   the rules instead (`docs/evaluation.md`).
+
+The Microsoft sign-in found no fault on its first live run. It settled
+two questions the plan left open: personal accounts carry the same
+identifiers as work accounts, and Microsoft accepts a `localhost` redirect
+(`docs/sso-live-run.md`).
 
 ## Design principles
 
@@ -219,7 +224,7 @@ code that implements it:
 | `docs/risk-policy.md` | the risk policy, point by point |
 | `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
 | `docs/evaluation.md` | how well extraction does on requests it was not built for |
-| `docs/servicenow-live-run.md`, `docs/graph-live-run.md`, `docs/mcp-live-run.md` | the runs against live systems, done by hand |
+| `docs/servicenow-live-run.md`, `docs/graph-live-run.md`, `docs/mcp-live-run.md`, `docs/sso-live-run.md` | the runs against live systems, done by hand |
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each line of the target role, and the evidence for it |
 
