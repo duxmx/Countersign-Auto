@@ -12,11 +12,15 @@ from countersign import __main__ as cli
 from countersign import operations as ops
 from countersign.auth.principals import (
     DEFAULT_KEY_LIFETIME_DAYS,
+    NAME,
+    RECOVERY_ACTOR,
     AuthenticationError,
     LockoutRefused,
+    RecoveryRefused,
     authenticate,
     get_api_key,
     issue_key,
+    recover_admin_key,
     working_key_count,
 )
 from countersign.auth.sessions import current_session, sign_in
@@ -291,3 +295,106 @@ def test_a_key_about_to_expire_still_counts_until_it_does(db, principals):
     ops.revoke_key(
         db, admin.principal, short.key.id, expected_version=short.key.version, now=during
     )
+
+
+# Expiry cannot lock an installation out for good ------------------------------------
+
+
+def counts(db):
+    return tuple(
+        db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+        for table in ("api_keys", "audit_log", "principals")
+    )
+
+
+def test_recovery_is_refused_while_an_administrator_key_works(db, principals):
+    """Covers: M14-REQ-05b, ADR-0022"""
+    before = counts(db)
+    with pytest.raises(RecoveryRefused, match="admin-1 still has a working key"):
+        recover_admin_key(db, name="admin-1")
+    assert counts(db) == before
+
+
+def test_recovery_restores_an_administrator_once_every_admin_key_has_expired(db, principals):
+    """Covers: M14-REQ-05a, M14-REQ-05d, ADR-0022"""
+    admin = principals["admin"]
+    later = datetime.now(UTC) + timedelta(days=91)
+    with pytest.raises(AuthenticationError):
+        authenticate(db, admin.raw_key, now=later)
+
+    issued = recover_admin_key(db, name="admin-1", now=later)
+
+    assert authenticate(db, issued.raw_key, now=later).name == "admin-1"
+    assert issued.key.expires_at == stamp(later + timedelta(days=90))
+    entries = list_audit(db, entity_type="api_key", entity_id=issued.key.id)
+    assert [(e.action, e.actor) for e in entries] == [
+        ("api_key.issued", RECOVERY_ACTOR),
+        ("api_key.recovered", RECOVERY_ACTOR),
+    ]
+    assert entries[-1].detail == {"prefix": issued.key.prefix, "principal": "admin-1"}
+
+
+def test_recovery_works_once_then_the_recovered_key_closes_it(db, principals):
+    """Covers: M14-REQ-05b"""
+    later = datetime.now(UTC) + timedelta(days=91)
+    recover_admin_key(db, name="admin-1", now=later)
+    with pytest.raises(RecoveryRefused, match="still has a working key"):
+        recover_admin_key(db, name="admin-1", now=later)
+
+
+@pytest.mark.parametrize("name", ["reviewer-1", "agent-1", "nobody", "", "admin-2"])
+def test_recovery_issues_only_to_an_active_administrator(db, principals, name):
+    """A reviewer, an unknown name and a deactivated administrator get the
+    same refusal, and nothing is written.
+
+    Covers: M14-REQ-05b"""
+    admin = principals["admin"].principal
+    second = ops.create_principal(db, admin, name="admin-2", role="admin")
+    ops.deactivate_principal(db, admin, second.id, expected_version=second.version)
+    later = datetime.now(UTC) + timedelta(days=91)
+    before = counts(db)
+    with pytest.raises(RecoveryRefused, match="only to an active administrator"):
+        recover_admin_key(db, name=name, now=later)
+    assert counts(db) == before
+
+
+def test_a_revoked_or_deactivated_administrator_key_does_not_block_recovery(db, principals):
+    """Only a key that works counts as someone able to act.
+
+    Covers: M14-REQ-05a"""
+    admin = principals["admin"].principal
+    second = ops.create_principal(db, admin, name="admin-2", role="admin")
+    issue_key(db, second.id, actor="admin-1", lifetime_days=365)
+    ops.deactivate_principal(db, admin, second.id, expected_version=second.version)
+    later = datetime.now(UTC) + timedelta(days=91)
+    assert recover_admin_key(db, name="admin-1", now=later).principal.name == "admin-1"
+
+
+def test_a_failed_recovery_leaves_no_key_behind(db, principals, monkeypatch):
+    """The check, the key and its audit entry commit together or not at all.
+
+    Covers: M14-REQ-05c, ADR-0004"""
+    from countersign.auth import principals as module
+
+    real = module.append_audit
+
+    def fail_on_recovery(conn, **entry):
+        if entry["action"] == "api_key.recovered":
+            raise RuntimeError("disk full")
+        return real(conn, **entry)
+
+    monkeypatch.setattr(module, "append_audit", fail_on_recovery)
+    later = datetime.now(UTC) + timedelta(days=91)
+    before = counts(db)
+    with pytest.raises(RuntimeError):
+        recover_admin_key(db, name="admin-1", now=later)
+    assert counts(db) == before
+
+
+def test_no_principal_can_be_named_like_the_recovery_actor(db, principals):
+    """Covers: M14-REQ-05d"""
+    assert NAME.fullmatch(RECOVERY_ACTOR) is None
+    with pytest.raises(DataError):
+        ops.create_principal(
+            db, principals["admin"].principal, name=RECOVERY_ACTOR, role="reviewer"
+        )

@@ -53,6 +53,17 @@ class PrincipalNameRefused(DataError):
     """The name breaks the name rule, or another principal has it."""
 
 
+class RecoveryRefused(DataError):
+    """Recovery was attempted while an administrator can still act, or for
+    a principal that is not an active administrator (ADR-0022)."""
+
+
+# The audit actor for a recovery. Nobody authorized it, so no principal's
+# name goes on it; the "!" is outside what a name may contain (``NAME``),
+# so no principal can be created to pass for it.
+RECOVERY_ACTOR = "local-recovery!"
+
+
 class LockoutRefused(DataError):
     """The change would take the acting principal's own access away
     (ADR-0017): deactivating itself, or revoking its last working key."""
@@ -332,3 +343,48 @@ def bootstrap_admin(conn: sqlite3.Connection, *, name: str) -> IssuedKey:
             raise BootstrapRefused("principals already exist; ask an administrator")
         admin = create_principal(conn, name=name, role=Role.ADMIN, actor=name)
         return issue_key(conn, admin.id, actor=name)
+
+
+def recover_admin_key(
+    conn: sqlite3.Connection,
+    *,
+    name: str,
+    lifetime_days: int = DEFAULT_KEY_LIFETIME_DAYS,
+    now: datetime | None = None,
+) -> IssuedKey:
+    """Issue a key to an active administrator when no administrator can act.
+
+    Every key expires (ADR-0022), and no rule about who may do what can
+    refuse the passing of time. Once the last administrator key has expired
+    nobody can issue another, so this is the second unguarded way in, after
+    bootstrap, and it is as narrow: it works only while no active
+    administrator holds a working key, and only restores an administrator
+    that already exists. The check and the issue share one transaction.
+    """
+    with transaction(conn):
+        able = conn.execute(
+            "SELECT p.name FROM principals AS p JOIN api_keys AS k ON k.principal_id = p.id"
+            " WHERE p.role = ? AND p.active = 1 AND k.revoked_at IS NULL AND k.expires_at > ?"
+            " ORDER BY p.id LIMIT 1",
+            (Role.ADMIN, stamp(now)),
+        ).fetchone()
+        if able is not None:
+            raise RecoveryRefused(
+                f"administrator {able['name']} still has a working key; ask them for one"
+            )
+        row = conn.execute("SELECT * FROM principals WHERE name = ?", (name,)).fetchone()
+        target = None if row is None else Principal.from_row(row)
+        if target is None or target.role != Role.ADMIN or not target.active:
+            raise RecoveryRefused("recovery issues a key only to an active administrator")
+        issued = issue_key(
+            conn, target.id, actor=RECOVERY_ACTOR, lifetime_days=lifetime_days, now=now
+        )
+        append_audit(
+            conn,
+            actor=RECOVERY_ACTOR,
+            action="api_key.recovered",
+            entity_type="api_key",
+            entity_id=issued.key.id,
+            detail={"prefix": issued.key.prefix, "principal": target.name},
+        )
+    return issued

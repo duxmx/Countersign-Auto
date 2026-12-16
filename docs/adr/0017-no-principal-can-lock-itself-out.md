@@ -1,6 +1,6 @@
 # ADR-0017: No principal can take away its own access
 
-- **Status:** Accepted
+- **Status:** Superseded in part by ADR-0022 (access can also lapse with time; recovery restores it)
 - **Date:** 2026-12-14
 - **Traces to:** JD-R5, JD-P4
 
