@@ -20,6 +20,7 @@ Exit 0 when every step holds, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import io
 import shutil
 import socket
 import sys
@@ -102,20 +103,31 @@ def main(argv: list[str] | None = None) -> int:
         page.wait_for_load_state()
 
     def shot(page: Page, name: str) -> None:
+        # The same size and palette as the stills in docs/media, so these
+        # can sit beside them.
         if args.shots:
+            from PIL import Image
+
             args.shots.mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=str(args.shots / f"{name}.png"))
+            image = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+            reduced = image.quantize(
+                colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
+            )
+            reduced.save(args.shots / f"{name}.png", optimize=True)
 
     checks: list[tuple[str, bool]] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel=args.browser)
-        page = browser.new_page(viewport={"width": 1100, "height": 760})
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 960}, device_scale_factor=2
+        )
+        page = context.new_page()
         page.route("https://login.microsoftonline.com/**", microsoft_page)
 
         page.goto(f"http://127.0.0.1:{port}/sign-in")
-        shot(page, "1-sign-in")
+        shot(page, "sign-in-microsoft")
         trip_to_microsoft(page)
-        shot(page, "2-enrol")
+        shot(page, "enrol")
         checks.append(
             (
                 "the attempt cookie came back from Microsoft's site",
@@ -128,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         page.fill("#code", code.lower())
         page.click("text=Link my account")
         page.wait_for_load_state()
-        shot(page, "3-signed-in")
+        shot(page, "enrolled")
         checks.append(("the right code links and signs in", page.url == f"{origin}/queue"))
 
         page.click("text=Sign out")
@@ -139,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
             arrived = True
         except PlaywrightTimeout:
             arrived = False
-        shot(page, "4-second-sign-in")
+        shot(page, "second-sign-in")
         checks.append(("the continue page carries the Strict session cookie", arrived))
         cookies = {c["name"]: c for c in page.context.cookies()}
         session = cookies.get("cs_session", {})
