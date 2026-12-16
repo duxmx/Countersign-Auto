@@ -24,17 +24,9 @@ colors:
   eosin-wash: "#f9e3ea"
   eosin-line: "#ecbccb"
   low: "#1f6b45"
-  low-wash: "#e3f3ea"
-  low-line: "#a9d6bd"
   medium: "#6b5a00"
-  medium-wash: "#fbf4d2"
-  medium-line: "#e3d48a"
   high: "#9a4f00"
-  high-wash: "#fff1e0"
-  high-line: "#e9b97a"
   critical: "#9b1c3a"
-  critical-wash: "#fdecef"
-  critical-line: "#f0b3c0"
   refused: "#9b1c3a"
   refused-wash: "#fdecef"
   refused-line: "#f0b3c0"
@@ -80,8 +72,7 @@ components:
     textColor: "{colors.eosin-ink}"
     rounded: "{rounded.radius}"
     padding: "12px 16px 14px"
-  tier-badge-critical:
-    backgroundColor: "{colors.critical-wash}"
+  tier-mark-critical:
     textColor: "{colors.critical}"
 ---
 
@@ -105,14 +96,14 @@ It is not an admin template: no KPI tiles, no floating cards, no console styling
 A violet shell, a near-white ground, one ink, and two reserved stains of meaning.
 
 ### Primary
-- **Hematoxylin** (`--hema`, #3b2a5c): the rail, primary buttons, links, focus rings, the current tab and the rule above the decision controls. `--hema-2` is its hover; `--hema-wash` backs synthetic-data chips; `--hema-ring` is the inset ring on the current rail link.
+- **Hematoxylin** (`--hema`, #3b2a5c): the rail, primary buttons, links, focus rings, the current tab and the rule above the decision controls. `--hema-2` is its hover; `--hema-wash` is the text selection; the synthetic-data stamp is hematoxylin text in a `--hema-ring` edge; `--hema-ring` is the inset ring on the current rail link.
 
 ### Neutral
 - **Glass** (`--glass`) is the page ground; **Sheet** (`--sheet`) is every module, with **Sheet 2** (`--sheet-2`) for table heads, row hover and the outgoing payload's head. **Ramp track** (`--ramp-track`) is the unfilled part of a signal ramp. **Ink** (`--ink`) is system text; **Ink 2** (`--ink-2`) is secondary text. **Rule** (`--rule`) draws hairlines; **Control edge** (`--control-edge`) outlines inputs and secondary buttons.
 
 ### Stain and state
 - **Eosin** (`--eosin`, `--eosin-ink`, `--eosin-from`, `--eosin-wash`, `--eosin-line`): text from outside the company.
-- **Tiers** (`--low`, `--medium`, `--high`, `--critical`, each with `-wash` and `-line`) and **Refused** (`--refused`, same values as critical) for refusals.
+- **Tiers** (`--low`, `--medium`, `--high`, `--critical`), drawn on the sheet or the glass with no fill of their own, and **Refused** (`--refused`, same values as critical) for refusals.
 
 ### Named Rules
 **The Outside Text Rule.** Eosin pink marks text from outside the company (email sender, subject, body, and outside values inside audit details) and nothing else.
@@ -145,7 +136,7 @@ Flat. The only shadow is a 1px inset ring (`--hema-ring`) marking the current ra
 
 ## Shapes
 
-One radius (`--radius`, 6px) for modules; controls use 5px, chips 4px. Borders are 1px; the decision block is topped by a 2px hematoxylin rule. Notices are full tinted boxes, never a stripe down one side.
+One radius (`--radius`, 6px) for modules; controls use 5px, the synthetic-data stamp 2px. Tier marks and counts have no box at all. Borders are 1px; the decision block is topped by a 2px hematoxylin rule. Notices are full tinted boxes, never a stripe down one side.
 
 ## Components
 
@@ -156,11 +147,15 @@ One radius (`--radius`, 6px) for modules; controls use 5px, chips 4px. Borders a
 - **Signals** (`.signals`, `.signal`, `.ramp`): one row per signal with an inline SVG magnitude ramp.
 - **Outgoing** (`.outgoing`, `.outgoing-head`, `.outgoing-body`): the email or ticket exactly as it will be sent.
 - **Countersign** (`.countersign`, `.settle`): note, Reject (secondary), Approve (primary), terms.
-- **Ledger** (`.ledger`), **tier badge** (`.tier-badge`, `.tier-none` for "Not assessed"), **tallies** (`.tally`), **tabs** (`.tabs`), **history** (`.history`), **notices** (`.notice`, `.notice-refused`), **door** (`.door-form`) and **problem** pages.
+- **Tier mark** (`.tier`, `.grade`, `.tier-word`, `.tier-none` for "Not assessed"): four ticks filled to the tier's grade, then the tier word, both in the tier's ink.
+- **Census** (`.census`, `.census-list`, `.census-total`): open requests by tier as a ruled results table, counts set right in tabular figures, the total under an ink rule.
+- **Ledger** (`.ledger`), **tabs** (`.tabs`: links on a rule, the current one underlined in hematoxylin, each with its count), **history** (`.history`), **notices** (`.notice`, `.notice-refused`), **door** (`.door-form`) and **problem** pages.
+
+**The Grade Rule.** A tier is graded, not badged: one tick for LOW up to four for CRITICAL, beside its word. The order reads from the ticks alone, without colour, and a column of tiers reads as a scale. Never put a tier, a status or a count in a filled pill or a tile.
 
 **The One Ramp Rule.** Every signal is drawn on one fixed scale, set to the largest single signal (`RAMP_MAX` in `views.py`), so a bar's length means the same points on every screen.
 
-**The One Label Rule.** When every row on a page is synthetic, the page carries one "Synthetic sample data" label (`.synthetic-note`). Per-row `.tag-synthetic` chips appear only when real and synthetic rows are mixed.
+**The One Label Rule.** When every row on a page is synthetic, the page carries one "Synthetic sample data" label (`.synthetic-note`). Per-row `.tag-synthetic` stamps appear only when real and synthetic rows are mixed.
 
 ## Do's and Don'ts
 
@@ -173,4 +168,4 @@ One radius (`--radius`, 6px) for modules; controls use 5px, chips 4px. Borders a
 - **Don't** add JavaScript or inline `style` attributes. The CSP blocks both.
 - **Don't** use eosin for warnings, missing facts or emphasis.
 - **Don't** load fonts from a third party.
-- **Don't** add drop shadows, KPI tiles or a second accent colour.
+- **Don't** add drop shadows, KPI tiles, filled status pills or a second accent colour.

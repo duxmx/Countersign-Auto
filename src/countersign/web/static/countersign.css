@@ -65,19 +65,12 @@
   --eosin-from: #8a2a4b;
   --eosin-wash: #f9e3ea;
   --eosin-line: #ecbccb;
-  /* Tiers, as state. Each ink passes 4.5:1 on its own wash. */
+  /* Tiers, as state, drawn on the sheet or the glass: each ink passes
+     4.5:1 on both. */
   --low: #1f6b45;
-  --low-wash: #e3f3ea;
-  --low-line: #a9d6bd;
   --medium: #6b5a00;
-  --medium-wash: #fbf4d2;
-  --medium-line: #e3d48a;
   --high: #9a4f00;
-  --high-wash: #fff1e0;
-  --high-line: #e9b97a;
   --critical: #9b1c3a;
-  --critical-wash: #fdecef;
-  --critical-line: #f0b3c0;
   /* Refusals and notices. */
   --refused: #9b1c3a;
   --refused-wash: #fdecef;
@@ -240,13 +233,17 @@ a:hover {
   box-shadow: inset 0 0 0 1px var(--hema-ring);
 }
 
+/* The queue's count: a plain figure set right, like a page number in a
+   contents list. */
 .rail-count {
-  font-size: 13px;
-  background: #ffffff;
-  color: var(--hema);
-  border-radius: 9px;
-  padding: 0 7px;
+  font-size: 14px;
   font-weight: 600;
+  color: var(--hema-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-links a[aria-current="page"] .rail-count {
+  color: #ffffff;
 }
 
 .who {
@@ -595,60 +592,82 @@ label {
   color: var(--ink-2);
 }
 
+/* A stamp, as a lab marks a slide that is not a patient's. */
 .tag-synthetic {
   display: inline-block;
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.6;
   color: var(--hema);
-  background: var(--hema-wash);
-  border-radius: 4px;
-  padding: 0 6px;
+  border: 1px solid var(--hema-ring);
+  border-radius: 2px;
+  padding: 0 5px;
   white-space: nowrap;
 }
 
-/* Tiers. */
+/* Tiers: graded like a specimen. Four ticks, filled up to the tier, then
+   the tier word in the tier's ink. No fill behind it, so a column of tiers
+   reads as a scale, not a row of coloured pills. */
 
-.tier-badge {
-  display: inline-block;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border: 1px solid;
-  border-radius: 4px;
-  padding: 0 7px;
+.tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   white-space: nowrap;
+}
+
+.grade {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.grade i {
+  display: block;
+  width: 4px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field);
+}
+
+.grade-1 i:nth-child(-n + 1),
+.grade-2 i:nth-child(-n + 2),
+.grade-3 i:nth-child(-n + 3),
+.grade-4 i:nth-child(-n + 4) {
+  background: currentColor;
+  border-color: currentColor;
+}
+
+.tier-word {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 .tier-low {
   color: var(--low);
-  background: var(--low-wash);
-  border-color: var(--low-line);
 }
 
 .tier-medium {
   color: var(--medium);
-  background: var(--medium-wash);
-  border-color: var(--medium-line);
 }
 
 .tier-high {
   color: var(--high);
-  background: var(--high-wash);
-  border-color: var(--high-line);
 }
 
 .tier-critical {
   color: var(--critical);
-  background: var(--critical-wash);
-  border-color: var(--critical-line);
 }
 
 .tier-none {
   color: var(--ink-2);
-  background: var(--sheet);
-  border-color: var(--field);
-  font-weight: 600;
+}
+
+.tier-none .tier-word {
+  font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0;
 }
 
@@ -736,22 +755,41 @@ label {
   font-weight: 600;
 }
 
+/* The case's tier, typeset like the diagnosis line of a report: the grade,
+   the word, the points. */
 .tier-block {
   flex: none;
-  border: 1px solid;
-  border-radius: var(--radius);
-  padding: 8px 16px;
-  text-align: right;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  margin: 0;
 }
 
-.tier-block strong {
-  display: block;
-  font-size: 22px;
-  line-height: 1.1;
+.tier-block .grade {
+  gap: 3px;
+  margin-bottom: 3px;
 }
 
-.tier-block span {
-  font-size: 13px;
+.tier-block .grade i {
+  width: 7px;
+  height: 18px;
+}
+
+.tier-block .tier-word {
+  font-size: 24px;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.tier-block.tier-none .tier-word {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.tier-score {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .case-message {
@@ -1050,7 +1088,7 @@ label {
   }
 
   .tier-block {
-    text-align: left;
+    justify-items: start;
   }
 
   .half {
@@ -1086,80 +1124,90 @@ label {
   white-space: nowrap;
 }
 
-/* Monitoring tallies: plain counts in hairline modules, not hero numbers. */
+/* The census of open requests by tier: a ruled results table, counts set
+   right in tabular figures, a total under a heavier rule. */
 
-.tallies {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 28px;
+.census {
+  max-width: 340px;
 }
 
-.tally-group .section-title {
+.census .section-title {
   font-size: 14px;
   color: var(--ink-2);
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
-.tally {
+.census-list {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.census-list div {
   display: flex;
-  flex-wrap: wrap;
-  background: var(--rule);
-  gap: 1px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  overflow: hidden;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.tally div {
-  background: var(--sheet);
-  padding: 7px 14px 8px;
-  min-width: 96px;
+.census-list dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
-.tally dt {
-  font-size: 13.5px;
+.census-list .census-zero dd {
   color: var(--ink-2);
+  font-weight: 400;
 }
 
-.tally dd {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
+.census-list .census-total {
+  border-top: 1px solid var(--ink);
+  border-bottom: 0;
+  margin-top: -1px;
 }
 
-/* Tabs: links, one marked as the current page. */
+.census-total dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Tabs: links on a rule, the current one underlined in the rail's ink. */
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 10px;
+  gap: 0 26px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .tabs a {
-  padding: 5px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  background: var(--sheet);
-  color: var(--ink);
+  padding: 6px 0 7px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
   text-decoration: none;
   font-weight: 500;
 }
 
 .tabs a:hover {
-  border-color: var(--field);
+  color: var(--ink);
 }
 
 .tabs a[aria-current="page"] {
-  background: var(--hema);
-  border-color: var(--hema);
-  color: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--hema);
 }
 
 .tab-count {
-  font-size: 13px;
-  opacity: 0.85;
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  font-weight: 500;
 }
 
 /* A request's history. */

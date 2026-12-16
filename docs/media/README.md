@@ -55,7 +55,7 @@ described in `src/countersign/web/security.py`.
 | `unknown-is-risky.png` | a vague request scored CRITICAL because nothing was stated |
 | `queue.png` | the approval queue |
 | `auditor-read-only.png` | an auditor's view, with no decision controls |
-| `requests.png` | requests by status and tier |
+| `requests.png` | open requests counted by tier, and the list by status |
 | `request.png` | one request after both its proposals were carried out |
 | `audit.png` | the audit trail |
 | `walkthrough.gif`, `walkthrough.mp4` | sign in, approve two proposals, see them carried out |

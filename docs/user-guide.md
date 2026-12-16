@@ -72,6 +72,10 @@ The queue has two parts:
   could not tell whether they went through. Each needs a person to check
   (see below).
 
+A tier is shown as four ticks beside its name: one for LOW, two for
+MEDIUM, three for HIGH and four for CRITICAL, so you can tell them apart
+without relying on colour.
+
 Requests from the demo data are labelled **Synthetic sample data**.
 
 ![The queue: proposals waiting for a decision, with vendor, action, tier and waiting time](media/queue.png)
@@ -141,10 +145,11 @@ checked. If it did not happen, the agent carries it out on its next run.
 
 **Requests** shows each request by status: received, in review or closed.
 Each one opens its own page with the email, the facts, the assessment,
-every proposal made for it, and its history. Above the list are counts of
-requests by status and of open requests by tier.
+every proposal made for it, and its history. Each status tab shows how
+many requests it holds, and above the tabs the open requests are counted
+by tier, with their total.
 
-![The requests page: counts by status and tier above the list](media/requests.png)
+![The requests page: open requests counted by tier, then the list under tabs by status](media/requests.png)
 
 ![One request's page: the email, the facts, its proposals, closing by hand and its history](media/request.png)
 

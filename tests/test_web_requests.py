@@ -46,7 +46,8 @@ def received(db, agent, n, sender="it@pharma.example"):
 
 
 def tally(page, label):
-    found = re.search(rf"<dt>{label}</dt><dd>(\d+)</dd>", page)
+    """The count on a status tab."""
+    found = re.search(rf'>{label} <span class="tab-count">(\d+)</span>', page)
     return int(found.group(1)) if found else None
 
 
@@ -63,9 +64,10 @@ def test_the_counts_match_the_database(db, agent, auditor):
     page = auditor.get("/requests").text
     assert (tally(page, "Received"), tally(page, "In review"), tally(page, "Closed")) == (1, 2, 1)
     tiers = dict(
-        re.findall(r'<dt><span class="tier-badge tier-(\w+)">[^<]*</span></dt><dd>(\d+)</dd>', page)
+        re.findall(r'<dt><span class="tier tier-(\w+)">.*?</span></dt><dd>(\d+)</dd>', page)
     )
     assert tiers == {"critical": "0", "high": "1", "medium": "1", "low": "0", "none": "1"}
+    assert '<div class="census-total"><dt>Open</dt><dd>3</dd></div>' in page
     assert "has waited" in page
 
 
@@ -109,7 +111,8 @@ def test_the_request_page_shows_the_request_assessment_and_actions(db, agent, au
     email, ticket = planned(db, agent, body="Unique body 9")
     page = auditor.get(f"/requests/{email.request_id}").text
     assert "Unique body 9" in page
-    assert '<p class="tier-block tier-high"><strong>HIGH</strong>' in page
+    assert '<p class="tier-block tier-high"><span class="grade grade-3"' in page
+    assert '<strong class="tier-word">HIGH</strong><span class="tier-score">' in page
     assert f'href="/actions/{email.id}">A-{email.id:04d}' in page
     assert f'href="/actions/{ticket.id}">A-{ticket.id:04d}' in page
     assert "Synthetic sample data" in page
