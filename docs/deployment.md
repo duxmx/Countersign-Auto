@@ -15,7 +15,9 @@ listen elsewhere (ADR-0015). That is a limit, not a default to change:
 
 - **No HTTPS.** The session cookie cannot be marked `Secure` without it, so
   the dashboard must not be reachable from another machine.
-- **No rate limiting** on the dashboard's sign-in or the API.
+- **No rate limiting of requests in general.** Wrong keys are throttled,
+  ten a minute per key prefix, on the dashboard's key sign-in and the API
+  (ADR-0023); nothing else is.
 - **No secrets manager.** Keys and credentials come from environment
   variables.
 - **SQLite only.** One database file, on the same machine as every process

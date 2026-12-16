@@ -1,6 +1,6 @@
 # M15: Throttling wrong guesses at a key - Design
 
-- **Status:** Agreed
+- **Status:** Shipped (frozen)
 - **Implements:** M15-REQ-01 to M15-REQ-04
 
 ## Approach

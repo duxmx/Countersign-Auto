@@ -64,7 +64,7 @@ to an audit log that the database will not let anyone edit.
 | A web dashboard for monitoring, approval queues and audit trails | Server-rendered with Starlette, no JavaScript, built for reviewers and auditors (`docs/user-guide.md`) |
 | A database for tracking concurrent requests | SQLite with indexed queues, version-checked writes so two reviewers cannot both win, and an audit log protected by triggers (`docs/architecture.md`) |
 | Production readiness: authentication, permissions, errors, logging | People sign in with Microsoft, and an administrator decides what each account may do; hashed API keys for software, roles, retries only where repeating is safe, JSON logs, and key rotation with no way to lock yourself out (`docs/deployment.md`) |
-| Deployment, user and architecture documentation | A guide for each audience, and 22 decision records, each naming the code that enforces it (`docs/`) |
+| Deployment, user and architecture documentation | A guide for each audience, and 23 decision records, each naming the code that enforces it (`docs/`) |
 | LLMs and prompt engineering | A Claude extractor with structured output and a rules fallback; I changed its prompt when measurement showed it guessing, then measured it again on new emails |
 | Cybersecurity, compliance, process automation | Separation of duties, an append-only audit trail, and a risk policy that scores anything unstated as risky, never as safe (`docs/risk-policy.md`) |
 | Python, REST APIs, SQL, Git | A typed Python package, REST clients and a REST API with an OpenAPI contract, hand-written SQL, and every change merged by pull request |
@@ -187,7 +187,7 @@ code that implements it:
   (requirements, design, tasks) and pushed the plan before writing any
   code. Each closed with a results file that includes a section on where
   the plan changed, and why (`specs/`).
-- **Decisions written down.** I wrote twenty-two decision records, each
+- **Decisions written down.** I wrote twenty-three decision records, each
   giving the context, the decision, what enforces it and its known gaps
   (`docs/adr/`).
 - **Traceable.** Skill, then requirement, decision, task, commit,
@@ -199,7 +199,7 @@ code that implements it:
   running the tests, lint and formatting checks on every push.
 
 <details>
-<summary><strong>Milestones</strong>: M0 to M14 done</summary>
+<summary><strong>Milestones</strong>: M0 to M15 done</summary>
 
 | Milestone | Status |
 |---|---|
@@ -218,6 +218,7 @@ code that implements it:
 | M12 Evaluation set: held-out labelled requests, and both extractors measured on them | done |
 | M13 Single sign-on: people sign in with Microsoft, enrolled by an administrator; keys for software | done |
 | M14 Key expiry: every key has a fixed lifetime, and a local, audited recovery when the last administrator key lapses | done |
+| M15 Guess throttle: ten wrong guesses a minute at one key, counted by key prefix because every caller shares one address | done |
 
 </details>
 

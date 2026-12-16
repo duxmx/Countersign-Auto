@@ -57,6 +57,11 @@ once, when it is issued, and cannot be shown again. If you lose it, or
 think someone else has seen it, ask an administrator: they revoke it and
 issue you a new one.
 
+A key stops working on its expiry date, 90 days after it was issued
+unless the administrator chose otherwise; ask for a new one before then.
+After ten wrong keys in a minute the page asks you to wait a minute. It
+will not accept the right key either until then.
+
 Either way, a session lasts 8 hours, or until you sign out. If an
 administrator unlinks your account, revokes your key or deactivates you,
 your session stops working on your next click.

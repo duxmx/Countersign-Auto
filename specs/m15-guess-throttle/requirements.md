@@ -1,6 +1,6 @@
 # M15: Throttling wrong guesses at a key - Requirements
 
-- **Status:** Agreed
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R5, JD-P4
 - **Related ADRs:** ADR-0006, ADR-0010, ADR-0015, ADR-0020, ADR-0023 (new)
 

@@ -41,9 +41,11 @@ Each ADR in `docs/adr/` names the tests that enforce it.
 - **No HTTPS.** The dashboard and the API listen on 127.0.0.1 only, over
   plain HTTP, so the session cookie is not marked `Secure`. Serving
   other machines needs a TLS-terminating proxy and a code change first.
-- **No rate limiting.** Keys and enrolment codes are too long to guess,
-  and an enrolment code allows five tries per sign-in, but nothing slows
-  a caller down.
+- **Only wrong keys are throttled.** Ten wrong guesses a minute at one
+  key's prefix, then 429 for that prefix (ADR-0023). Nothing limits
+  requests in general. Someone who knows a key's prefix can keep its
+  holder out; the way out is a new key. The length of a key, not the
+  throttle, is what makes guessing impractical.
 - **Nothing warns before a key expires.** Every key has a fixed lifetime
   of at most a year (ADR-0022) and the list of keys marks one that is
   close, but nobody is told unless they look.

@@ -196,6 +196,8 @@ cannot break it.
 | The API never countersigns | 0016 | `api/app.py` has no deciding route; a test pins the route set |
 | A request closes by hand only with nothing in flight | 0018 | `operations.close_request` checks inside the close's transaction; `db/actions.propose_action` refuses a closed request |
 | No principal takes away its own access | 0017 | `operations.revoke_key` and `operations.deactivate_principal` refuse it inside the write's transaction |
+| Every key expires, and expiry cannot lock everyone out | 0022 | a `NOT NULL` expiry a trigger keeps fixed; `auth/principals.authenticate_key` refuses an expired key; `recover_admin_key` works only while no administrator key does |
+| Wrong guesses at a key are throttled by its prefix | 0023 | `auth/throttle.py`: one in-memory counter for the dashboard's key sign-in and the API, the same for a real prefix and an invented one |
 
 ## Running several processes at once
 

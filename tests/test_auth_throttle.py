@@ -160,8 +160,8 @@ def test_a_malformed_key_is_refused_and_never_counted(db, principals, limit, key
 
 
 def test_a_success_counts_nothing_and_clears_nothing(db, principals, limit):
-    """Clearing on success would let anyone holding one valid key reset the
-    count between guesses at another.
+    """The count empties with time alone, so there is one rule to reason
+    about: ten failures in a minute, whatever happened in between.
 
     Covers: M15-REQ-01d"""
     reviewer = principals["reviewer"]

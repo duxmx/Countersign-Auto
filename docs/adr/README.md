@@ -47,3 +47,4 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0020](0020-people-sign-in-with-microsoft-keys-are-for-software.md) | People sign in with Microsoft; keys are for software | Accepted | M13 |
 | [0021](0021-in-a-container-the-host-keeps-the-dashboard-local.md) | In a container, the host keeps the dashboard local | Accepted | after M13 |
 | [0022](0022-every-key-expires-and-expiry-cannot-lock-everyone-out.md) | Every key expires, and expiry cannot lock everyone out | Accepted | M14 |
+| [0023](0023-wrong-guesses-at-a-key-are-throttled-by-prefix.md) | Wrong guesses at a key are throttled by its prefix | Accepted | M15 |
