@@ -1,0 +1,7 @@
+# Only for scripts/capture_screenshots.py, which regenerates docs/media/.
+# Not needed to run, test or deploy Countersign, and not installed in CI.
+-r requirements.txt
+
+playwright>=1.50,<2
+pillow>=11,<14
+imageio-ffmpeg>=0.6,<1
