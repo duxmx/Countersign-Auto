@@ -28,6 +28,8 @@ anyway if you try.
 Nobody can approve a proposal they made, whatever their role. The database
 refuses it, not just the dashboard.
 
+![An auditor's view of a proposal: the same screen, with a notice in place of the decision controls](media/auditor-read-only.png)
+
 ## Signing in
 
 Open the address you were given (by default `http://127.0.0.1:8000/`) and
@@ -52,7 +54,11 @@ The queue has two parts:
 
 Requests from the demo data are labelled **Synthetic sample data**.
 
+![The queue: proposals waiting for a decision, with vendor, action, tier and waiting time](media/queue.png)
+
 ## Deciding a proposal
+
+![A proposal to file a review ticket for Acme Labs, rated HIGH](media/decision.png)
 
 A proposal opens on one screen, in the order you should read it:
 
@@ -118,6 +124,10 @@ Each one opens its own page with the email, the facts, the assessment,
 every proposal made for it, and its history. Above the list are counts of
 requests by status and of open requests by tier.
 
+![The requests page: counts by status and tier above the list](media/requests.png)
+
+![One request's page: the email, the facts, its proposals, closing by hand and its history](media/request.png)
+
 A request closes when its review ticket is resolved, closed or cancelled
 in the ticketing system and nothing on it is still in flight. If a
 proposal is still waiting for a decision, approved but not yet sent, or of
@@ -146,6 +156,8 @@ from the bottom of its page, with a reason for the record.
 **Audit trail** lists every change the system has recorded, newest first:
 who did it, what they did and when. Nothing in it can be edited or deleted,
 by anyone, including the system itself.
+
+![The audit trail, newest first](media/audit.png)
 
 To see one record's history, choose the kind of record and give its number
 or the reference shown on the dashboard, such as `VR-0012` for a request or

@@ -15,6 +15,33 @@ policy, and drafts the questionnaire and ticket. **Nothing reaches another
 system until a human countersigns it**, and every step is written to an
 append-only audit log.
 
+## What it looks like
+
+![A reviewer's decision screen: the email as received on the left, the facts read from it and why it scored HIGH, and on the right the exact ticket that would be filed, with Reject and Approve](docs/media/decision.png)
+
+A reviewer's decision screen. On the left are the email as it arrived, the
+facts read from it and every risk signal with its points. On the right is
+the exact ticket that would be filed. Nothing is filed until the reviewer
+approves.
+
+![A reviewer signs in, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
+
+A reviewer signs in, approves a questionnaire email and a review ticket,
+then sees them carried out on the request page and in the audit trail.
+The agent ran once from the command line, off screen, between the
+approvals and the request page. 36 seconds;
+[MP4 version](docs/media/walkthrough.mp4).
+
+| | |
+|---|---|
+| ![The approval queue](docs/media/queue.png) | ![A CRITICAL request where nothing was stated](docs/media/unknown-is-risky.png) |
+| **The queue:** every proposal waiting for a person, oldest first. | **Unknown is risky:** a vague email states nothing, so every field is scored as risky and the request is CRITICAL. |
+| ![An auditor's view of a proposal, with no decision controls](docs/media/auditor-read-only.png) | ![The audit trail](docs/media/audit.png) |
+| **An auditor** sees everything but cannot decide. | **The audit trail:** every change, which the database refuses to edit or delete. |
+
+All of it is the synthetic demo data (`python -m countersign demo`),
+captured from the dashboard in Edge. `docs/media/README.md` says how.
+
 ## Status
 
 Every planned milestone, M0 to M12, is done. Each was planned in `specs/`
