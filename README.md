@@ -61,8 +61,8 @@ to an audit log that the database will not let anyone edit.
 | Integrate with productivity and service-management tools | Mail through Microsoft Graph and tickets through ServiceNow, each behind an interface with a mock; both run against live systems (`docs/connectors.md`) |
 | A web dashboard for monitoring, approval queues and audit trails | Server-rendered with Starlette, no JavaScript, built for reviewers and auditors (`docs/user-guide.md`) |
 | A database for tracking concurrent requests | SQLite with indexed queues, version-checked writes so two reviewers cannot both win, and an audit log protected by triggers (`docs/architecture.md`) |
-| Production readiness: authentication, permissions, errors, logging | Hashed API keys, roles, retries only where repeating is safe, JSON logs, and key rotation with no way to lock yourself out (`docs/deployment.md`) |
-| Deployment, user and architecture documentation | A guide for each audience, and 19 decision records, each naming the code that enforces it (`docs/`) |
+| Production readiness: authentication, permissions, errors, logging | People sign in with Microsoft, and an administrator decides what each account may do; hashed API keys for software, roles, retries only where repeating is safe, JSON logs, and key rotation with no way to lock yourself out (`docs/deployment.md`) |
+| Deployment, user and architecture documentation | A guide for each audience, and 20 decision records, each naming the code that enforces it (`docs/`) |
 | LLMs and prompt engineering | A Claude extractor with structured output and a rules fallback; I changed its prompt when measurement showed it guessing, then measured it again on new emails |
 | Cybersecurity, compliance, process automation | Separation of duties, an append-only audit trail, and a risk policy that scores anything unstated as risky, never as safe (`docs/risk-policy.md`) |
 | Python, REST APIs, SQL, Git | A typed Python package, REST clients and a REST API with an OpenAPI contract, hand-written SQL, and every change merged by pull request |
@@ -111,6 +111,10 @@ to see everything with no decision controls. Then run
 `python -m countersign agent --once` to carry out what was approved,
 through the mocks.
 
+Signing in with a key is the demo mode, and the page says so. With single
+sign-on set up, people sign in with their Microsoft work account, and no
+key opens the dashboard (`docs/deployment.md`).
+
 ## What is real and what is mocked
 
 | Part | State |
@@ -120,6 +124,7 @@ through the mocks.
 | Microsoft Graph mail | I ran it once against a real personal mailbox, signed in as myself. I have not run it the way a company would, as an app with its own identity on a shared mailbox |
 | Claude extractor | I measured its prompt and model on the labelled emails through Claude Code. The API call itself is tested against a stub only, because I make no paid API calls in this project |
 | A language model using the tools | I ran Claude Code against it twice, by hand; mail was the mock both times |
+| Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). Not yet run against Microsoft itself |
 | Deployment | Local only: one machine, 127.0.0.1, plain HTTP, SQLite |
 
 ## What running it for real found
@@ -167,11 +172,11 @@ code that implements it:
 
 ## How I built it
 
-- **Plan first.** I specified each of the thirteen milestones
+- **Plan first.** I specified every milestone
   (requirements, design, tasks) and pushed the plan before writing any
   code. Each closed with a results file that includes a section on where
   the plan changed, and why (`specs/`).
-- **Decisions written down.** I wrote nineteen decision records, each
+- **Decisions written down.** I wrote twenty decision records, each
   giving the context, the decision, what enforces it and its known gaps
   (`docs/adr/`).
 - **Traceable.** Posting line, then requirement, decision, task, commit,
@@ -183,7 +188,7 @@ code that implements it:
   running the tests, lint and formatting checks on every push.
 
 <details>
-<summary><strong>Milestones</strong>: all thirteen done</summary>
+<summary><strong>Milestones</strong>: M0 to M12 done, M13 in progress</summary>
 
 | Milestone | Status |
 |---|---|
@@ -200,6 +205,7 @@ code that implements it:
 | M10 Key management: add principals, issue, rotate and revoke keys, with no way to lock yourself out | done |
 | M11 Close by hand: a reviewer closes a stuck request with a reason, once nothing on it is in flight | done |
 | M12 Evaluation set: held-out labelled requests, and both extractors measured on them | done |
+| M13 Single sign-on: people sign in with Microsoft, enrolled by an administrator; keys for software | built and tested; the live check against Microsoft is next |
 
 </details>
 

@@ -4,7 +4,8 @@ How to install, configure, run, back up and upgrade Countersign on one
 machine. I ran the commands here on a fresh clone on Windows with Python
 3.11 before committing this guide, except the macOS and Linux install line
 and `git pull`. I added the `principals` and `keys` commands later and ran
-them against a scratch database.
+them against a scratch database. The single sign-on section says how far I
+have run that.
 
 ## What this supports
 
@@ -68,6 +69,7 @@ Everything is read from environment variables. Every one is optional.
 | `COUNTERSIGN_SERVICENOW_TABLE` | `incident` | the ServiceNow table tickets are filed in |
 | `COUNTERSIGN_SERVICENOW_PRIORITIES` | `high=2/2,medium=3/2,low=3/3` | the urgency and impact each ticket priority is filed with (`docs/connectors.md`) |
 | `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, `GRAPH_MAILBOX` | none | all four switch mail from the mock to Microsoft Graph |
+| `COUNTERSIGN_OIDC_TENANT_ID`, `COUNTERSIGN_OIDC_CLIENT_ID`, `COUNTERSIGN_OIDC_CLIENT_SECRET` | none | all three switch the dashboard from key sign-in to Microsoft sign-in (below) |
 
 Setting only some of a service's variables is an error, not a quiet
 fallback to the mock, so no one believes tickets are being filed when they
@@ -150,7 +152,78 @@ auditor    auditor   deactivated
   or wrong key.
 
 An administrator can issue a key for a reviewer and use it. That is
-recorded, not prevented (ADR-0010).
+recorded, not prevented (ADR-0010). With single sign-on on, such a key
+opens no dashboard; an administrator could still enrol a second Microsoft
+account they control, which is recorded too (ADR-0020).
+
+## Sign people in with Microsoft
+
+Without the three `COUNTERSIGN_OIDC_*` variables, people sign in to the
+dashboard with a key, and the sign-in page says this is the demo mode.
+For real use, people sign in with their Microsoft work account instead
+(ADR-0020). Microsoft checks who they are, with the organisation's own
+rules; Countersign decides what each account may do. Once it is on, no key
+opens the dashboard. Keys stay for the agent, the MCP server, the REST API
+and the commands on this page.
+
+**I have tested this against a fake Microsoft that signs real tokens, and
+in a real browser against that fake (`scripts/sso_browser_check.py`), but
+not yet against Microsoft itself.**
+
+1. **Register the dashboard** in the Microsoft Entra admin center, under
+   App registrations, as its own app, separate from any mail app:
+   - Supported account types: accounts in this organisational directory
+     only.
+   - Redirect URI: platform **Web**,
+     `http://localhost:8000/sign-in/callback` (with your port if not
+     8000). Microsoft accepts plain HTTP only for `localhost`, so people
+     open the dashboard at `http://localhost:8000/`, not `127.0.0.1`.
+   - A client secret, under Certificates & secrets. Note when it expires.
+   - No API permissions beyond signing in: the dashboard asks only for
+     `openid profile`.
+2. **Set the variables** where you run `web`: the directory (tenant) ID,
+   the application (client) ID and the secret's value. Only one tenant's
+   ID is accepted; `common` and `organizations` are refused, because they
+   let any organisation's accounts in. `consumers` (personal Microsoft
+   accounts) is accepted for testing only.
+3. **Require MFA in Conditional Access** for this app. Countersign does not
+   check MFA itself; it relies on the tenant's policies, which apply to
+   every sign-in to the app.
+4. **Enrol each person.** An account Microsoft signs in gets nothing until
+   it is linked to a principal:
+
+   ```bash
+   python -m countersign principals add jo.rivera --role reviewer
+   python -m countersign principals enrol jo.rivera    # prints a one-time code
+   ```
+
+   Give the code to the person yourself, or over a channel you trust. On
+   their first sign-in the dashboard asks for it; it links their account
+   to the principal and is used up. A code lasts 24 hours, and a new one
+   cancels the last. `principals add` also prints a key: a person who signs
+   in with Microsoft does not need it, so revoke it with `keys revoke`.
+5. **Unlink someone** to stop them at once:
+
+   ```bash
+   python -m countersign principals unlink jo.rivera
+   ```
+
+   Their session stops on their next click. `principals list` shows each
+   link by the user name seen when it was made.
+
+`web` refuses to start if only some of the three variables are set, and
+says which are missing.
+
+What it does not do:
+
+- It does not check MFA itself, and a personal Microsoft account cannot be
+  held to an organisation's policies.
+- Someone disabled in Microsoft keeps a session they already have until it
+  expires, at most eight hours, unless you unlink or deactivate them here.
+- The commands on this page still take an administrator's key.
+- If Microsoft is down, nobody can sign in to the dashboard, and approvals
+  wait. Nothing is sent without a countersignature, so nothing unsafe
+  happens meanwhile.
 
 ## Run
 
@@ -172,7 +245,7 @@ repeat, so a second run, or a run after a crash, does no harm.
 **The dashboard and the REST API**, on one port:
 
 ```bash
-python -m countersign web                     # http://127.0.0.1:8000/
+python -m countersign web                     # http://127.0.0.1:8000/, or http://localhost:8000/ with single sign-on
 python -m countersign web --port 8080
 ```
 
@@ -187,8 +260,12 @@ demo` runs the agent once over twelve synthetic emails and fills the queue.
 
 - **Logs** are JSON lines on stderr, one object per event. Every secret
   that is set (the three Countersign keys, the Anthropic key, the ServiceNow
-  password and the Graph client secret) is stripped from any line it
-  appears in (`test_no_credential_reaches_the_log`).
+  password, the Graph client secret and the sign-in client secret) is
+  stripped from any line it appears in. The connectors and the sign-in are
+  tested to log none of them in the first place
+  (`test_no_credential_reaches_the_log`,
+  `test_no_secret_code_or_token_reaches_the_log`). A refused Microsoft
+  sign-in is logged with the check it failed, never with the token.
 - **Health**: `GET http://127.0.0.1:8000/api/v1/health` answers
   `{"status": "ok"}` when the database answers, and 503 when it does not.
   It needs no key, so a supervisor can poll it.
@@ -232,8 +309,15 @@ Migration 0007 gives the database a random id that ticket keys carry from
 then on (ADR-0011). Proposals made before it keep their old key, so one
 already filed is still found.
 
+Migration 0008 adds single sign-on's tables and rebuilds the sessions
+table so a session can belong to a key or a Microsoft account. Sessions
+open at the time keep working, and keep their numbers, which the audit
+log cites.
+
 ## Before trusting it with real data
 
+- [ ] Single sign-on set up, so people sign in with Microsoft and not with
+      keys, with MFA required for the app in Conditional Access.
 - [ ] Keys stored in a password manager, and `.env` files, if used, kept
       out of version control.
 - [ ] The machine's firewall leaves the dashboard port closed to the

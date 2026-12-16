@@ -23,5 +23,5 @@ completes it.
 - [ ] **M13-T06** Live check: a Web app registration, a real Microsoft
       sign-in through enrolment to an approval, `docs/sso-live-run.md`
       (M13-REQ-08b)
-- [ ] **M13-T07** Docs: deployment guide, user guide, architecture,
+- [x] **M13-T07** Docs: deployment guide, user guide, architecture,
       README, traceability (M13-REQ-08c)

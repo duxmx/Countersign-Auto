@@ -407,3 +407,42 @@ def _admin(db):
     from countersign.auth.principals import get_principal_by_name
 
     return get_principal_by_name(db, "admin-1")
+
+
+def test_no_secret_code_or_token_reaches_the_log(app, db, microsoft, reviewer):
+    """Sign-ins that work and sign-ins that are refused, logged at DEBUG
+    with no secrets handed to the redactor: nothing secret is logged in
+    the first place.
+
+    Covers: M13-REQ-01e, M13-REQ-03d
+    """
+    import io
+
+    from countersign.logs import ROOT_LOGGER, configure_logging
+
+    _link(db, reviewer)
+    logger = logging.getLogger(ROOT_LOGGER)
+    saved = (list(logger.handlers), logger.level, logger.propagate)
+    stream = io.StringIO()
+    configure_logging("DEBUG", stream=stream)
+    secrets_seen = [CLIENT_SECRET]
+    try:
+        with TestClient(app, base_url=ORIGIN, follow_redirects=False) as client:
+            url = to_microsoft(client)
+            code, state = microsoft.sign_in(url)
+            secrets_seen += [code, state]
+            client.get("/sign-in/callback", params={"code": code, "state": state})
+            secrets_seen.append(client.cookies.get(COOKIE))
+        with TestClient(app, base_url=ORIGIN, follow_redirects=False) as client:
+            code, state = microsoft.sign_in(to_microsoft(client), aud="someone-elses-app")
+            secrets_seen += [code, state]
+            client.get("/sign-in/callback", params={"code": code, "state": state})
+        verifiers = [r[0] for r in db.execute("SELECT code_verifier FROM sign_in_attempts")]
+        nonces = [r[0] for r in db.execute("SELECT nonce FROM sign_in_attempts")]
+    finally:
+        logger.handlers[:], logger.level, logger.propagate = saved
+    text = stream.getvalue()
+    assert "sign-in refused" in text and "external call" in text
+    for secret in [*secrets_seen, *verifiers, *nonces]:
+        assert secret and secret not in text
+    assert "eyJ" not in text
