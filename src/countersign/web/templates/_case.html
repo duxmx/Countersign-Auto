@@ -1,14 +1,19 @@
 {# Pieces of the case report shared by the decision screen and the request page. #}
+{# A tier is graded like a specimen: four ticks, filled up to the tier, so
+   the order reads without colour. The ticks are hidden from screen readers;
+   the tier word beside them says the same thing. #}
+{% macro grade(tier) %}{% set filled = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}.get(tier, 0) %}<span class="grade grade-{{ filled }}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{% endmacro %}
+
 {% macro tier_block(assessment) %}
 {% if assessment %}
-<p class="tier-block tier-{{ assessment.tier.value | lower }}"><strong>{{ assessment.tier.value }}</strong><span>score {{ assessment.score }}</span></p>
+<p class="tier-block tier-{{ assessment.tier.value | lower }}">{{ grade(assessment.tier.value) }}<strong class="tier-word">{{ assessment.tier.value }}</strong><span class="tier-score">{{ assessment.score }} points</span></p>
 {% else %}
-<p class="tier-block tier-none"><strong>Not assessed</strong></p>
+<p class="tier-block tier-none">{{ grade(None) }}<strong class="tier-word">Not assessed</strong></p>
 {% endif %}
 {% endmacro %}
 
 {% macro tier_badge(tier) %}
-{% if tier %}<span class="tier-badge tier-{{ tier | lower }}">{{ tier }}</span>{% else %}<span class="tier-badge tier-none">Not assessed</span>{% endif %}
+{% if tier %}<span class="tier tier-{{ tier | lower }}">{{ grade(tier) }}<span class="tier-word">{{ tier }}</span></span>{% else %}<span class="tier tier-none">{{ grade(None) }}<span class="tier-word">Not assessed</span></span>{% endif %}
 {% endmacro %}
 
 {% macro came_in(vendor_request, request_ref, facts, assessment, signals, floors, thresholds, link=True) %}
@@ -39,7 +44,7 @@
       {% for signal in signals %}
       <li class="signal">
         <span class="signal-label">{{ signal.label }}</span>
-        <svg class="ramp" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ramp-track" width="100" height="8" rx="4"/><rect class="ramp-fill" width="{{ signal.ramp }}" height="8" rx="4"/></svg>
+        <svg class="ramp" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ramp-track" width="100" height="8"/><rect class="ramp-fill" width="{{ signal.ramp }}" height="8"/></svg>
         <span class="signal-points">+{{ signal.points }}</span>
       </li>
       {% endfor %}

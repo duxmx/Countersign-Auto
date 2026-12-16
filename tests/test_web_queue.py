@@ -56,7 +56,8 @@ def test_each_queue_row_shows_vendor_kind_tier_and_age(db, agent, reviewer):
     page = reviewer.get("/queue").text
     assert "Contoso Clinical" in page
     assert "Questionnaire email" in page and "Review ticket" in page
-    assert 'class="tier-badge tier-high">HIGH<' in page
+    assert '<span class="tier tier-high"><span class="grade grade-3" aria-hidden="true">' in page
+    assert '<span class="tier-word">HIGH</span>' in page
     # Proposed when the test ran, read by a clock fixed before then.
     assert "under a minute" in page or " h " in page or "days" in page
 
@@ -142,7 +143,7 @@ def test_every_signal_shows_its_points_and_they_add_up(db, agent, reviewer):
     email, _ = planned(db, agent)
     page = reviewer.get(f"/actions/{email.id}").text
     points = [int(p) for p in re.findall(r'class="signal-points">\+(\d+)<', page)]
-    score = int(re.search(r"<span>score (\d+)</span>", page).group(1))
+    score = int(re.search(r"<span class=\"tier-score\">(\d+) points</span>", page).group(1))
     assert points and sum(points) == score
     assert "Personal data" in page
     assert "Runs in the vendor&#39;s cloud" in page

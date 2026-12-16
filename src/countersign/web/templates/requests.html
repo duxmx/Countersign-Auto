@@ -8,23 +8,17 @@
   {{ synthetic_note(all_synthetic) }}
 </header>
 <div class="page-body">
-  <section class="tallies" aria-label="Counts">
-    <div class="tally-group">
-      <h2 class="section-title">By status</h2>
-      <dl class="tally">
-        {% for value, label in statuses %}
-        <div><dt>{{ label }}</dt><dd>{{ monitor.by_status[value.value] }}</dd></div>
-        {% endfor %}
-      </dl>
-    </div>
-    <div class="tally-group">
-      <h2 class="section-title">Open requests by tier</h2>
-      <dl class="tally">
-        {% for tier, count in open_by_tier %}
-        <div><dt>{{ tier_badge(None if tier == "NOT ASSESSED" else tier) }}</dt><dd>{{ count }}</dd></div>
-        {% endfor %}
-      </dl>
-    </div>
+  {# Counts by status are on the tabs below; this is the open requests'
+     census by tier, ruled like a results table, with its total. #}
+  <section class="census" aria-labelledby="census-title">
+    <h2 id="census-title" class="section-title">Open requests by tier</h2>
+    {% set open = namespace(total=0) %}
+    <dl class="census-list">
+      {% for tier, count in open_by_tier %}{% set open.total = open.total + count %}
+      <div{% if not count %} class="census-zero"{% endif %}><dt>{{ tier_badge(None if tier == "NOT ASSESSED" else tier) }}</dt><dd>{{ count }}</dd></div>
+      {% endfor %}
+      <div class="census-total"><dt>Open</dt><dd>{{ open.total }}</dd></div>
+    </dl>
   </section>
   <p class="section-note">
     {% if oldest_waited %}The oldest proposal in the <a href="/queue">queue</a> has waited {{ oldest_waited }}.{% else %}No proposal is waiting for a decision.{% endif %}
