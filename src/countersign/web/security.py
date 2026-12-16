@@ -13,6 +13,16 @@ Three defences, each cheap and each tested:
 * **A same-origin check** on every POST, sign-in included. Browsers send an
   ``Origin`` header with a form post; one from another site is refused.
   This covers the sign-in form, which has no session and so no token yet.
+
+The referrer policy is ``same-origin``, not ``no-referrer``, both in the
+header and in the ``<meta name="referrer">`` of ``base.html``, which
+overrides the header. Under ``no-referrer`` a browser sends
+``Origin: null`` even on a post to the same site, so the check above
+refused every form, sign-in included, in a real browser. The test client
+sends whatever ``Origin`` a test gives it, so only a browser showed it.
+``same-origin`` still sends no referrer to another site, and a post from
+another site still arrives as ``null`` or that site's origin, which the
+check refuses.
 """
 
 from __future__ import annotations
@@ -39,7 +49,7 @@ SECURITY_HEADERS: dict[str, str] = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
 }

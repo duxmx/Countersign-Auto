@@ -188,7 +188,11 @@ mocks, so it calls no model and sends nothing, whatever keys are set.
 The dashboard serves 127.0.0.1 only, over plain HTTP, and has no option to
 listen elsewhere: its session cookie cannot be marked `Secure` without
 HTTPS (ADR-0015). It uses no JavaScript. It is tested through Starlette's
-test client; no browser runs in CI.
+test client; no browser runs in CI. Driving it from a real browser (Edge)
+for the first time found that every form was refused, sign-in included:
+the page's referrer policy made the browser send `Origin: null`, which the
+same-origin check rejects. Fixed, with sign-in, a decision and sign-out
+then run in the browser.
 
 ### Calling the REST API
 

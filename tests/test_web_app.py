@@ -203,6 +203,31 @@ def test_a_sign_in_from_another_site_is_refused(client, db, principals):
     assert db.execute("SELECT COUNT(*) FROM web_sessions").fetchone()[0] == 0
 
 
+def test_a_sign_in_with_a_null_origin_is_refused(client, db, principals):
+    """Covers: M8-REQ-01d. A sandboxed frame on another site posts with
+    ``Origin: null``; it must not pass for the dashboard's own form."""
+    response = client.post(
+        "/sign-in",
+        data={"key": principals["reviewer"].raw_key},
+        headers={"Origin": "null"},
+    )
+    assert response.status_code == 403
+    assert db.execute("SELECT COUNT(*) FROM web_sessions").fetchone()[0] == 0
+
+
+def test_a_sign_in_from_this_dashboard_is_accepted(client, db, principals):
+    """Covers: M8-REQ-01d. What a browser sends once the referrer policy
+    lets it: the dashboard's own origin."""
+    response = client.post(
+        "/sign-in",
+        data={"key": principals["reviewer"].raw_key},
+        headers={"Origin": "http://testserver"},
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert db.execute("SELECT COUNT(*) FROM web_sessions").fetchone()[0] == 1
+
+
 def test_a_post_from_this_dashboard_passes_the_origin_check(client, principals):
     """Covers: M8-REQ-01d"""
     sign_in(client, principals["reviewer"])
@@ -254,7 +279,20 @@ def test_every_response_carries_the_security_headers(client, principals):
         assert "script-src" not in policy
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["x-frame-options"] == "DENY"
-        assert headers["referrer-policy"] == "no-referrer"
+        assert headers["referrer-policy"] == "same-origin"
+
+
+def test_the_referrer_policy_lets_a_browser_send_its_own_origin(client):
+    """Covers: M8-REQ-01d. Regression: under ``no-referrer`` a browser sends
+    ``Origin: null`` on a same-site form post (the Fetch standard's rule for
+    serialising a request's origin), so the origin check refused every
+    sign-in made in Edge or Chrome. ``same-origin`` keeps the real origin on
+    the dashboard's own posts and still sends no referrer to other sites."""
+    page = client.get("/sign-in")
+    assert page.headers["referrer-policy"] == "same-origin"
+    # A meta tag overrides the header, so the page must not undo it.
+    assert "no-referrer" not in page.text
+    assert '<meta name="referrer" content="same-origin">' in page.text
 
 
 def test_pages_are_not_cached_but_static_files_may_be(client, principals):
