@@ -31,7 +31,7 @@ and any claim in `docs/traceability.md` can be checked against code and tests.
 ## Enforced by
 
 - `.github/pull_request_template.md` (M0).
-- `CLAUDE.md` definition of done (M0).
+- `CONTRIBUTING.md` definition of done (M0).
 
 ## Known gaps
 
