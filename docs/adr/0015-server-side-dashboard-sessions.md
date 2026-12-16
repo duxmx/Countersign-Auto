@@ -51,6 +51,12 @@ update when that is needed.
 - Every POST, sign-in included, must come from the dashboard's own origin
   when the browser says where it came from
   (`test_a_sign_in_from_another_site_is_refused`).
+- `countersign web` answers only to `localhost` and `127.0.0.1` on its own
+  port, so a page elsewhere cannot reach it under a name of its own
+  (`test_web_answers_only_to_its_own_names`), and a dashboard form over
+  64 KiB is refused before it is parsed
+  (`test_a_form_too_large_to_be_ours_is_refused_before_it_is_read`,
+  `test_a_form_that_hides_its_size_is_refused_once_it_passes_the_limit`).
 
 ## Known gaps
 

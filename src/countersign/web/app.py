@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,7 +62,7 @@ from countersign.db.models import ActionStatus, Principal, ProposedAction, Reque
 from countersign.risk import wording
 from countersign.risk.policy import TIER_THRESHOLDS, Tier
 from countersign.web import views
-from countersign.web.security import SecurityHeaders, csrf_matches, same_origin
+from countersign.web.security import RequestGuard, SecurityHeaders, csrf_matches, same_origin
 
 COOKIE = "cs_session"
 # Names one trip to Microsoft and back. SameSite=Lax, unlike the session
@@ -114,6 +114,7 @@ ERRORS = {
     ),
     404: ("Not found", "There is nothing at this address. It may have been typed wrongly."),
     405: ("Not allowed", "This address does not accept that kind of request."),
+    413: ("Form too large", "That form was too large to be one of ours, so nothing was changed."),
 }
 STALE_FORM = (
     "This form expired or did not come from this dashboard, so nothing was changed. "
@@ -220,12 +221,15 @@ def create_app(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     provider: Provider | None = None,
     origin: str = DEFAULT_ORIGIN,
+    allowed_hosts: Collection[str] | None = None,
 ) -> ASGIApp:
     """The dashboard as an ASGI app, reading the database in ``settings``.
 
     With single sign-on configured, ``origin`` is where people open the
     dashboard: Microsoft sends them back to its callback, so it must match
     the app registration's redirect URI exactly. ``provider`` is for tests.
+    ``allowed_hosts`` are the ``Host`` values the dashboard answers to;
+    ``countersign web`` passes its own two, and None checks nothing.
     Raises ``ConfigurationError`` if single sign-on is only partly set up.
     """
     settings = settings or get_settings()
@@ -847,7 +851,8 @@ def create_app(
         ],
         exception_handlers={HTTPException: http_error, Exception: server_error},
     )
-    return SecurityHeaders(app)
+    guarded = RequestGuard(app, allowed_hosts=allowed_hosts, unlimited_prefix=f"{API_PREFIX}/")
+    return SecurityHeaders(guarded)
 
 
 def _all_synthetic(rows: list[dict[str, Any]]) -> bool:

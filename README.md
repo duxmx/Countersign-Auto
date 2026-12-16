@@ -1,5 +1,7 @@
 # Countersign
 
+[![CI](https://github.com/duxmx/Countersign-Auto/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/duxmx/Countersign-Auto/actions/workflows/ci.yml)
+
 **Governed automation for vendor risk onboarding.** An AI agent does the
 paperwork of a vendor risk review. A person countersigns every action
 before it reaches another system.
@@ -228,6 +230,7 @@ code that implements it:
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each skill the project covers, and the evidence for it |
 | `CONTRIBUTING.md` | how the repo is worked: invariants, commits, tests, definition of done |
+| `SECURITY.md` | the security model in one page, its known limits, and how to report a problem |
 
 ## Reference
 

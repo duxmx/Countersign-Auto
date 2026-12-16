@@ -254,10 +254,32 @@ def test_web_serves_the_dashboard_on_loopback_only(settings, capsys):
     ((app, host, port),) = served
     assert (host, port) == ("127.0.0.1", 8000)
     assert "http://127.0.0.1:8000/" in capsys.readouterr().out
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
         response = client.get("/sign-in")
     assert response.status_code == 200
     assert "default-src 'none'" in response.headers["content-security-policy"]
+
+
+def test_web_answers_only_to_its_own_names(settings, capsys):
+    """A page on another site can point a name of its own at 127.0.0.1 and
+    reach a server that only listens locally (DNS rebinding). The dashboard
+    answers to localhost and 127.0.0.1 on its port, and nothing else.
+
+    Covers: M8-REQ-07, ADR-0015
+    """
+    initialise(settings, capsys)
+    served = []
+    cli.main(["web", "--port", "9001"], settings=settings, serve=lambda *a: served.append(a))
+    ((app, _, _),) = served
+    for own in ("http://127.0.0.1:9001", "http://localhost:9001"):
+        with TestClient(app, base_url=own) as client:
+            assert client.get("/sign-in").status_code == 200
+    for other in ("http://attacker.example:9001", "http://127.0.0.1:8000", "http://localhost"):
+        with TestClient(app, base_url=other) as client:
+            for path in ("/sign-in", "/api/v1/health", "/static/countersign.css"):
+                refused = client.get(path)
+                assert refused.status_code == 400, (other, path)
+                assert "default-src 'none'" in refused.headers["content-security-policy"]
 
 
 def test_web_takes_a_port_but_not_a_host(settings, capsys):
