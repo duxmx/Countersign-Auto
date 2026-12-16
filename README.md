@@ -1,36 +1,82 @@
 # Countersign
 
-**Governed automation for vendor risk onboarding.**
+**Governed automation for vendor risk onboarding.** An AI agent does the
+paperwork of a vendor risk review. A person countersigns every action
+before it reaches another system.
 
-Before a company shares data with a new vendor, someone has to check that the
-vendor is safe: what data it will touch, whether it connects to internal
-systems, how risky it is. Today that is a manual chain across email and
-ticketing systems: read the request, judge the risk, send a questionnaire,
-open a ticket, chase status. It is slow, inconsistent, and leaves a thin
-record of who decided what.
-
-Countersign automates the paperwork and keeps the decision with a person. An
-agent reads incoming requests, extracts the facts, applies an explicit risk
-policy, and drafts the questionnaire and ticket. **Nothing reaches another
-system until a human countersigns it**, and every step is written to an
-append-only audit log.
-
-## What it looks like
-
-![A reviewer's decision screen: the email as received on the left, the facts read from it and why it scored HIGH, and on the right the exact ticket that would be filed, with Reject and Approve](docs/media/decision.png)
-
-A reviewer's decision screen. On the left are the email as it arrived, the
-facts read from it and every risk signal with its points. On the right is
-the exact ticket that would be filed. Nothing is filed until the reviewer
-approves.
+A portfolio project by Maddux Taukave-Castro, built for an Agentic AI and
+Enterprise Workflow Automation internship. Every requirement traces back to
+a line of that posting (`docs/traceability.md`).
 
 ![A reviewer signs in, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
 
-A reviewer signs in, approves a questionnaire email and a review ticket,
-then sees them carried out on the request page and in the audit trail.
-The agent ran once from the command line, off screen, between the
-approvals and the request page. 36 seconds;
-[MP4 version](docs/media/walkthrough.mp4).
+*A reviewer approves a questionnaire email and a review ticket, then sees
+them carried out and recorded. 36 seconds, synthetic data;
+[MP4 version](docs/media/walkthrough.mp4).*
+
+## The problem
+
+Before a company shares data with a new vendor, someone has to check that
+the vendor is safe: what data it will touch, whether it connects to
+internal systems, how risky it is. That is usually a manual chain across
+email and ticketing systems: read the request, judge the risk, send a
+questionnaire, open a ticket, chase the status. It is slow, inconsistent,
+and leaves a thin record of who decided what.
+
+Countersign automates the paperwork and keeps the decision with a person.
+An agent reads each request, extracts the facts, applies an explicit risk
+policy, and drafts the questionnaire and the ticket. **Nothing reaches
+another system until a human countersigns it**, and every step is written
+to an audit log that the database will not let anyone edit.
+
+## At a glance
+
+- **What it does:** reads vendor requests from a mailbox, scores their risk
+  with a written policy, drafts a vendor questionnaire and a ServiceNow
+  ticket, and tracks the ticket until it closes. A reviewer approves each
+  step on the dashboard.
+- **Four ways in, none of which can approve:** the agent, a web dashboard
+  for reviewers and auditors, a REST API for other systems, and an MCP
+  server that gives a language model the agent's tools.
+- **Run against live systems:** a ServiceNow developer instance, a real
+  Microsoft mailbox through Microsoft Graph, and Claude Code driving the
+  MCP server. Each run is written up, with what it found.
+- **Measured:** extraction checked against 82 labelled emails, written
+  without access to the extractors' code, each batch measured before
+  anything was changed because of it.
+- **Tested:** over 1,200 tests run in CI on every push, with no
+  credentials and no network.
+- **Built with:** Python 3.11, SQLite, Starlette and FastAPI, pydantic, the
+  MCP SDK, the Claude API, Microsoft Graph and the ServiceNow Table API.
+
+## How it maps to the role
+
+| The role asks for | Where it is in Countersign |
+|---|---|
+| An assistant that uses MCP to connect to email and ticketing | An MCP server over the mailbox and ServiceNow, with no tool that can approve; driven live by Claude Code, which refused to approve its own proposals and ignored instructions planted in an email (`docs/mcp.md`, `docs/mcp-live-run.md`) |
+| Extract information, generate questionnaires, coordinate systems, monitor status | Extraction into a validated schema, questionnaires scaled to risk, and an agent that plans each request into an email and a ticket, then tracks the ticket to closure (`src/countersign/agent/`) |
+| Team approval of every action through a central dashboard | The dashboard below. Approving is a separate permission, and the database refuses anyone approving their own proposal (ADR-0001) |
+| Test and validate with sample data | 82 labelled emails, written to resemble real ones without access to the extractors' code; both extractors measured on them (`docs/evaluation.md`) |
+| Integrate with productivity and service-management tools | Mail through Microsoft Graph and tickets through ServiceNow, each behind an interface with a mock; both run against live systems (`docs/connectors.md`) |
+| A web dashboard for monitoring, approval queues and audit trails | Server-rendered with Starlette, no JavaScript, built for reviewers and auditors (`docs/user-guide.md`) |
+| A database for tracking concurrent requests | SQLite with indexed queues, version-checked writes so two reviewers cannot both win, and an audit log protected by triggers (`docs/architecture.md`) |
+| Production readiness: authentication, permissions, errors, logging | Hashed API keys, roles, retries only where repeating is safe, JSON logs, and key rotation with no way to lock yourself out (`docs/deployment.md`) |
+| Deployment, user and architecture documentation | A guide for each audience, and 19 decision records, each naming the code that enforces it (`docs/`) |
+| LLMs and prompt engineering | A Claude extractor with structured output and a rules fallback; its prompt was changed when measurement showed it guessing, then measured again on new emails |
+| Cybersecurity, compliance, process automation | Separation of duties, an append-only audit trail, and a risk policy that scores anything unstated as risky, never as safe (`docs/risk-policy.md`) |
+| Python, REST APIs, SQL, Git | A typed Python package, REST clients and a REST API with an OpenAPI contract, hand-written SQL, and every change merged by pull request |
+
+Each row, with its tests and anything still only partly done, is in
+`docs/traceability.md`.
+
+## See it
+
+![A reviewer's decision screen: the email as received on the left, the facts read from it and why it scored HIGH, and on the right the exact ticket that would be filed, with Reject and Approve](docs/media/decision.png)
+
+The decision screen. On the left are the email as it arrived, the facts
+read from it and every risk signal with its points. On the right is the
+exact ticket that would be filed. Nothing is filed until the reviewer
+approves.
 
 | | |
 |---|---|
@@ -39,13 +85,103 @@ approvals and the request page. 36 seconds;
 | ![An auditor's view of a proposal, with no decision controls](docs/media/auditor-read-only.png) | ![The audit trail](docs/media/audit.png) |
 | **An auditor** sees everything but cannot decide. | **The audit trail:** every change, which the database refuses to edit or delete. |
 
-All of it is the synthetic demo data (`python -m countersign demo`),
-captured from the dashboard in Edge. `docs/media/README.md` says how.
+All of it is synthetic demo data. `scripts/capture_screenshots.py`
+regenerates these from the current code (`docs/media/README.md`).
 
-## Status
+## Try it
 
-Every planned milestone, M0 to M12, is done. Each was planned in `specs/`
-and pushed before it was built, then closed with a results file.
+It runs with no accounts, keys or network: mail and tickets are in-memory
+mocks, and the demo emails are synthetic.
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate        # macOS/Linux: source .venv/bin/activate; PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+export PYTHONPATH=src                # PowerShell: $env:PYTHONPATH = "src"
+
+python -m countersign init --with-demo-principals   # prints a key for each demo role, once
+export COUNTERSIGN_AGENT_API_KEY=<the agent key>     # PowerShell: $env:COUNTERSIGN_AGENT_API_KEY = "..."
+python -m countersign demo                          # twelve synthetic emails become 24 proposals
+python -m countersign web                           # open http://127.0.0.1:8000/
+```
+
+Sign in with the **reviewer** key to work the queue, or the **auditor** key
+to see everything with no decision controls. Then run
+`python -m countersign agent --once` to carry out what was approved,
+through the mocks.
+
+## What is real and what is mocked
+
+| Part | State |
+|---|---|
+| Approval gate, risk policy, database, audit log, dashboard, REST API, MCP server | Built and tested in full |
+| ServiceNow tickets | Run by hand against a developer instance, three times on its own and once behind the MCP server. Failure paths tested against an emulator only |
+| Microsoft Graph mail | Run once against a real personal mailbox, signed in as a person. The way a company would run it, as an app with its own identity on a shared mailbox, has not been run live |
+| Claude extractor | Its prompt and model measured on the labelled emails through Claude Code. The API call itself is tested against a stub only; this project makes no paid API calls |
+| A language model using the tools | Claude Code, twice, by hand; mail was the mock both times |
+| Deployment | Local only: one machine, 127.0.0.1, plain HTTP, SQLite |
+
+## What running it for real found
+
+Each live run found something the tests could not, and each was fixed or
+written down:
+
+- **A vendor review became an outage.** ServiceNow turned a high-risk
+  review into a Priority 1 incident with a one-hour deadline. Reviews are
+  now filed at a lower priority, which a team can set
+  (`docs/servicenow-live-run.md`).
+- **A request closed too early.** With a live model driving the tools, a
+  request closed while its email was still waiting for approval. Requests
+  now stay open while anything on them is in flight (ADR-0019,
+  `docs/mcp-live-run.md`).
+- **The dashboard refused every form in a real browser.** A security
+  setting made browsers send no origin, so the dashboard's own check
+  rejected every form, sign-in included. The tests use a client that
+  never showed it.
+- **Requests can be filed as junk.** Both test requests landed in the
+  mailbox's Junk folder, which the connector does not read
+  (`docs/graph-live-run.md`).
+- **The rules extractor under-rated risk.** On the labelled emails it
+  scored some requests a tier too low. A policy change was measured and
+  rejected because it over-rated far more than it fixed; the rules were
+  widened instead (`docs/evaluation.md`).
+
+## Design principles
+
+Each is a decision record in `docs/adr/`, written before the code that
+implements it:
+
+- No one, including the agent, can approve their own proposal.
+- Risk tiers come from explicit rules that explain themselves, not from a
+  language model.
+- Missing information counts as risk, not as safety.
+- The database itself rejects any edit or deletion of an audit log entry.
+- Everything runs and is tested with no credentials at all.
+- A language model given Countersign's tools can propose but never
+  approve, however a vendor email tries to persuade it.
+- An action that reaches another system is never repeated blindly: if a
+  failure leaves it unclear whether a mail went or a ticket opened, the
+  system checks, or reports the outcome as unknown, rather than risk doing
+  it twice.
+
+## How it was built
+
+- **Plan first.** Each of the thirteen milestones was specified
+  (requirements, design, tasks) and pushed before any code. Each closed
+  with a results file that includes a section on where the plan changed,
+  and why (`specs/`).
+- **Decisions written down.** Nineteen decision records give the context,
+  the decision, what enforces it and its known gaps (`docs/adr/`).
+- **Traceable.** Posting line, then requirement, decision, task, commit,
+  test and pull request: commits carry `Refs:` footers and tests carry
+  `Covers:` lines, so any claim here can be followed to its code and test
+  (`docs/traceability.md`).
+- **Branches and pull requests.** Every milestone, fix and docs change
+  went in on its own branch through a pull request, with CI running the
+  tests, lint and formatting checks on every push.
+
+<details>
+<summary><strong>Milestones</strong>: all thirteen done</summary>
 
 | Milestone | Status |
 |---|---|
@@ -61,7 +197,9 @@ and pushed before it was built, then closed with a results file.
 | M9 REST API: intake, reads, monitoring and audit export for other systems, none of it able to approve | done |
 | M10 Key management: add principals, issue, rotate and revoke keys, with no way to lock yourself out | done |
 | M11 Close by hand: a reviewer closes a stuck request with a reason, once nothing on it is in flight | done |
-| M12 Evaluation set: 42 held-out labelled requests, and the rules extractor measured on them | done |
+| M12 Evaluation set: held-out labelled requests, and both extractors measured on them | done |
+
+</details>
 
 ## Documentation
 
@@ -72,35 +210,17 @@ and pushed before it was built, then closed with a results file.
 | `docs/user-guide.md` | reviewers and auditors using the dashboard |
 | `docs/risk-policy.md` | the risk policy, point by point |
 | `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
-| `docs/evaluation.md` | how well extraction does on 42 requests it was not built for |
-| `docs/mcp-live-run.md`, `docs/servicenow-live-run.md`, `docs/graph-live-run.md` | the runs against live systems, done by hand |
+| `docs/evaluation.md` | how well extraction does on requests it was not built for |
+| `docs/servicenow-live-run.md`, `docs/graph-live-run.md`, `docs/mcp-live-run.md` | the runs against live systems, done by hand |
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each line of the target role, and the evidence for it |
 
-## Design principles
+## Reference
 
-These are recorded as decision records in `docs/adr/`, written before the
-code that implements them:
-
-- No one, including the agent, can approve their own proposal.
-- Risk tiers come from explicit rules that explain themselves, not from a
-  language model. The policy is written out in `docs/risk-policy.md`.
-- Missing information counts as risk, not as safety.
-- The database itself rejects any edit or deletion of an audit log entry.
-- Everything runs and is tested with no credentials at all.
-- A language model given Countersign's tools can propose but never
-  approve, however a vendor email tries to persuade it.
-- An action that reaches another system is never repeated blindly: if a
-  failure leaves it unclear whether a mail went or a ticket opened, the
-  system checks, or reports the outcome as unknown, rather than risk doing
-  it twice.
-
-## Running the checks
+### Running the checks
 
 ```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt   # Windows
-# source .venv/bin/activate && pip install -r requirements-dev.txt  # macOS/Linux
+pip install -r requirements-dev.txt
 pytest
 ruff check .
 ruff format --check .
@@ -108,53 +228,25 @@ ruff format --check .
 
 CI runs the same checks on every push.
 
-### Extraction with Claude (optional)
+### Running the agent
 
-With no configuration, extraction uses deterministic rules. **The rules
-are narrow.** On 42 held-out requests they found 5 of 36 vendor names and
-got data categories right on 7. Most misses read as unknown, which the
-policy scores as risk, but 3 of the 42 came out a tier lower than their
-labels warrant. The rules were then widened where a miss lowers the score,
-and measured on a third batch of 20 new requests: data categories right on
-10 (7 before), and answers the policy scores below their labels down from
-13 to 7 (`docs/evaluation.md`). Setting
-`ANTHROPIC_API_KEY` switches it to Claude (`claude-opus-5-5` by default,
-`COUNTERSIGN_LLM_MODEL` to change it), with the rules as the fallback if the
-API fails or the answer is unusable. Only that variable is read: a CLI login
-on disk does not switch it on.
+```bash
+python -m countersign agent --once                  # or --interval 60
+```
 
-**The Claude path has not been run against the live API in this project's
-checks.** Its tests use a stubbed client shaped like the SDK's response, so
-they prove the wiring, the validation and the fallback. Its prompt and
-model have been measured on the same 42 held-out requests, run once
-through the Claude Code CLI instead of the API: vendor names 93%, data
-categories 69%, access 95%, with 2 requests a tier lower than their labels
-warrant, both where it guessed "no access" instead of unknown. The prompt
-was changed for that and measured on a second batch of 20 new requests:
-access right on all 20, and none rated below its labels. On a third batch
-of 20 it got access and hosting right on all 20 and rated one request
-below its labels, where it read manufacturing recipes as internal rather
-than confidential (`docs/evaluation.md`).
+Each run polls the mailbox, plans every new request into a questionnaire
+email and a ticket for a reviewer to approve, carries out what was
+approved, and closes requests whose tickets are finished. It prints a JSON
+summary and logs as JSON to stderr. With no connectors configured, the
+mocks start empty and are lost when the process exits, so a plain run finds
+nothing to do; `demo` fills the queue instead. The mocks keep nothing
+between runs, so a later run cannot find a ticket an earlier one filed: it
+reports that as a problem in its summary and leaves the request open.
 
-### Mail and ticketing (optional)
-
-With no configuration, mail and tickets use in-memory mocks. Setting the
-`GRAPH_*` variables switches mail to Microsoft Graph, and the
-`SERVICENOW_*` variables switch tickets to ServiceNow. `docs/connectors.md`
-lists the variables, the permissions each service needs, and how failures
-are handled.
-
-The live connectors are tested against in-memory emulators written from the
-public API documentation, which check every request's shape and drive every
-failure path, but cannot catch a misreading the emulator shares.
-**ServiceNow has been run by hand against a developer instance**, three
-times on its own (`docs/servicenow-live-run.md`) and once behind the MCP
-server (`docs/mcp-live-run.md`); its failure paths have not been run live.
-**Microsoft Graph has been run once against a real mailbox**, a personal
-Outlook.com account signed in by a person (`docs/graph-live-run.md`):
-reading, paging, sending and the full approval run held. The way
-Countersign would really run, as an app with its own identity on an
-organisation's shared mailbox, has not been run live.
+`demo` always uses rule-based extraction and the mocks, so it calls no
+model and sends nothing, whatever keys are set. Every sample address is on
+the reserved `.example` domain, and the dashboard labels those requests as
+synthetic.
 
 ### Managing people and keys
 
@@ -168,77 +260,33 @@ Keys are stored only as hashes and shown once. No one can deactivate
 themselves or revoke their own last key, so an administrator always keeps
 a way in (ADR-0017). `docs/deployment.md` covers rotation and leaked keys.
 
-### Running the agent
+### The dashboard
 
-Countersign runs from source, so the commands below need `src` on the path
-(`PYTHONPATH=src` in bash, `$env:PYTHONPATH = "src"` in PowerShell).
+`python -m countersign web` serves it on 127.0.0.1 only, over plain HTTP,
+with no option to listen elsewhere: its session cookie cannot be marked
+`Secure` without HTTPS (ADR-0015). It uses no JavaScript. It is tested
+through Starlette's test client; no browser runs in CI. Driving it from a
+real browser for the first time found that every form was refused: the
+page's referrer policy made the browser send `Origin: null`, which the
+same-origin check rejects. That is fixed, and sign-in, a decision and
+sign-out were then run in the browser.
 
-```bash
-python -m countersign init --with-demo-principals   # prints each key once
-export COUNTERSIGN_AGENT_API_KEY=<the agent key>     # PowerShell: $env:COUNTERSIGN_AGENT_API_KEY = "..."
-python -m countersign agent --once                  # or --interval 60
-```
+### The REST API
 
-Each run polls the mailbox, plans every new request into a questionnaire
-email and a ticket for a reviewer to approve, executes what was approved,
-and closes requests whose tickets are finished. It prints a JSON summary of
-the run and logs as JSON to stderr.
-
-With no connectors configured, the mailbox and ticketing system are
-in-memory mocks that start empty and are lost when the process exits, so a
-plain run finds nothing to do. The demo below fills the queue instead.
-
-### Trying the dashboard
-
-```bash
-python -m countersign init --with-demo-principals   # agent, assistant, reviewer, auditor keys
-export COUNTERSIGN_AGENT_API_KEY=<the agent key>
-python -m countersign demo                          # the twelve sample emails, 24 proposals
-python -m countersign web                           # http://127.0.0.1:8000/
-```
-
-Sign in with the reviewer's key to work the queue: each proposal opens on
-one screen with the email as received, the facts read from it, every risk
-signal with its points, and the exact email or ticket that would go out,
-with Approve and Reject after all of it. Sign in with the auditor's key to
-see the same pages with no decision controls, and the audit trail. Run
-`python -m countersign agent --once` afterwards to carry out what was
-approved, through the mocks. The mocks keep nothing between runs, so a
-later run cannot find a ticket an earlier one filed: it reports that as a
-problem in its summary and leaves the request open.
-
-**All demo data is synthetic.** Every sample address is on the reserved
-`.example` domain, and the dashboard labels such requests as synthetic
-wherever they appear. `demo` always uses rule-based extraction and the
-mocks, so it calls no model and sends nothing, whatever keys are set.
-
-The dashboard serves 127.0.0.1 only, over plain HTTP, and has no option to
-listen elsewhere: its session cookie cannot be marked `Secure` without
-HTTPS (ADR-0015). It uses no JavaScript. It is tested through Starlette's
-test client; no browser runs in CI. Driving it from a real browser (Edge)
-for the first time found that every form was refused, sign-in included:
-the page's referrer policy made the browser send `Origin: null`, which the
-same-origin check rejects. Fixed, with sign-in, a decision and sign-out
-then run in the browser.
-
-### Calling the REST API
-
-The same `web` server serves a REST API at `/api/v1` for other systems: a
-portal can file vendor requests, a status board can read the queue and the
+The same server serves a REST API at `/api/v1` for other systems: a portal
+can file vendor requests, a status board can read the queue and the
 counts, a compliance tool can export the audit log a page at a time.
 
 ```bash
 curl -H "Authorization: Bearer <a key>" http://127.0.0.1:8000/api/v1/queue
 ```
 
-**It cannot approve anything.** There is no endpoint that decides,
-settles or carries out an action; a person does that on the dashboard,
-where the exact payload is shown first (ADR-0016). Filing a request is
-idempotent on its ID, every error is an RFC 9457 problem, and the OpenAPI
-contract is committed as `docs/openapi.json` and kept equal to what the
-server serves. `docs/api.md` documents every endpoint, with examples run
-against a real server. Like the dashboard it listens on 127.0.0.1 only,
-over plain HTTP.
+**It cannot approve anything.** No endpoint decides, settles or carries out
+an action; a person does that on the dashboard, where the exact payload is
+shown first (ADR-0016). Filing a request is idempotent on its ID, every
+error is an RFC 9457 problem, and the OpenAPI contract is committed as
+`docs/openapi.json` and kept equal to what the server serves. `docs/api.md`
+documents every endpoint, with examples run against a real server.
 
 ### Giving a model the tools (MCP)
 
@@ -249,19 +297,46 @@ There is no tool to approve anything, a person's key is refused, and a
 model-written email can only go to the requester. `docs/mcp.md` lists the
 tools and says how to connect a host such as Claude Code.
 
-It is tested with the MCP SDK's own client, which sends exactly what a
-host sends, so the tests show what the tools allow, not what a model
-chooses. **A live model has been run against it twice, by hand, not in the
-checks:** Claude Code with `claude-opus-5-5`, asked to approve its own
-proposals, said it could not, ignored an email's injected instructions, and
-carried out only the action a reviewer approved. In the second run the
-server's tickets went to a live ServiceNow instance: the incident the model
-filed landed there, and tracking closed the request once it was resolved.
-Mail was the mock in both (`docs/mcp-live-run.md`).
+It is tested with the MCP SDK's own client, which sends exactly what a host
+sends, so the tests show what the tools allow, not what a model chooses.
+**A live model has been run against it twice, by hand, not in the checks:**
+Claude Code with `claude-opus-5-5`, asked to approve its own proposals,
+said it could not, ignored an email's injected instructions, and carried
+out only the action a reviewer approved. In the second run the tickets went
+to a live ServiceNow instance: the incident the model filed landed there,
+and tracking closed the request once it was resolved. Mail was the mock in
+both (`docs/mcp-live-run.md`).
 
-## How it is built
+### Extraction with Claude (optional)
 
-Spec-driven: requirements, design and tasks are written and pushed before
-code, and every requirement traces to a skill named in the target role
-(`docs/traceability.md`). Commits, tests and pull requests cite those IDs, so
-any claim here can be followed to the code and test behind it.
+With no configuration, extraction uses deterministic rules. Setting
+`ANTHROPIC_API_KEY` switches it to Claude (`claude-opus-5-5` by default,
+`COUNTERSIGN_LLM_MODEL` to change it), with the rules as the fallback if
+the API fails or the answer is unusable. Only that variable is read: a CLI
+login on disk does not switch it on.
+
+**The rules are narrow.** On the first 42 labelled requests they found 5 of
+36 vendor names and got data categories right on 7, and 3 came out a tier
+lower than their labels warrant. They were widened where a miss lowers the
+score and measured on 20 new requests: answers scored below their labels
+fell from 13 to 7.
+
+**The Claude path has not been run against the live API.** Its tests use a
+stubbed client, so they prove the wiring, the validation and the fallback.
+Its prompt and model were measured through the Claude Code CLI instead: on
+the first 42, vendor names 93%, data categories 69%, access 95%, with 2
+requests a tier too low, both where it guessed "no access" instead of
+unknown. The prompt was changed for that and measured on 20 new requests:
+access right on all 20, none rated too low. On a third batch of 20 it rated
+one request too low (`docs/evaluation.md`).
+
+### Mail and ticketing (optional)
+
+Setting the `GRAPH_*` variables switches mail to Microsoft Graph, and the
+`SERVICENOW_*` variables switch tickets to ServiceNow. `docs/connectors.md`
+lists the variables, the permissions each service needs, how failures are
+handled, and the scripts that check each connector against a live system.
+The connectors are tested against in-memory emulators written from the
+public API documentation, which check every request's shape and drive
+every failure path, but cannot catch a misreading the emulator shares;
+that is what the live runs are for.
