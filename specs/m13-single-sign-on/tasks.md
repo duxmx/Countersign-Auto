@@ -11,7 +11,7 @@ completes it.
       discovery, the key set cache, code redemption, token validation;
       the `PyJWT[crypto]` pin (M13-REQ-01, M13-REQ-03, M13-REQ-07b,
       M13-REQ-08a)
-- [ ] **M13-T03** Operations and command line: `principals enrol`,
+- [x] **M13-T03** Operations and command line: `principals enrol`,
       `principals unlink`, links in `principals list`, agents refused
       (M13-REQ-04e, M13-REQ-05a, M13-REQ-05d, M13-REQ-05e)
 - [ ] **M13-T04** Dashboard: the sign-in page in either mode, start,

@@ -304,3 +304,101 @@ def test_settings_carry_the_admin_key_from_the_environment(monkeypatch, keys):
     monkeypatch.setenv("COUNTERSIGN_ADMIN_API_KEY", keys["admin"])
     assert Settings().admin_api_key == keys["admin"]
     assert dataclasses.replace(Settings(), admin_api_key=None).admin_api_key is None
+
+
+# Enrolment and unlinking (M13) -----------------------------------------------------
+
+TENANT = "11111111-2222-3333-4444-555555555555"
+ALICE = "aaaaaaaa-0000-0000-0000-000000000001"
+
+
+def _code_from(out: str) -> str:
+    return next(line for line in out.splitlines() if len(line) == 23 and line.count("-") == 3)
+
+
+def test_enrol_prints_a_code_that_links_once(run, db):
+    """Covers: M13-REQ-05a, M13-REQ-05b"""
+    from countersign.auth.identities import EnrolmentRefused, redeem_enrolment_code
+
+    code, out, _ = run("principals", "enrol", "reviewer")
+    assert code == 0
+    assert "shown once and works once" in out
+    typed = _code_from(out)
+    linked = redeem_enrolment_code(
+        db, typed, tenant_id=TENANT, object_id=ALICE, username="alice@example.test"
+    )
+    assert linked.linked_by == "reviewer"
+    with pytest.raises(EnrolmentRefused):
+        redeem_enrolment_code(
+            db, typed, tenant_id=TENANT, object_id=ALICE, username="alice@example.test"
+        )
+
+
+def test_enrol_again_cancels_the_last_code(run, db):
+    """Covers: M13-REQ-05a"""
+    from countersign.auth.identities import EnrolmentRefused, redeem_enrolment_code
+
+    first = _code_from(run("principals", "enrol", "auditor")[1])
+    second = _code_from(run("principals", "enrol", "auditor")[1])
+    account = {"tenant_id": TENANT, "object_id": ALICE, "username": "a"}
+    with pytest.raises(EnrolmentRefused):
+        redeem_enrolment_code(db, first, **account)
+    assert redeem_enrolment_code(db, second, **account)
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [("agent", "only people sign in with Microsoft"), ("nobody", "not found")],
+)
+def test_enrol_refuses_an_agent_or_an_unknown_name(run, name, message):
+    """Covers: M13-REQ-04e"""
+    code, out, err = run("principals", "enrol", name)
+    assert code == 1
+    assert out == ""
+    assert message in err and err.startswith("error:")
+
+
+def test_enrol_needs_an_administrator(run, keys):
+    """Covers: M13-REQ-05a, M10-REQ-01b"""
+    code, out, err = run("principals", "enrol", "reviewer", key=keys["reviewer"])
+    assert code == 2
+    assert out == ""
+    assert "administrator's key" in err
+
+
+def test_the_code_is_never_stored_or_logged(run, db, caplog):
+    """Covers: M13-REQ-05a"""
+    _, out, _ = run("principals", "enrol", "reviewer")
+    typed = _code_from(out)
+    assert typed not in "\n".join(db.iterdump())
+    assert typed not in caplog.text
+    assert all(typed not in str(entry.detail) for entry in list_audit(db))
+
+
+def test_list_shows_the_link_and_unlink_removes_it(run, db):
+    """Covers: M13-REQ-05d, M13-REQ-05e"""
+    from countersign.auth.identities import redeem_enrolment_code
+
+    typed = _code_from(run("principals", "enrol", "reviewer")[1])
+    redeem_enrolment_code(
+        db, typed, tenant_id=TENANT, object_id=ALICE, username="alice@example.test"
+    )
+    _, out, _ = run("principals", "list")
+    lines = out.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith("reviewer "))
+    assert lines[at + 1].startswith("  microsoft alice@example.test  linked ")
+    assert ALICE not in out
+
+    code, out, _ = run("principals", "unlink", "reviewer")
+    assert code == 0
+    assert "Unlinked reviewer from alice@example.test" in out
+    assert "microsoft " not in run("principals", "list")[1]
+    actions = [e.action for e in list_audit(db)]
+    assert actions[-1] == "identity.unlinked"
+
+
+def test_unlink_refuses_someone_not_linked(run):
+    """Covers: M13-REQ-05d"""
+    code, _, err = run("principals", "unlink", "auditor")
+    assert code == 1
+    assert "not linked" in err

@@ -29,6 +29,7 @@ from countersign.agent.drafts import draft_email, draft_ticket
 from countersign.agent.executor import execute_action
 from countersign.agent.payloads import ActionKind, parse_payload
 from countersign.agent.tracking import TrackReport, track_tickets
+from countersign.auth import identities as _identities
 from countersign.auth import principals as _principals
 from countersign.auth.permissions import Permission, PermissionDenied, Role, require
 from countersign.connectors import Mailbox, RejectedMessage, TicketSystem
@@ -579,3 +580,36 @@ def find_principal(conn: sqlite3.Connection, principal: Principal, name: str) ->
 @requires(Permission.PRINCIPAL_MANAGE)
 def find_api_key(conn: sqlite3.Connection, principal: Principal, prefix: str) -> ApiKey:
     return _principals.get_api_key_by_prefix(conn, prefix)
+
+
+# Single sign-on (M13) -----------------------------------------------------------
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def issue_enrolment_code(
+    conn: sqlite3.Connection, principal: Principal, principal_id: int
+) -> _identities.IssuedEnrolmentCode:
+    """A one-time code that lets a person's next Microsoft sign-in link to
+    ``principal_id``. Cancels any code still open for it (M13-REQ-05a)."""
+    return _identities.issue_enrolment_code(conn, principal_id, actor=principal.name)
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def view_links(
+    conn: sqlite3.Connection, principal: Principal
+) -> dict[int, _identities.PrincipalIdentity]:
+    """Every live link, by the principal it belongs to (M13-REQ-05e)."""
+    rows = conn.execute("SELECT id FROM principal_identities WHERE unlinked_at IS NULL")
+    links = (_identities.get_identity(conn, row["id"]) for row in rows.fetchall())
+    return {link.principal_id: link for link in links}
+
+
+@requires(Permission.PRINCIPAL_MANAGE)
+def unlink_identity(
+    conn: sqlite3.Connection, principal: Principal, identity_id: int, *, expected_version: int
+) -> _identities.PrincipalIdentity:
+    """End a link. The person's dashboard sessions stop on their next
+    request; their principal and history stay (M13-REQ-05d)."""
+    return _identities.unlink_identity(
+        conn, identity_id, expected_version=expected_version, actor=principal.name
+    )
