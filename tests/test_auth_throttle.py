@@ -186,7 +186,9 @@ def test_a_throttled_attempt_is_logged_by_prefix_never_by_key(db, principals, li
     assert record.getMessage() == "authentication throttled"
     assert (record.key_prefix, record.retry_after) == (reviewer.key.prefix, 60)
     assert reviewer.raw_key not in caplog.text
-    assert reviewer.raw_key.split("_")[2] not in caplog.text
+    # The secret alone, sliced by position: it can itself contain "_".
+    secret = reviewer.raw_key[len("cs_00000000_") :]
+    assert len(secret) == 43 and secret not in caplog.text
 
 
 def test_cycling_through_prefixes_cannot_grow_the_table(clock):
