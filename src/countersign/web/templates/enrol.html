@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Enrol{% endblock %}
+{% block body_class %}door{% endblock %}
+{% block body %}
+<main class="door-sheet">
+  <h1 class="door-mark">Countersign<small>Vendor risk review</small></h1>
+  <form method="post" action="/sign-in/enrol" class="door-form">
+    <h2>First sign-in</h2>
+    <p>Microsoft signed you in as <strong>{{ username }}</strong>, but this account is not linked to anyone in Countersign yet.</p>
+    {% if problem %}
+    <p class="notice notice-refused" role="alert">{{ problem }}</p>
+    {% endif %}
+    <label for="code">Enrolment code</label>
+    <input id="code" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required autofocus>
+    <button class="primary" type="submit">Link my account</button>
+    <p class="door-note">An administrator gives you this code. It works once, and links this Microsoft account to your role. Not expecting one? Close this page.</p>
+  </form>
+</main>
+{% endblock %}

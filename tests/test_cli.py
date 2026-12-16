@@ -6,6 +6,7 @@ and the mock connectors. No test opens a socket.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -331,3 +332,44 @@ def test_demo_without_the_agents_key_does_nothing(settings, capsys, who):
     key = keys.get(who, who)
     assert cli.main(["demo"], settings=with_key(settings, key)) == 2
     assert counts(settings)["requests"] == 0
+
+
+def test_web_says_which_way_people_sign_in(settings, capsys):
+    """Covers: M13-REQ-01b"""
+    initialise(settings, capsys)
+    cli.main(["web"], settings=settings, serve=lambda *a: None)
+    assert "demo mode: people sign in with a key" in capsys.readouterr().out
+
+
+def test_web_with_single_sign_on_points_people_at_localhost(settings, capsys):
+    """Microsoft accepts plain HTTP only for localhost, so that is the
+    address people must open; the server still binds 127.0.0.1 only.
+
+    Covers: M13-REQ-01a
+    """
+    initialise(settings, capsys)
+    sso = dataclasses.replace(
+        settings,
+        oidc_tenant_id="11111111-2222-3333-4444-555555555555",
+        oidc_client_id="client",
+        oidc_client_secret="secret",
+    )
+    served = []
+    assert cli.main(["web", "--port", "9001"], settings=sso, serve=lambda *a: served.append(a)) == 0
+    assert served[0][1:] == ("127.0.0.1", 9001)
+    out = capsys.readouterr().out
+    assert "http://localhost:9001/" in out
+    assert "people sign in with Microsoft" in out
+    assert "secret" not in out
+
+
+def test_web_refuses_single_sign_on_half_set_up(settings, capsys):
+    """Covers: M13-REQ-01c"""
+    initialise(settings, capsys)
+    half = dataclasses.replace(settings, oidc_client_id="client")
+    served = []
+    assert cli.main(["web"], settings=half, serve=lambda *a: served.append(a)) == 2
+    assert served == []
+    err = capsys.readouterr().err
+    assert err.startswith("error: single sign-on is partly configured")
+    assert "COUNTERSIGN_OIDC_TENANT_ID" in err

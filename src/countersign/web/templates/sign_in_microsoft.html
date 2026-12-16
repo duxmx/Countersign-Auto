@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}door{% endblock %}
+{% block body %}
+<main class="door-sheet">
+  <h1 class="door-mark">Countersign<small>Vendor risk review</small></h1>
+  <section class="door-form">
+    <h2>Sign in with your work account</h2>
+    {% if problem %}
+    <p class="notice notice-refused" role="alert">{{ problem }}</p>
+    {% endif %}
+    <a class="primary" href="/sign-in/microsoft">Sign in with Microsoft</a>
+    <p class="door-note">Microsoft checks who you are, with your organisation's own sign-in rules. Countersign decides what you can do here. The session ends after eight hours, or when you sign out.</p>
+  </section>
+</main>
+{% endblock %}

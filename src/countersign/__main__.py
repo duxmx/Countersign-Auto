@@ -398,8 +398,21 @@ def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) 
             file=sys.stderr,
         )
         return 2
-    print(f"Dashboard: http://{HOST}:{port}/ (Ctrl+C to stop)", flush=True)
-    serve(create_app(settings), HOST, port)
+    from countersign.auth.oidc import oidc_config
+
+    # Microsoft sends people back to localhost, the only plain-HTTP address
+    # it accepts, and the dashboard still binds 127.0.0.1 only.
+    origin = f"http://localhost:{port}"
+    try:
+        app = create_app(settings, origin=origin)
+        sso = oidc_config(settings) is not None
+    except ConfigurationError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    url = f"{origin}/" if sso else f"http://{HOST}:{port}/"
+    mode = "people sign in with Microsoft" if sso else "demo mode: people sign in with a key"
+    print(f"Dashboard: {url} ({mode}; Ctrl+C to stop)", flush=True)
+    serve(app, HOST, port)
     return 0
 
 

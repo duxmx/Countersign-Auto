@@ -29,6 +29,7 @@ import hashlib
 import hmac
 import logging
 import re
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -192,10 +193,17 @@ class Provider:
         self._discovery: _Discovery | None = None
         self._keys: dict[str, jwt.PyJWK] = {}
         self._keys_fetched: datetime | None = None
+        # The dashboard serves requests on worker threads; one fetch at a
+        # time keeps two sign-ins from racing to refresh the same cache.
+        self._lock = threading.RLock()
 
     # Microsoft's published settings and keys --------------------------------
 
     def _endpoints(self) -> _Discovery:
+        with self._lock:
+            return self._endpoints_locked()
+
+    def _endpoints_locked(self) -> _Discovery:
         if self._discovery is None:
             response = self._call("discovery", "GET", self.config.discovery_url)
             found = self._parse(_Discovery, response, "discovery")
@@ -220,6 +228,10 @@ class Provider:
         self._keys_fetched = self._clock()
 
     def _signing_key(self, kid: str) -> jwt.PyJWK:
+        with self._lock:
+            return self._signing_key_locked(kid)
+
+    def _signing_key_locked(self, kid: str) -> jwt.PyJWK:
         stale = self._keys_fetched is None or self._clock() - self._keys_fetched >= KEYS_TTL
         if stale:
             self._fetch_keys()
