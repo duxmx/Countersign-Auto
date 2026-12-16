@@ -1,6 +1,6 @@
 # Specs
 
-Every milestone is planned before it is built. The rhythm follows the
+I plan every milestone before I build it. The rhythm follows the
 scientific-method cycle of the SMAIRT template (hypothesis, script, log,
 analysis), translated to software:
 

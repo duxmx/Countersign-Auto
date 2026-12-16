@@ -33,7 +33,7 @@ The reviewer approves the two proposals for request VR-0001. Then
 through the mocks. Then the reviewer opens the request and the audit
 trail. Nothing is sent or filed anywhere real.
 
-Taking the first set of these was the first time a real browser was driven
+Taking the first set of these was the first time I drove a real browser
 against the dashboard, and it found that every form was refused. The fix is
 described in `src/countersign/web/security.py`.
 
