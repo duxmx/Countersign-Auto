@@ -77,6 +77,19 @@ def test_request_uses_structured_output_and_fallbacks():
     assert call["fallbacks"] == "default"
 
 
+def test_a_model_with_no_server_side_fallback_is_not_asked_for_one():
+    """The Haiku family has none: a decline there stays a decline and
+    reaches the rules, so the request leaves the parameter out.
+
+    Covers: M3-REQ-03, M3-REQ-03b"""
+    client, messages = fake_client(model="claude-haiku-5-5")
+    LlmExtractor(client, model="claude-haiku-5-5").extract(EMAIL)
+    call = messages.calls[0]
+    assert call["model"] == "claude-haiku-5-5"
+    assert call["output_format"] is LlmFacts
+    assert "fallbacks" not in call and "betas" not in call
+
+
 def test_email_is_delimited_as_untrusted_data():
     """Covers: M3-REQ-03a"""
     client, messages = fake_client()

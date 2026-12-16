@@ -27,6 +27,9 @@ from countersign.extraction.facts import (
 
 # A policy decline is retried on another model inside the same call.
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Model families the API offers no server-side fallback for. Asking for one
+# changes nothing there: a decline stays a decline, and reaches the rules.
+NO_SERVER_FALLBACK = ("claude-haiku-",)
 
 SYSTEM_PROMPT = """\
 You extract facts from vendor onboarding requests sent to a pharmaceutical \
@@ -102,16 +105,17 @@ class LlmExtractor:
         self._max_tokens = max_tokens
 
     def extract(self, email: EmailText) -> Extraction:
-        response = self._client.beta.messages.parse(
-            model=self._model,
-            max_tokens=self._max_tokens,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": _user_message(email)}],
-            output_format=LlmFacts,
-            output_config={"effort": self._effort},
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-        )
+        request: dict[str, Any] = {
+            "model": self._model,
+            "max_tokens": self._max_tokens,
+            "system": SYSTEM_PROMPT,
+            "messages": [{"role": "user", "content": _user_message(email)}],
+            "output_format": LlmFacts,
+            "output_config": {"effort": self._effort},
+        }
+        if not self._model.startswith(NO_SERVER_FALLBACK):
+            request |= {"betas": [FALLBACK_BETA], "fallbacks": "default"}
+        response = self._client.beta.messages.parse(**request)
         if response.stop_reason == "refusal":
             details = getattr(response, "stop_details", None)
             category = getattr(details, "category", None)
