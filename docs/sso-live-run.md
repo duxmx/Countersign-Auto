@@ -1,4 +1,4 @@
-# Signing in with Microsoft: a live run
+# Signing in with Microsoft: two live runs
 
 On 15 December 2026 I signed in to the dashboard through Microsoft itself,
 for the first time. Until then the sign-in had only met a fake Microsoft
@@ -7,7 +7,7 @@ written from the same public documentation as the code
 and a real browser against that fake (`scripts/sso_browser_check.py`).
 
 This page records what I ran, what held, and what it does not show. It is
-evidence from one run with one account, not a test that runs in CI.
+evidence from two runs with one account, not a test that runs in CI.
 
 ## Why a personal account
 
@@ -110,18 +110,40 @@ accounts (`specs/m13-single-sign-on/design.md`):
   with a client secret, and sends the browser back to it with the code in
   the query, as the design expects.
 
+## A second run: returning, and deciding
+
+The first run ended at enrolment, and the app's client secret was deleted
+afterwards. On 16 December 2026 I made a new secret, kept it out of sight
+this time, and ran again on a fresh scratch database to cover the two
+things the first run left out.
+
+| Step | Result |
+|---|---|
+| First sign-in and enrolment, again | held, as in the first run |
+| Signing in again as a linked account | no code asked for: Microsoft sent the browser back, the continue page moved it on, and the queue opened. Three sign-ins went this way |
+| The continue page | the Strict session cookie was sent on the navigation it starts, in my own browser, coming back from Microsoft's own site |
+| Microsoft's signing keys | fetched once for four sign-ins; the cached set was used for the rest |
+| A decision under a Microsoft session | I approved a questionnaire email; the audit log names `reviewer` and the proposal moved to approved |
+
+The audit log of the second run (times UTC):
+
+```text
+14:53:00  admin     enrolment_code.issued  for reviewer
+14:56:13  reviewer  identity.linked        to the test account
+14:56:13  reviewer  session.start          method microsoft
+14:56:18  reviewer  session.end
+14:56:21  reviewer  session.start          method microsoft
+14:56:32  reviewer  session.end
+14:59:03  reviewer  session.start          method microsoft
+15:16:35  reviewer  session.start          method microsoft
+15:16:47  reviewer  action.approved        proposal A-0001, proposed by agent
+```
+
+The dashboard's calls to Microsoft: discovery once, signing keys once,
+and four codes redeemed, each 200 at the first attempt.
+
 ## What it does not show
 
-- **A second sign-in, through the continue page.** A linked account
-  returning from Microsoft gets a short page that moves it on to the
-  dashboard, so the Strict session cookie is sent. This run's sign-in was
-  a first one, which ends with the enrolment form instead. The continue
-  page is shown in a real browser against the fake Microsoft
-  (`scripts/sso_browser_check.py`), not yet against Microsoft itself.
-- **A decision under a Microsoft session.** I looked at the queue but did
-  not approve anything. Deciding works the same whichever way a session
-  started, and the test suite decides under a Microsoft session against
-  the fake (`test_forms_still_need_the_sessions_csrf_token`).
 - **A company's tenant.** Conditional Access, MFA required by policy, a
   tenant ID of the company's own and an administrator's consent did not
   take part. A personal account cannot be held to a company's policies.

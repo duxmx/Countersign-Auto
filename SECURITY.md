@@ -53,6 +53,8 @@ Each ADR in `docs/adr/` names the tests that enforce it.
   what was read from it.
 - **The database file is not encrypted.** Whoever can read the file can
   read every request and the audit log.
+- Single sign-on has been run against Microsoft with a personal account
+  only, never a company's tenant (`docs/sso-live-run.md`).
 - Dependencies are given as version ranges, not a hashed lock file.
 
 `docs/deployment.md` has the checklist to go through before trusting it
