@@ -80,10 +80,11 @@ Each is planned in `specs/` before it is built. Order is a plan, not a law.
 | M10 Key management | add principals, issue and revoke keys, no lockout | JD-R5, JD-P4 |
 | M11 Close by hand | a reviewer closes a stuck request, with a reason | JD-S3, JD-R3 |
 | M12 Evaluation set | held-out labelled requests; measure extraction | JD-R1, JD-P1 |
+| M13 Single sign-on | people sign in with Microsoft; keys for software | JD-R5, JD-P4 |
 
-Later: closing the questionnaire loop, a second ITSM backend, webhooks,
-PostgreSQL, an agent framework. Out of scope: multi-tenancy, secrets
-managers, rate limiting, deployment beyond local.
+Later: key expiry (M14), closing the questionnaire loop, a second ITSM
+backend, webhooks, PostgreSQL, an agent framework. Out of scope:
+multi-tenancy, secrets managers, rate limiting, deployment beyond local.
 
 ## 5. Git workflow
 
