@@ -7,7 +7,7 @@ completes it.
       M14-REQ-03c)
 - [x] **M14-T02** Authentication and key sessions refuse an expired key
       (M14-REQ-02)
-- [ ] **M14-T03** The lockout rule counts working keys (M14-REQ-04)
+- [x] **M14-T03** The lockout rule counts working keys (M14-REQ-04)
 - [ ] **M14-T04** Recovery, with ADR-0022 (M14-REQ-05)
 - [ ] **M14-T05** The command line: `--days`, the printed expiry, the
       list, `keys recover` (M14-REQ-01a, M14-REQ-03, M14-REQ-05a)

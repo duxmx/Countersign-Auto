@@ -14,8 +14,8 @@ from countersign.auth.principals import (
     get_principal_by_name,
     issue_key,
     list_principals_with_keys,
-    live_key_count,
     revoke_key,
+    working_key_count,
 )
 from countersign.db import ConflictError, DataError, NotFoundError, list_audit
 
@@ -196,11 +196,11 @@ def test_the_listing_has_every_principal_with_every_key(db, principals):
     assert keys[0].revoked_at is not None and keys[1].revoked_at is None
 
 
-def test_live_keys_are_counted_without_the_revoked_ones(db, principals):
+def test_working_keys_are_counted_without_the_revoked_ones(db, principals):
     """Covers: M10-REQ-05b"""
     admin = principals["admin"].principal.name
     reviewer = principals["reviewer"]
     issue_key(db, reviewer.principal.id, actor=admin)
-    assert live_key_count(db, reviewer.principal.id) == 2
+    assert working_key_count(db, reviewer.principal.id) == 2
     revoke_key(db, reviewer.key.id, expected_version=reviewer.key.version, actor=admin)
-    assert live_key_count(db, reviewer.principal.id) == 1
+    assert working_key_count(db, reviewer.principal.id) == 1

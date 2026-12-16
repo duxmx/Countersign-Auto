@@ -528,18 +528,25 @@ def issue_key(conn: sqlite3.Connection, principal: Principal, principal_id: int)
 
 @requires(Permission.PRINCIPAL_MANAGE)
 def revoke_key(
-    conn: sqlite3.Connection, principal: Principal, key_id: int, *, expected_version: int
+    conn: sqlite3.Connection,
+    principal: Principal,
+    key_id: int,
+    *,
+    expected_version: int,
+    now: datetime | None = None,
 ) -> ApiKey:
     """Revoke a key, unless it is the acting principal's last working one
-    (ADR-0017). The check and the revocation share one transaction, so two
-    revocations at once cannot both see a second key that one of them is
-    about to revoke."""
+    (ADR-0017). Working means not revoked and not expired (ADR-0022): an
+    expired key beside it is not a second way in, and revoking an expired
+    key takes nothing away. The check and the revocation share one
+    transaction, so two revocations at once cannot both see a second key
+    that one of them is about to revoke."""
     with _transaction(conn):
         key = _principals.get_api_key(conn, key_id)
         if (
             key.principal_id == principal.id
-            and key.revoked_at is None
-            and _principals.live_key_count(conn, principal.id) == 1
+            and key.working(_principals.stamp(now))
+            and _principals.working_key_count(conn, principal.id, now=now) == 1
         ):
             raise _principals.LockoutRefused(
                 f"key {key.prefix} is {principal.name}'s last working key; issue another"

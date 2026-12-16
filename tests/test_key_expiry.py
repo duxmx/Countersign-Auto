@@ -9,11 +9,15 @@ import pytest
 from starlette.testclient import TestClient
 
 from countersign import __main__ as cli
+from countersign import operations as ops
 from countersign.auth.principals import (
     DEFAULT_KEY_LIFETIME_DAYS,
     AuthenticationError,
+    LockoutRefused,
     authenticate,
+    get_api_key,
     issue_key,
+    working_key_count,
 )
 from countersign.auth.sessions import current_session, sign_in
 from countersign.config import Settings
@@ -243,3 +247,47 @@ def test_a_session_ends_when_its_key_expires(db, principals):
     assert datetime.fromisoformat(session.expires_at) > expiry + timedelta(hours=1)
     assert current_session(db, token, now=expiry - timedelta(seconds=1)) is not None
     assert current_session(db, token, now=expiry) is None
+
+
+# The lockout rule counts working keys --------------------------------------------
+
+
+def test_an_expired_key_is_not_a_second_way_in(db, principals):
+    """Before expiry existed, two unrevoked keys meant either could go.
+    An expired one beside the last working key changes nothing.
+
+    Covers: M14-REQ-04a, ADR-0017"""
+    admin = principals["admin"]
+    expired_key(db, principals, "admin")
+    assert working_key_count(db, admin.principal.id) == 1
+    with pytest.raises(LockoutRefused, match="last working key"):
+        ops.revoke_key(db, admin.principal, admin.key.id, expected_version=admin.key.version)
+    assert get_api_key(db, admin.key.id).revoked_at is None
+    assert authenticate(db, admin.raw_key).name == admin.principal.name
+
+
+def test_a_principal_can_revoke_its_own_expired_key(db, principals):
+    """Tidying up takes no access away.
+
+    Covers: M14-REQ-04b"""
+    admin = principals["admin"]
+    old = expired_key(db, principals, "admin")
+    revoked = ops.revoke_key(db, admin.principal, old.key.id, expected_version=old.key.version)
+    assert revoked.revoked_at is not None
+    assert authenticate(db, admin.raw_key).name == admin.principal.name
+
+
+def test_a_key_about_to_expire_still_counts_until_it_does(db, principals):
+    """Covers: M14-REQ-04a"""
+    admin = principals["admin"]
+    short = issue_key(db, admin.principal.id, actor="admin-1", lifetime_days=1, now=NOW)
+    during, after = NOW + timedelta(hours=1), NOW + timedelta(days=2)
+    assert working_key_count(db, admin.principal.id, now=during) == 2
+    assert working_key_count(db, admin.principal.id, now=after) == 1
+    with pytest.raises(LockoutRefused):
+        ops.revoke_key(
+            db, admin.principal, admin.key.id, expected_version=admin.key.version, now=after
+        )
+    ops.revoke_key(
+        db, admin.principal, short.key.id, expected_version=short.key.version, now=during
+    )

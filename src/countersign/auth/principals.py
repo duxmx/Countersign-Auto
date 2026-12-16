@@ -39,7 +39,7 @@ DEFAULT_KEY_LIFETIME_DAYS = 90
 MAX_KEY_LIFETIME_DAYS = 365
 
 
-def _stamp(at: datetime | None) -> str:
+def stamp(at: datetime | None = None) -> str:
     """``at`` in the stored form, or the current time. Time is a parameter
     wherever it decides something, so tests move the clock, not sleep."""
     return utc_now() if at is None else at.astimezone(UTC).isoformat(timespec="microseconds")
@@ -109,7 +109,7 @@ def authenticate_key(
         _refuse("wrong_secret", prefix)
     if row["revoked_at"] is not None:
         _refuse("revoked", prefix)
-    if row["key_expires_at"] <= _stamp(now):
+    if row["key_expires_at"] <= stamp(now):
         _refuse("expired", prefix)
     if not row["active"]:
         _refuse("inactive_principal", prefix)
@@ -172,11 +172,14 @@ def list_principals_with_keys(conn: sqlite3.Connection) -> list[PrincipalKeys]:
     ]
 
 
-def live_key_count(conn: sqlite3.Connection, principal_id: int) -> int:
-    """How many of the principal's keys are not revoked."""
+def working_key_count(
+    conn: sqlite3.Connection, principal_id: int, *, now: datetime | None = None
+) -> int:
+    """How many of the principal's keys work: not revoked and not expired."""
     return conn.execute(
-        "SELECT count(*) FROM api_keys WHERE principal_id = ? AND revoked_at IS NULL",
-        (principal_id,),
+        "SELECT count(*) FROM api_keys"
+        " WHERE principal_id = ? AND revoked_at IS NULL AND expires_at > ?",
+        (principal_id, stamp(now)),
     ).fetchone()[0]
 
 
@@ -230,8 +233,8 @@ def issue_key(
         raise DataError(f"a key lasts 1 to {MAX_KEY_LIFETIME_DAYS} days, not {lifetime_days!r}")
     raw_key, prefix = generate_key()
     issued = datetime.now(UTC) if now is None else now.astimezone(UTC)
-    stamp = _stamp(issued)
-    expires = _stamp(issued + timedelta(days=lifetime_days))
+    created = stamp(issued)
+    expires = stamp(issued + timedelta(days=lifetime_days))
     with transaction(conn):
         principal = get_principal(conn, principal_id)
         if not principal.active:
@@ -240,7 +243,7 @@ def issue_key(
             "INSERT INTO api_keys"
             " (principal_id, prefix, key_hash, created_at, updated_at, expires_at)"
             " VALUES (?, ?, ?, ?, ?, ?) RETURNING *",
-            (principal_id, prefix, hash_key(raw_key), stamp, stamp, expires),
+            (principal_id, prefix, hash_key(raw_key), created, created, expires),
         ).fetchone()
         key = ApiKey.from_row(row)
         append_audit(
