@@ -1,0 +1,14 @@
+# Weekly checks for newer versions of the Python dependencies and of the
+# actions CI uses. Each update arrives as a pull request, so CI runs on it
+# before anything merges.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
