@@ -10,5 +10,5 @@ completes it.
       (M16-REQ-02d, M16-REQ-05)
 - [x] **M16-T03** The `assistant` command and the optional dependency
       (M16-REQ-01)
-- [ ] **M16-T04** The free check against the real SDK (M16-REQ-07c)
+- [x] **M16-T04** The free check against the real SDK (M16-REQ-07c)
 - [ ] **M16-T05** ADR-0024 and the docs (M16-REQ-08, M16-REQ-07d)
