@@ -1,10 +1,10 @@
 # Deployment guide
 
 How to install, configure, run, back up and upgrade Countersign on one
-machine. The commands here were run on a fresh clone on Windows with
-Python 3.11 before this guide was committed, except the macOS and Linux
-install line and `git pull`. The `principals` and `keys` commands were
-added later and run against a scratch database.
+machine. I ran the commands here on a fresh clone on Windows with Python
+3.11 before committing this guide, except the macOS and Linux install line
+and `git pull`. I added the `principals` and `keys` commands later and ran
+them against a scratch database.
 
 ## What this supports
 
@@ -73,11 +73,11 @@ Setting only some of a service's variables is an error, not a quiet
 fallback to the mock, so no one believes tickets are being filed when they
 are not. `docs/connectors.md` gives the permissions each live service needs.
 
-**The Graph connector's app-only sign-in and the Claude extractor's API
-path have never been run against a live tenant or the live API.** The
-Graph connector has been run once by hand against a personal mailbox as a
-signed-in person (`docs/graph-live-run.md`), and the ServiceNow connector
-only by hand, on one developer instance (`docs/servicenow-live-run.md`).
+**I have never run the Graph connector's app-only sign-in or the Claude
+extractor's API path against a live tenant or the live API.** I have run
+the Graph connector once by hand against a personal mailbox, signed in as
+myself (`docs/graph-live-run.md`), and the ServiceNow connector only by
+hand, on one developer instance (`docs/servicenow-live-run.md`).
 They are tested against emulators and a stubbed client. Try them on a test
 tenant, a developer instance and a throwaway mailbox before anything
 real.

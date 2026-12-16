@@ -1,13 +1,13 @@
 # Microsoft Graph connector: a live run
 
-On 15 December 2026 the Graph connector was run by hand against a real
-mailbox: a new personal Outlook.com account, reached through Microsoft
-Graph. Until then it had only met an in-memory emulator written from the
+On 15 December 2026 I ran the Graph connector by hand against a real
+mailbox: a new personal Outlook.com account I made for it, reached through
+Microsoft Graph. Until then it had only met an in-memory emulator written from the
 same public documentation as the connector, which cannot catch a
 misreading the two share.
 
-This page records what was run, what held, what it found, and what it
-does not show. It is evidence from one run on one mailbox, not a test that
+This page records what I ran, what held, what it found, and what it does
+not show. It is evidence from one run on one mailbox, not a test that
 runs in CI.
 
 ## Why a personal account
@@ -15,7 +15,7 @@ runs in CI.
 Countersign reaches mail as an app with its own identity: the
 client-credentials grant, application permissions an administrator
 consents to, and a shared mailbox. That needs an organisation's Microsoft
-365 tenant, and none was available. The Microsoft 365 Developer Program's
+365 tenant, and I don't have one. The Microsoft 365 Developer Program's
 sandbox tenant now requires a Visual Studio subscription.
 
 Graph allows one other way in: a person signs in, and the app reads and
@@ -24,13 +24,13 @@ that without an administrator. The listing, paging, parsing and sending
 code is the same whichever identity makes the calls, so this run tests it.
 The app's own sign-in does not take part (see the last section).
 
-The app registration lives in a free Azure directory. It accepts personal
+I registered the app in a free Azure directory. It accepts personal
 Microsoft accounts only, is a public client with no secret, and has three
-delegated permissions: `Mail.Read`, `Mail.Send` and `User.Read`. No
-application permission was added and no administrator consent was given;
-Microsoft does not offer either for personal accounts.
+delegated permissions: `Mail.Read`, `Mail.Send` and `User.Read`. I added no
+application permission and gave no administrator consent; Microsoft does
+not offer either for personal accounts.
 
-## How it was run
+## How I ran it
 
 ```bash
 .venv/Scripts/python scripts/graph_live_check.py
@@ -38,13 +38,13 @@ Microsoft does not offer either for personal accounts.
 
 `scripts/graph_live_check.py` reads the app's client ID from a file outside
 the repository. It signs in with the device authorization grant: it prints
-a short code, a person enters it at Microsoft's sign-in page and consents,
-and the script receives a token. It never sees the password. The token,
+a short code, I enter it at Microsoft's sign-in page and consent, and the
+script receives a token. It never sees the password. The token,
 the client ID and the mailbox's address are scrubbed from every line it
 prints.
 
-The data was synthetic. Before the run, two made-up vendor requests were
-sent to the new account from another account. The inbox then held five
+The data was synthetic. Before the run, I sent two made-up vendor requests
+to the new account from another account. The inbox then held five
 messages: those two and three the new account already had. The script
 sent two more of its own, marked as synthetic, and the agent's work ran on
 a scratch database, deleted after the run.
@@ -86,12 +86,12 @@ What that confirms against the real service:
 No fault in the connector. Two things about running it:
 
 **Requests can land in Junk, and the connector reads only the Inbox.**
-Both test emails were filed as junk by Outlook.com and had to be moved to
-the Inbox by hand before the run. The connector lists
+Outlook.com filed both test emails as junk, and I had to move them to the
+Inbox by hand before the run. The connector lists
 `mailFolders/inbox` only, so a request filed as junk is never seen and
 nothing reports it missing. `docs/connectors.md` now says so: a mailbox
 used for intake needs its junk filtering set so requests reach the Inbox.
-Reading Junk too was not done, because it would feed real spam to the
+I chose not to read Junk too, because it would feed real spam to the
 extractor and to reviewers.
 
 **Every message in the mailbox becomes a request.** By the time the agent
@@ -108,17 +108,17 @@ the run shows what happens when it is not.
 
 - **The app's own identity.** `AppToken` and the client-credentials grant,
   the `Mail.Read` and `Mail.Send` application permissions and an
-  administrator's consent to them were not used. They are how Countersign
-  runs and remain tested against the emulator only.
+  administrator's consent to them did not take part. They are how
+  Countersign runs, and I have tested them against the emulator only.
 - **A shared mailbox, or a work account.** The calls went to `/me`, not to
   `/users/{mailbox}`, on a personal account rather than an organisation's
-  tenant. The two paths differ only in their prefix, but the shared one
-  has not been run.
+  tenant. The two paths differ only in their prefix, but I have not run
+  the shared one.
 - **Limiting the app to one mailbox.** An Exchange administrator's policy
   restricting the app to the intake mailbox cannot be set up without a
   tenant.
-- **Failure paths.** Retries, `Retry-After`, timeouts and an unknown
-  outcome on a send were not provoked live. They are tested against the
-  emulator only.
-- **Repeatability.** The script runs by hand with a person's sign-in; CI
+- **Failure paths.** I did not provoke retries, `Retry-After`, timeouts or
+  an unknown outcome on a send live. They are tested against the emulator
+  only.
+- **Repeatability.** I run the script by hand with my own sign-in; CI
   runs it against the emulator, which proves the script, not Graph.

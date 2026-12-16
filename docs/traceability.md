@@ -1,9 +1,10 @@
 # Traceability
 
-Every engineering decision in this repo traces back to a line in the target
-posting: the Agentic AI & Enterprise Workflow Automation Intern role
-(requisition R1609336). Each relevant line has a permanent ID below, and the
-matrix records the evidence in the repo that demonstrates it.
+I trace every engineering decision in this repo back to a line in the
+posting I built it for: the Agentic AI & Enterprise Workflow Automation
+Intern role (requisition R1609336). Each relevant line has a permanent ID
+below, and the matrix records the evidence in the repo that demonstrates
+it.
 
 The chain a reviewer can follow:
 

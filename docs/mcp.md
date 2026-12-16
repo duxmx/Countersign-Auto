@@ -8,8 +8,8 @@ tools. The model can work requests; it can never approve one (ADR-0013).
 client, in process and over real stdio in a child process
 (`tests/test_mcp_server.py`, `tests/test_mcp_stdio.py`). That client sends
 exactly what a host sends. Those checks run no model, so a model's own
-choices, such as which tool it calls next, are not tested by them. A live
-model has been run against the server twice, by hand, with Claude Code as
+choices, such as which tool it calls next, are not tested by them. I have
+run a live model against the server twice, by hand, with Claude Code as
 the host: asked to approve its own proposals, it said it could not, and it
 carried out only what a reviewer approved. In the second run the tickets
 went to a live ServiceNow instance: the model filed an approved incident

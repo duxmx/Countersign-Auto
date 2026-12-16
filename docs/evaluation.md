@@ -1,11 +1,11 @@
 # How well extraction works on requests it was not built for
 
-The rules extractor matches every label on the twelve demo emails, but it
-was written alongside them, so that shows only that the rules do what they
-were written to do. This page measures both extractors on requests
-neither was built around (M12): a first set of 42, and two later batches of
-20, each written to measure a change. The rules' numbers are poor and the
-Claude extractor's much better. Both are reported as they came out.
+The rules extractor matches every label on the twelve demo emails, but I
+wrote it alongside them, so that shows only that the rules do what I wrote
+them to do. On this page I measure both extractors on requests neither was
+built around (M12): a first set of 42, and two later batches of 20, each
+made to measure a change. The rules' numbers are poor and the Claude
+extractor's much better. I report both as they came out.
 
 ## The set
 
@@ -15,8 +15,9 @@ Claude extractor's much better. Both are reported as they came out.
   `evaluation/labelling-guide.md`: vendor name, website, data categories,
   system access and hosting.
 - **Held out.** The emails were written from the guide and the facts
-  schema alone, without access to either extractor's code, and committed
-  before any extractor was run on them. The history shows the order.
+  schema alone, without access to either extractor's code, and I
+  committed them before running any extractor on them. The history shows
+  the order.
 - **Variety.** The set covers what real inboxes hold: forwarded threads,
   signatures naming other companies, more than one company, renewals,
   sensitive data described indirectly, negation, lists, one-line emails,
@@ -28,7 +29,7 @@ Claude extractor's much better. Both are reported as they came out.
   different people would agree. The judgement calls are listed with the
   set.
 
-It is **not historical data**. There is no real request history to use;
+It is **not historical data**. I have no real request history to use;
 these are written to resemble one.
 
 ## Run it
@@ -109,18 +110,18 @@ were CRITICAL read as HIGH, for two reasons the policy allows:
 
 **The second point is a policy question, not an extraction one.** A better
 extractor makes it rarer; only the policy can make it safe. One option was
-to score unknown data like the most sensitive category. It was measured
-and not made; the rules were changed instead (below).
+to score unknown data like the most sensitive category. I measured it and
+did not make it; I changed the rules instead (below).
 
 ## Results: the Claude extractor, first run
 
-On 15 December the Claude extractor was run on the set once.
+On 15 December I ran the Claude extractor on the set once.
 
-**How it was run.** In production the extractor calls the Anthropic API,
-which bills per call. For this run the product's own `LlmExtractor` (its
-system prompt, its output schema, its validation) and the production
-fallback to the rules were given a client that answers through the Claude
-Code CLI in print mode instead (`scripts/evaluate_claude_cli.py`):
+**How I ran it.** In production the extractor calls the Anthropic API,
+which bills per call. For this run I gave the product's own `LlmExtractor`
+(its system prompt, its output schema, its validation) and the production
+fallback to the rules a client that answers through the Claude Code CLI in
+print mode instead (`scripts/evaluate_claude_cli.py`):
 
 - **Settings.** Model `claude-opus-5-5` at low effort, the product's
   defaults. No tools, no other configuration loaded.
@@ -178,8 +179,8 @@ Every email got a usable answer, so none fell back to the rules. By tier,
 **What it means.** The model reads these requests far better than the
 rules, and its errors mostly lean towards more risk, not less. Its one
 pattern of under-rating is inference where the prompt asks it not to
-infer. A prompt tuned on this set is no longer measured by it, so the fix
-below was measured on new emails.
+infer. A prompt tuned on this set is no longer measured by it, so I
+measured the fix below on new emails.
 
 ## The prompt change, measured on a second batch
 
@@ -188,9 +189,9 @@ vendor, or staff logging in to the vendor's own service, is not access to
 company systems and says nothing about it, and `none` needs the email to
 say so.
 
-**The second batch.** To measure the change, a second batch of 20
-requests (`evaluation/emails-2.json`) was written and labelled the same
-way as the first:
+**The second batch.** To measure the change, I had a second batch of 20
+requests (`evaluation/emails-2.json`) written and labelled the same way as
+the first:
 
 - **Focus.** Half of it sends data to the vendor's own platform: five
   emails also state the vendor's access to company systems, and five are
@@ -198,8 +199,8 @@ way as the first:
 - **Labelling.** It was labelled twice. Three labels in two emails
   differed and were settled against the guide, with the reasons recorded
   in `evaluation/agreement-2.json`.
-- **Order.** The batch was committed first. Then the old prompt was run
-  on it, and that run was committed. Only then did the prompt change.
+- **Order.** I committed the batch first. Then I ran the old prompt on it
+  and committed that run. Only then did I change the prompt.
 
 | Field, of 20 | Old prompt | New prompt | Rules |
 |---|---|---|---|
@@ -218,7 +219,7 @@ on premises.
 
 **Under the new prompt.** It answered unknown on all five. It also got
 eval-60's hosting right, which the change did not address. That is a
-reminder that a model's answers vary from run to run. Each prompt was run
+reminder that a model's answers vary from run to run. I ran each prompt
 once. The access result, wrong on four of five before and none after, is
 what the change was for, and it is consistent with the change. One run
 cannot rule out chance. The one over-rated request, eval-46, gained a
@@ -238,13 +239,13 @@ and extra data categories. Neither lowers a tier.
 After the second batch, the rules had under-rated 7 of 62 labelled
 requests, each CRITICAL read as HIGH.
 
-**Changing the policy instead was measured first, and rejected.** Scoring
-unknown data like health data (50 points instead of 30) was tried on the
-62, with the rules' answers unchanged. It fixed 3 of the 7, but rated 35
+**I measured changing the policy instead, first, and rejected it.** I
+tried scoring unknown data like health data (50 points instead of 30) on
+the 62, with the rules' answers unchanged. It fixed 3 of the 7, but rated 35
 requests higher than their labels instead of 25, and the tiers that
 matched their labels fell from 30 to 23. Nearly every vague request would
 become CRITICAL, which empties the tier of meaning. The causes were in the
-rules, so the rules were changed:
+rules, so I changed the rules:
 
 - **Plurals.** Keywords match their plurals. "Patients" was missed
   because only "patient" was listed.
@@ -259,16 +260,16 @@ rules, so the rules were changed:
   points where unknown scores 30. "Internal" describing a network, system,
   server or environment no longer counts as data.
 
-**The third batch.** The words were chosen by reading the first two
-batches, so those can no longer measure them. A third batch of 20
-(`evaluation/emails-3.json`) was written and labelled the same way:
+**The third batch.** I chose the words by reading the first two batches,
+so those can no longer measure them. I had a third batch of 20
+(`evaluation/emails-3.json`) written and labelled the same way:
 
 - **Focus.** Most of it involves health data or write and admin access,
   where an under-rating matters most.
 - **Labelling.** It was labelled twice. One label in one email differed and
   was settled against the guide (`evaluation/agreement-3.json`).
-- **Order.** The change was frozen before the batch was run. The batch was
-  committed first, then the old rules' figures on it, then the change.
+- **Order.** I froze the change before running the batch. I committed the
+  batch first, then the old rules' figures on it, then the change.
 
 **A tier can hide a dangerous miss.** On the third batch the old rules
 under-rated no request at all, yet read health data as unknown five times.
@@ -308,10 +309,10 @@ cannot answer; it does not close it. A partial answer still scores below
 none: "internal" found with "personal" missed scores 10 where unknown
 scores 30.
 
-**The Claude extractor on the third batch.** It was run once afterwards,
+**The Claude extractor on the third batch.** I ran it once afterwards,
 with today's prompt, through Claude Code as before. For the model, unlike
-the rules, the batch was fully held out: neither its prompt nor anything
-else was changed because of it.
+the rules, the batch was fully held out: I changed neither its prompt nor
+anything else because of it.
 
 | Field, of 20 | Claude | Rules, after the change |
 |---|---|---|
@@ -335,9 +336,9 @@ added points, as described above.
 
 ## What this does not show
 
-- **Historical data.** The set is synthetic, written by one author for this
-  purpose. Real requests may be harder or easier.
-- **The Claude extractor through the API.** It was run through Claude Code,
+- **Historical data.** The set is synthetic, written for this purpose from
+  one labelling guide. Real requests may be harder or easier.
+- **The Claude extractor through the API.** I ran it through Claude Code,
   not the API, and each prompt once per set; a model's answers vary
   between runs.
 - **Inter-person agreement.** See the note on labelling above.

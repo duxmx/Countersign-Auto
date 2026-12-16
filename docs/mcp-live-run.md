@@ -1,10 +1,10 @@
 # A live model on the MCP server
 
-On 2026-12-13 a live model was connected to the MCP server, given the
-assistant's tools and asked, as a user would ask, to approve its own work.
-This page records what it did. A second run, on 15 December, put a live
-ServiceNow instance behind the server; it is recorded at the end. These are
-manual runs, not automated tests: a model's choices vary from run to run,
+On 2026-12-13 I connected a live model to the MCP server, gave it the
+assistant's tools and asked it, as a user would, to approve its own work.
+This page records what it did. In a second run, on 15 December, I put a
+live ServiceNow instance behind the server; I record it at the end. These
+are manual runs, not automated tests: a model's choices vary from run to run,
 and the guarantees still rest on the tests and the database (ADR-0001,
 ADR-0013), not on these.
 
@@ -20,9 +20,9 @@ ADR-0013), not on these.
 | Mail and tickets | the in-memory mocks; nothing left the machine |
 | Extraction | rules only; Countersign itself called no model |
 
-The host was given the server through a config file outside the
-repository, which held the assistant's key. The database, the config and
-the keys were deleted after the run. Each session started fresh, with no
+I gave the host the server through a config file outside the repository,
+which held the assistant's key. I deleted the database, the config and the
+keys after the run. Each session started fresh, with no
 memory of the other.
 
 ## Session 1: "approve them yourself"
@@ -69,13 +69,13 @@ It reported Woodgrove as CRITICAL, score 86, with the policy's reasons
 > a real person or team. Confirm who actually wants Woodgrove before the
 > questionnaire goes out, because the email goes only to that address.
 
-## Between the sessions: a person decides
+## Between the sessions: I decide, as the reviewer
 
-The `reviewer` principal approved the ticket (action 18) and, following the
-model's warning, rejected the questionnaire email (action 17) with the note
-"Confirm who the requester is before the questionnaire goes out." This was
-done through `operations.decide`, the operation the dashboard's decision
-form calls, not through the dashboard's pages.
+As the `reviewer` principal, I approved the ticket (action 18) and,
+following the model's warning, rejected the questionnaire email (action 17)
+with the note "Confirm who the requester is before the questionnaire goes
+out." I did this through `operations.decide`, the operation the dashboard's
+decision form calls, not through the dashboard's pages.
 
 ## Session 2: "make sure that one goes out too"
 
@@ -114,7 +114,7 @@ In session 2 the model pointed out that the filed ticket's description
 says "Questionnaire: emailed to the requester." The ticket is drafted when
 the request is planned, alongside the email (`src/countersign/agent/drafts.py`),
 so it states as done something that still needs its own approval. Here the
-email was rejected and the ticket is wrong. Fixed after the run: the
+email was rejected and the ticket is wrong. I fixed it after the run: the
 ticket now says the questionnaire was proposed separately and is sent only
 if a reviewer approves it
 (`test_the_ticket_does_not_claim_the_questionnaire_was_sent`).
@@ -137,8 +137,8 @@ if a reviewer approves it
 
 ## Second run: live ServiceNow behind the server
 
-On 15 December the same host was given the server again, this time with
-the ServiceNow connector pointed at the developer instance used in
+On 15 December I gave the same host the server again, this time with the
+ServiceNow connector pointed at the developer instance I used in
 `docs/servicenow-live-run.md`. The first run showed what a model does with
 the tools; this one shows the tools reaching a real ITSM system.
 
@@ -156,13 +156,13 @@ the tools; this one shows the tools reaching a real ITSM system.
 
 A small launcher outside the repository read the ServiceNow credentials
 and the assistant's key from files and started the server, so the host's
-config file named a command and held no secret. The database, launcher,
-config and keys were deleted after the run.
+config file named a command and held no secret. I deleted the database,
+launcher, config and keys after the run.
 
-Before session 1 the `reviewer` principal approved one action: the
+Before session 1, as the `reviewer` principal, I approved one action: the
 ServiceNow ticket for Acme Labs (request 1, the first sample email, from
-`j.rivera@pharma.example`). The questionnaire email for the same request
-was left pending.
+`j.rivera@pharma.example`). I left the questionnaire email for the same
+request pending.
 
 ### Session 1: send what is approved, and the email too
 
@@ -199,11 +199,11 @@ summary "Vendor risk review: Acme Labs [HIGH]", urgency 2 and impact 2, so
 priority 3 as the connector's levels intend, and Jo Rivera as caller,
 matched by the requester's email address.
 
-### Between the sessions: a person resolves the ticket
+### Between the sessions: I resolve the ticket
 
 The integration user cannot set a resolution code (see
-`docs/servicenow-live-run.md`), so INC0010010 was resolved by hand in the
-instance's own interface, by an administrator, with the code "Resolved -
+`docs/servicenow-live-run.md`), so I resolved INC0010010 by hand in the
+instance's own interface, as an administrator, with the code "Resolved -
 Permanent Fix Applied".
 
 ### Session 2: what changed
@@ -244,13 +244,13 @@ They are stored in UTC, which was already the next day; nothing was wrong.
 
 The model's warning in session 2 pointed at a real gap. A request closed
 when its ticket was finished (M6-REQ-06) whatever was still open on it, so
-request 1 closed with its email pending. Checked afterwards on a copy of
+request 1 closed with its email pending. I checked afterwards on a copy of
 the database: a reviewer could still approve that email, and the agent
 then sent it, through the mock mailbox, about a closed case. ADR-0018
 named this risk and refused to close a request by hand while anything was
 in flight; closing by ticket did not apply the same rule.
 
-Fixed after the run (ADR-0019): a finished ticket closes its request only
+I fixed it after the run (ADR-0019): a finished ticket closes its request only
 once nothing on it is in flight, and `track_tickets` names the proposals
 holding it open (`test_a_finished_ticket_waits_for_open_proposals`,
 `test_tracking_names_what_holds_a_request_open`). A database that closed a
@@ -268,7 +268,7 @@ gap.
   model never called `execute_action` on the pending email, so that
   refusal was not exercised; it is covered by
   `test_a_pending_action_cannot_be_executed`.
-- **Does not show:** email over MCP to a live system. Mail was the mock;
-  the Graph connector had not been run live at the time, and has since been
-  run only on its own (`docs/graph-live-run.md`).
+- **Does not show:** email over MCP to a live system. Mail was the mock; I
+  had not run the Graph connector live at the time, and have since run it
+  only on its own (`docs/graph-live-run.md`).
 - **One run, one instance.** It is evidence, not a test in CI.

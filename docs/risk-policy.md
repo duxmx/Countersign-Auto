@@ -17,7 +17,7 @@ Policy version: `2026-12-11.1`
   vendor gets is scored as if the data were sensitive, and every field left
   out adds points. Vague requests get longer questionnaires; the requester
   can shorten them by saying more.
-- **These weights are judgement, not calibration.** They were chosen to give
+- **These weights are judgement, not calibration.** I chose them to give
   a sensible spread across the sample requests, not fitted to real
   incidents. A security team adopting this would set its own.
 

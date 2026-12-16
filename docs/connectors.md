@@ -11,17 +11,17 @@ every request's method, path, authentication and body, and drive every
 failure path, but an emulator written from the same documentation shares
 any misreading of it.
 
-**ServiceNow has been run against a real instance** (a developer
-instance on the Brazil release, by hand, three times on its own and once
-behind the MCP server; `docs/servicenow-live-run.md`, `docs/mcp-live-run.md`):
+**I have run ServiceNow against a real instance** (a developer instance
+on the Brazil release, by hand, three times on its own and once behind the
+MCP server; `docs/servicenow-live-run.md`, `docs/mcp-live-run.md`):
 filing, field storage, the key lookup, reading state and the full approval
-run held. Its failure paths have been run only against the emulator.
-**Microsoft Graph has been run once against a real mailbox**, a personal
-Outlook.com account, by a signed-in person (`docs/graph-live-run.md`):
+run held. I have run its failure paths only against the emulator.
+**I have run Microsoft Graph once against a real mailbox**, a personal
+Outlook.com account, signed in as myself (`docs/graph-live-run.md`):
 listing, paging, parsing, the polling filter, sending and the full approval
-run held. The app's own sign-in, its application permissions and a shared
-mailbox, which is how Countersign runs, have not been run live; treat them
-as unproven until they have.
+run held. I have not run the app's own sign-in, its application permissions
+or a shared mailbox live, which is how Countersign runs; treat them as
+unproven until I have.
 
 ## Choosing mock or live
 
@@ -52,7 +52,7 @@ The user needs create and read access on the table. Each ticket carries the
 approving action's key in `correlation_id`, and the connector searches on
 that field, so the user must be able to query it. It also reads `sys_user`
 to choose the incident's caller. The `itil` role was enough for all of this
-on the instance it was run against.
+on the instance I ran it against.
 
 Some instances refuse basic authentication for every user until it is
 allowed per user: the live run's new developer instance answered 401 "User
@@ -115,8 +115,8 @@ on the live run the write returned 200 and left it empty. Then run with
 minutes for a person to resolve it.
 
 Its tests (`tests/test_servicenow_live_check.py`) run it against the
-emulator, which proves the script, not the connector. It has been run
-three times against a real instance; `docs/servicenow-live-run.md` has the
+emulator, which proves the script, not the connector. I have run it three
+times against a real instance; `docs/servicenow-live-run.md` has the
 output.
 
 ## Mail: Microsoft Graph
@@ -153,7 +153,7 @@ least one message. The script sends only to the mailbox itself, and the
 token, client ID and address never appear in its output.
 
 Its tests (`tests/test_graph_live_check.py`) run it against the emulator,
-which proves the script, not Graph. It has been run once against a real
+which proves the script, not Graph. I have run it once against a real
 mailbox; `docs/graph-live-run.md` has the output.
 
 ## When the other system fails

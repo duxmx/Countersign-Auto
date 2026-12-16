@@ -12,7 +12,7 @@ email or ticket before the buttons. A key that leaks from an integration
 can at worst file requests or read records.
 
 **What has been tried.** Every endpoint is tested in process through the
-test client (`tests/test_api_*.py`). The examples below were run with curl
+test client (`tests/test_api_*.py`). I ran the examples below with curl
 against a real server on a scratch database filled by
 `python -m countersign demo`. The server listens on 127.0.0.1 only, over
 plain HTTP; there is no HTTPS.

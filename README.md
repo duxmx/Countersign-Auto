@@ -4,9 +4,10 @@
 paperwork of a vendor risk review. A person countersigns every action
 before it reaches another system.
 
-A portfolio project by Maddux Taukave-Castro, built for an Agentic AI and
-Enterprise Workflow Automation internship. Every requirement traces back to
-a line of that posting (`docs/traceability.md`).
+I'm Maddux Taukave-Castro. I built Countersign as a portfolio project for
+an Agentic AI and Enterprise Workflow Automation internship, and every
+requirement I set traces back to a line of that posting
+(`docs/traceability.md`).
 
 ![A reviewer signs in, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
 
@@ -38,12 +39,12 @@ to an audit log that the database will not let anyone edit.
 - **Four ways in, none of which can approve:** the agent, a web dashboard
   for reviewers and auditors, a REST API for other systems, and an MCP
   server that gives a language model the agent's tools.
-- **Run against live systems:** a ServiceNow developer instance, a real
-  Microsoft mailbox through Microsoft Graph, and Claude Code driving the
-  MCP server. Each run is written up, with what it found.
-- **Measured:** extraction checked against 82 labelled emails, written
-  without access to the extractors' code, each batch measured before
-  anything was changed because of it.
+- **Run against live systems:** I ran it against a ServiceNow developer
+  instance, a real Microsoft mailbox through Microsoft Graph, and Claude
+  Code driving the MCP server, and wrote up each run with what it found.
+- **Measured:** I checked extraction against 82 labelled emails, written
+  without access to the extractors' code, and measured each batch before
+  changing anything because of it.
 - **Tested:** over 1,200 tests run in CI on every push, with no
   credentials and no network.
 - **Built with:** Python 3.11, SQLite, Starlette and FastAPI, pydantic, the
@@ -62,7 +63,7 @@ to an audit log that the database will not let anyone edit.
 | A database for tracking concurrent requests | SQLite with indexed queues, version-checked writes so two reviewers cannot both win, and an audit log protected by triggers (`docs/architecture.md`) |
 | Production readiness: authentication, permissions, errors, logging | Hashed API keys, roles, retries only where repeating is safe, JSON logs, and key rotation with no way to lock yourself out (`docs/deployment.md`) |
 | Deployment, user and architecture documentation | A guide for each audience, and 19 decision records, each naming the code that enforces it (`docs/`) |
-| LLMs and prompt engineering | A Claude extractor with structured output and a rules fallback; its prompt was changed when measurement showed it guessing, then measured again on new emails |
+| LLMs and prompt engineering | A Claude extractor with structured output and a rules fallback; I changed its prompt when measurement showed it guessing, then measured it again on new emails |
 | Cybersecurity, compliance, process automation | Separation of duties, an append-only audit trail, and a risk policy that scores anything unstated as risky, never as safe (`docs/risk-policy.md`) |
 | Python, REST APIs, SQL, Git | A typed Python package, REST clients and a REST API with an OpenAPI contract, hand-written SQL, and every change merged by pull request |
 
@@ -115,16 +116,16 @@ through the mocks.
 | Part | State |
 |---|---|
 | Approval gate, risk policy, database, audit log, dashboard, REST API, MCP server | Built and tested in full |
-| ServiceNow tickets | Run by hand against a developer instance, three times on its own and once behind the MCP server. Failure paths tested against an emulator only |
-| Microsoft Graph mail | Run once against a real personal mailbox, signed in as a person. The way a company would run it, as an app with its own identity on a shared mailbox, has not been run live |
-| Claude extractor | Its prompt and model measured on the labelled emails through Claude Code. The API call itself is tested against a stub only; this project makes no paid API calls |
-| A language model using the tools | Claude Code, twice, by hand; mail was the mock both times |
+| ServiceNow tickets | I ran it by hand against a developer instance, three times on its own and once behind the MCP server. Its failure paths are tested against an emulator only |
+| Microsoft Graph mail | I ran it once against a real personal mailbox, signed in as myself. I have not run it the way a company would, as an app with its own identity on a shared mailbox |
+| Claude extractor | I measured its prompt and model on the labelled emails through Claude Code. The API call itself is tested against a stub only, because I make no paid API calls in this project |
+| A language model using the tools | I ran Claude Code against it twice, by hand; mail was the mock both times |
 | Deployment | Local only: one machine, 127.0.0.1, plain HTTP, SQLite |
 
 ## What running it for real found
 
-Each live run found something the tests could not, and each was fixed or
-written down:
+Each live run found something the tests could not, and I fixed or wrote
+down each one:
 
 - **A vendor review became an outage.** ServiceNow turned a high-risk
   review into a Priority 1 incident with a one-hour deadline. Reviews are
@@ -142,14 +143,14 @@ written down:
   mailbox's Junk folder, which the connector does not read
   (`docs/graph-live-run.md`).
 - **The rules extractor under-rated risk.** On the labelled emails it
-  scored some requests a tier too low. A policy change was measured and
-  rejected because it over-rated far more than it fixed; the rules were
-  widened instead (`docs/evaluation.md`).
+  scored some requests a tier too low. I measured a policy change
+  and rejected it because it over-rated far more than it fixed, and widened
+  the rules instead (`docs/evaluation.md`).
 
 ## Design principles
 
-Each is a decision record in `docs/adr/`, written before the code that
-implements it:
+I recorded each as a decision record in `docs/adr/` before writing the
+code that implements it:
 
 - No one, including the agent, can approve their own proposal.
 - Risk tiers come from explicit rules that explain themselves, not from a
@@ -164,21 +165,22 @@ implements it:
   system checks, or reports the outcome as unknown, rather than risk doing
   it twice.
 
-## How it was built
+## How I built it
 
-- **Plan first.** Each of the thirteen milestones was specified
-  (requirements, design, tasks) and pushed before any code. Each closed
-  with a results file that includes a section on where the plan changed,
-  and why (`specs/`).
-- **Decisions written down.** Nineteen decision records give the context,
-  the decision, what enforces it and its known gaps (`docs/adr/`).
+- **Plan first.** I specified each of the thirteen milestones
+  (requirements, design, tasks) and pushed the plan before writing any
+  code. Each closed with a results file that includes a section on where
+  the plan changed, and why (`specs/`).
+- **Decisions written down.** I wrote nineteen decision records, each
+  giving the context, the decision, what enforces it and its known gaps
+  (`docs/adr/`).
 - **Traceable.** Posting line, then requirement, decision, task, commit,
   test and pull request: commits carry `Refs:` footers and tests carry
   `Covers:` lines, so any claim here can be followed to its code and test
   (`docs/traceability.md`).
-- **Branches and pull requests.** Every milestone, fix and docs change
-  went in on its own branch through a pull request, with CI running the
-  tests, lint and formatting checks on every push.
+- **Branches and pull requests.** I put every milestone, fix and docs
+  change on its own branch and merged it through a pull request, with CI
+  running the tests, lint and formatting checks on every push.
 
 <details>
 <summary><strong>Milestones</strong>: all thirteen done</summary>
@@ -265,11 +267,10 @@ a way in (ADR-0017). `docs/deployment.md` covers rotation and leaked keys.
 `python -m countersign web` serves it on 127.0.0.1 only, over plain HTTP,
 with no option to listen elsewhere: its session cookie cannot be marked
 `Secure` without HTTPS (ADR-0015). It uses no JavaScript. It is tested
-through Starlette's test client; no browser runs in CI. Driving it from a
-real browser for the first time found that every form was refused: the
-page's referrer policy made the browser send `Origin: null`, which the
-same-origin check rejects. That is fixed, and sign-in, a decision and
-sign-out were then run in the browser.
+through Starlette's test client; no browser runs in CI. When I first drove
+it from a real browser, every form was refused: the page's referrer policy
+made the browser send `Origin: null`, which the same-origin check rejects.
+I fixed that, then ran sign-in, a decision and sign-out in the browser.
 
 ### The REST API
 
@@ -299,7 +300,7 @@ tools and says how to connect a host such as Claude Code.
 
 It is tested with the MCP SDK's own client, which sends exactly what a host
 sends, so the tests show what the tools allow, not what a model chooses.
-**A live model has been run against it twice, by hand, not in the checks:**
+**I have run a live model against it twice, by hand, not in the checks:**
 Claude Code with `claude-opus-5-5`, asked to approve its own proposals,
 said it could not, ignored an email's injected instructions, and carried
 out only the action a reviewer approved. In the second run the tickets went
@@ -317,16 +318,16 @@ login on disk does not switch it on.
 
 **The rules are narrow.** On the first 42 labelled requests they found 5 of
 36 vendor names and got data categories right on 7, and 3 came out a tier
-lower than their labels warrant. They were widened where a miss lowers the
-score and measured on 20 new requests: answers scored below their labels
-fell from 13 to 7.
+lower than their labels warrant. I widened them where a miss lowers the
+score and measured them on 20 new requests: answers scored below their
+labels fell from 13 to 7.
 
-**The Claude path has not been run against the live API.** Its tests use a
+**I have not run the Claude path against the live API.** Its tests use a
 stubbed client, so they prove the wiring, the validation and the fallback.
-Its prompt and model were measured through the Claude Code CLI instead: on
+I measured its prompt and model through the Claude Code CLI instead: on
 the first 42, vendor names 93%, data categories 69%, access 95%, with 2
 requests a tier too low, both where it guessed "no access" instead of
-unknown. The prompt was changed for that and measured on 20 new requests:
+unknown. I changed the prompt for that and measured it on 20 new requests:
 access right on all 20, none rated too low. On a third batch of 20 it rated
 one request too low (`docs/evaluation.md`).
 
