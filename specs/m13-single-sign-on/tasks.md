@@ -18,7 +18,7 @@ completes it.
       callback, continue page, enrolment form, key sign-in refused under
       single sign-on, sessions bound to a link (M13-REQ-02, M13-REQ-04b,
       M13-REQ-05b, M13-REQ-05c, M13-REQ-06, M13-REQ-07a)
-- [ ] **M13-T05** ADR-0020; the Status lines of ADR-0010 and ADR-0015;
+- [x] **M13-T05** ADR-0020; the Status lines of ADR-0010 and ADR-0015;
       ADR evidence (M13-REQ-08c)
 - [ ] **M13-T06** Live check: a Web app registration, a real Microsoft
       sign-in through enrolment to an approval, `docs/sso-live-run.md`

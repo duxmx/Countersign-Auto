@@ -43,6 +43,13 @@ are not exercised by the suite; the README must say so plainly.
   (`test_every_connector_variable_is_a_listed_credential`). The HTTP client
   ignores proxy and `.netrc` settings from the environment
   (`test_the_client_ignores_proxy_and_netrc_settings_from_the_environment`).
+- M13: the three `COUNTERSIGN_OIDC_*` variables that switch the dashboard
+  to Microsoft sign-in are in `CREDENTIAL_ENV_VARS`. With none set, people
+  sign in with a key and the page says it is the demo mode
+  (`test_without_single_sign_on_the_key_page_says_it_is_the_demo_mode`);
+  some set is refused by name (`test_web_refuses_single_sign_on_half_set_up`).
+  Every single sign-on test runs against a fake Microsoft that signs real
+  tokens (`tests/fakes/oidc.py`).
 
 ## Known gaps
 
