@@ -431,3 +431,51 @@ def test_the_palette_meets_wcag_aa(text, ground, floor):
     """Covers: M8-REQ-03b"""
     tokens = _tokens()
     assert _contrast(tokens[text], tokens[ground]) >= floor
+
+
+# The size of a form ------------------------------------------------------------
+
+
+def test_a_form_too_large_to_be_ours_is_refused_before_it_is_read(client):
+    """The sign-in form can be posted by anyone who can reach the port, so
+    its body is bounded before it is parsed.
+
+    Covers: M8-REQ-07, JD-R5
+    """
+    from countersign.web.security import MAX_FORM_BYTES
+
+    response = client.post("/sign-in", data={"key": "k" * (MAX_FORM_BYTES + 1)})
+    assert response.status_code == 413
+    assert "default-src 'none'" in response.headers["content-security-policy"]
+    # An ordinary form still gets its ordinary answer.
+    assert client.post("/sign-in", data={"key": "not-a-key"}).status_code == 401
+
+
+def test_a_form_that_hides_its_size_is_refused_once_it_passes_the_limit(client):
+    """Covers: M8-REQ-07, JD-R5"""
+    from countersign.web.security import MAX_FORM_BYTES
+
+    def chunks():
+        yield b"key="
+        for _ in range(MAX_FORM_BYTES // 1024 + 2):
+            yield b"k" * 1024
+
+    response = client.post(
+        "/sign-in",
+        content=chunks(),
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
+    assert response.status_code == 413
+    assert "Form too large" in response.text
+
+
+def test_the_api_keeps_its_own_larger_limit(client):
+    """The dashboard's form limit does not shrink what the API accepts:
+    a body between the two reaches the API's key check.
+
+    Covers: M9-REQ-06d
+    """
+    from countersign.web.security import MAX_FORM_BYTES
+
+    body = {"untrusted_body": "x" * (MAX_FORM_BYTES * 2)}
+    assert client.post("/api/v1/requests", json=body).status_code == 401

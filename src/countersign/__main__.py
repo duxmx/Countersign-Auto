@@ -404,7 +404,10 @@ def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) 
     # it accepts, and the dashboard still binds 127.0.0.1 only.
     origin = f"http://localhost:{port}"
     try:
-        app = create_app(settings, origin=origin)
+        # Its own two names and no other, so a page elsewhere cannot reach
+        # it by pointing a name of its own at this machine.
+        hosts = (f"localhost:{port}", f"{HOST}:{port}")
+        app = create_app(settings, origin=origin, allowed_hosts=hosts)
         sso = oidc_config(settings) is not None
     except ConfigurationError as exc:
         print(f"error: {exc}", file=sys.stderr)
