@@ -6,7 +6,7 @@
 
 - **Requirements covered:** <!-- e.g. M1-REQ-02, M1-REQ-03a -->
 - **Tasks completed:** <!-- e.g. M1-T03, ticked in specs/m1-*/tasks.md -->
-- **Posting lines served:** <!-- e.g. JD-R4 -->
+- **Skills served:** <!-- e.g. JD-R4 -->
 - **ADRs added, superseded or now enforced:** <!-- e.g. ADR-0003 enforced -->
 - **Results:** <!-- specs/m<n>-*/results.md -->
 

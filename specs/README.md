@@ -31,7 +31,7 @@ specs/
 
 | Kind | Format | Example | Lives in |
 |---|---|---|---|
-| Posting line | `JD-<section><n>` | `JD-Q2` | `docs/traceability.md` |
+| Skill | `JD-<section><n>` | `JD-Q2` | `docs/traceability.md` |
 | Requirement | `M<n>-REQ-<nn>` | `M1-REQ-03` | `requirements.md` |
 | Acceptance criterion | `M<n>-REQ-<nn><letter>` | `M1-REQ-03a` | `requirements.md` |
 | Task | `M<n>-T<nn>` | `M1-T04` | `tasks.md` |
