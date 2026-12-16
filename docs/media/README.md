@@ -4,29 +4,38 @@ The images and video here show the dashboard on the synthetic demo data:
 the twelve sample emails, all from the reserved `.example` domain. No real
 person, company or key appears in them.
 
-They were captured on 15 December 2026 from a scratch database:
+## Regenerating them
+
+After a change to the dashboard, run:
 
 ```bash
-python -m countersign init --with-demo-principals
-python -m countersign demo
-python -m countersign web
+.venv/Scripts/python -m pip install -r requirements-media.txt
+.venv/Scripts/python -m playwright install ffmpeg   # once, for recording video
+.venv/Scripts/python scripts/capture_screenshots.py
 ```
 
-Microsoft Edge was driven by Playwright from a script kept outside the
-repository, signing in with the demo reviewer's and auditor's keys. Those
-keys belonged to the scratch database, which was deleted afterwards. The
-stills were taken at 1280 by 960 at twice the pixel density and reduced to
-256 colours. The walkthrough was recorded at 1280 by 800.
+`scripts/capture_screenshots.py` builds a scratch database with
+`init --with-demo-principals` and `demo`, serves the dashboard on a free
+local port, and drives Microsoft Edge with Playwright (`--browser chrome`
+for Chrome). It clears every credential variable first, so the agent it
+runs can only reach the in-memory mocks, and it deletes the database and
+its keys afterwards. The capture is not part of the checks; CI tests only
+its helpers (`tests/test_capture_screenshots.py`).
 
-In the walkthrough the reviewer approves two proposals for request
-VR-0001. Then `python -m countersign agent --once` runs from the command
-line, off screen, and carries them out through the in-memory mocks. Then
-the reviewer opens the request and the audit trail. Nothing was sent or
-filed anywhere real.
+Stills are taken at 1280 by 960 at twice the pixel density and reduced to
+256 colours. The walkthrough is recorded at 1280 by 800. The GIF runs at 6
+frames a second, 800 pixels wide, so it stays near 2 MB.
 
-Taking them was the first time a real browser was driven against the
-dashboard, and it found that every form was refused. The fix is described
-in `src/countersign/web/security.py`.
+## What the walkthrough shows
+
+The reviewer approves the two proposals for request VR-0001. Then
+`python -m countersign agent --once` runs off screen and carries them out
+through the mocks. Then the reviewer opens the request and the audit
+trail. Nothing is sent or filed anywhere real.
+
+Taking the first set of these was the first time a real browser was driven
+against the dashboard, and it found that every form was refused. The fix is
+described in `src/countersign/web/security.py`.
 
 | File | Shows |
 |---|---|
