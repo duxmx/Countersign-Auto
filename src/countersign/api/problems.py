@@ -92,6 +92,7 @@ DESCRIPTIONS = {
     409: "The source message ID is stored with other content",
     413: "The body is larger than 256 KiB",
     422: "The input did not pass validation",
+    429: "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
     500: "An unexpected error, logged",
     503: "The database is not answering",
 }

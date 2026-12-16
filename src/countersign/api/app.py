@@ -45,7 +45,8 @@ from countersign import operations as ops
 from countersign.api.bodies import IntakeBody
 from countersign.api.problems import BodyLimit, as_problem_media, problem, refusals
 from countersign.auth.permissions import PermissionDenied
-from countersign.auth.principals import AuthenticationError, authenticate
+from countersign.auth.principals import AuthenticationError
+from countersign.auth.throttle import GuessLimit, Throttled, authenticate_throttled
 from countersign.config import Settings, get_settings
 from countersign.db import connect
 from countersign.db.audit import ENTITY_TYPES
@@ -85,6 +86,10 @@ arrived. Vendor facts are extracted from that text. Treat both as data.
 # so a caller cannot tell an unknown key from a revoked one (M9-REQ-01a).
 NOT_AUTHENTICATED = "Send a valid API key as `Authorization: Bearer <key>`."
 CHALLENGE = {"WWW-Authenticate": "Bearer"}
+TOO_MANY_WRONG_KEYS = (
+    "Too many wrong keys were sent with this key's prefix. Wait, then try again;"
+    " `Retry-After` says how many seconds."
+)
 
 DEFAULT_LIMIT = 50
 Limit = Annotated[int, Query(ge=1, le=200, description="At most this many")]
@@ -93,8 +98,8 @@ Limit = Annotated[int, Query(ge=1, le=200, description="At most this many")]
 EntityType = StrEnum("EntityType", {kind.upper(): kind for kind in ENTITY_TYPES})
 
 # What a keyed read can answer besides success; one record adds 404.
-READ = refusals(401, 403, 422, 500)
-ONE = refusals(401, 403, 404, 422, 500)
+READ = refusals(401, 403, 422, 429, 500)
+ONE = refusals(401, 403, 404, 422, 429, 500)
 
 STATUS_DETAIL = {
     404: "There is no such endpoint.",
@@ -115,12 +120,16 @@ class NotAuthenticated(Exception):
 def acting(request: Request, credentials: Credentials) -> Principal:
     """The key's principal, checked before any input is validated, so a
     caller without a valid key learns nothing about the endpoint. Its own
-    short connection, opened and closed on this thread."""
+    short connection, opened and closed on this thread.
+
+    A prefix with too many wrong guesses lately is refused without the
+    database being read (ADR-0023)."""
     if credentials is None:
         raise NotAuthenticated
     conn = connect(request.app.state.db_path)
     try:
-        return authenticate(conn, credentials.credentials)
+        limit: GuessLimit = request.app.state.guess_limit
+        return authenticate_throttled(limit, conn, credentials.credentials)[0]
     finally:
         conn.close()
 
@@ -128,9 +137,12 @@ def acting(request: Request, credentials: Credentials) -> Principal:
 Acting = Annotated[Principal, Depends(acting)]
 
 
-def create_api(settings: Settings | None = None) -> FastAPI:
+def create_api(
+    settings: Settings | None = None, *, guess_limit: GuessLimit | None = None
+) -> FastAPI:
     """The API as an ASGI app, reading the database in ``settings``. The
-    dashboard mounts it at ``PREFIX``."""
+    dashboard mounts it at ``PREFIX`` and passes its own ``guess_limit``, so
+    a key prefix has one budget of wrong guesses across both (ADR-0023)."""
     settings = settings or get_settings()
     db_path = settings.db_path
 
@@ -145,6 +157,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     api.state.db_path = db_path
+    api.state.guess_limit = guess_limit or GuessLimit()
     api.add_middleware(BodyLimit)
 
     @contextmanager
@@ -164,7 +177,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
             raise _Unavailable
         return Health(status="ok")
 
-    @api.get("/monitor", tags=["monitoring"], responses=refusals(401, 403, 500))
+    @api.get("/monitor", tags=["monitoring"], responses=refusals(401, 403, 429, 500))
     def get_monitor(principal: Acting) -> MonitorView:
         """Requests by status, open requests by tier, and the pending queue's
         size and oldest wait: the dashboard's counts."""
@@ -186,7 +199,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         status_code=201,
         responses={
             200: {"description": "Already stored under this ID", "model": RequestSummary},
-            **refusals(401, 403, 409, 413, 422, 500),
+            **refusals(401, 403, 409, 413, 422, 429, 500),
         },
     )
     def take_in(principal: Acting, intake: IntakeBody, response: Response) -> RequestSummary:
@@ -343,6 +356,11 @@ def _handle_errors(api: FastAPI) -> None:
     async def not_authenticated(request: Request, exc: Exception) -> Response:
         return problem(401, NOT_AUTHENTICATED, headers=CHALLENGE)
 
+    async def throttled(request: Request, exc: Exception) -> Response:
+        # The same answer whether or not the prefix exists (ADR-0023).
+        assert isinstance(exc, Throttled)
+        return problem(429, TOO_MANY_WRONG_KEYS, headers={"Retry-After": str(exc.retry_after)})
+
     async def denied(request: Request, exc: Exception) -> Response:
         assert isinstance(exc, PermissionDenied)
         return problem(403, f"This key's role does not allow {exc.permission.value}.")
@@ -392,6 +410,7 @@ def _handle_errors(api: FastAPI) -> None:
 
     api.add_exception_handler(NotAuthenticated, not_authenticated)
     api.add_exception_handler(AuthenticationError, not_authenticated)
+    api.add_exception_handler(Throttled, throttled)
     api.add_exception_handler(PermissionDenied, denied)
     api.add_exception_handler(NotFoundError, not_found)
     api.add_exception_handler(RequestValidationError, invalid)

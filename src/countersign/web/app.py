@@ -55,6 +55,7 @@ from countersign.auth.oidc import (
 from countersign.auth.permissions import Permission, PermissionDenied, can
 from countersign.auth.principals import AuthenticationError
 from countersign.auth.sessions import WebSession
+from countersign.auth.throttle import GuessLimit, Throttled
 from countersign.config import Settings, get_settings
 from countersign.db import connect
 from countersign.db.errors import CloseRefused, ConflictError, NotFoundError, SelfApprovalError
@@ -222,6 +223,7 @@ def create_app(
     provider: Provider | None = None,
     origin: str = DEFAULT_ORIGIN,
     allowed_hosts: Collection[str] | None = None,
+    guess_limit: GuessLimit | None = None,
 ) -> ASGIApp:
     """The dashboard as an ASGI app, reading the database in ``settings``.
 
@@ -230,10 +232,13 @@ def create_app(
     the app registration's redirect URI exactly. ``provider`` is for tests.
     ``allowed_hosts`` are the ``Host`` values the dashboard answers to;
     ``countersign web`` passes its own two, and None checks nothing.
+    ``guess_limit`` counts wrong guesses at a key, for the dashboard and
+    the API together (ADR-0023); tests pass one with a clock they control.
     Raises ``ConfigurationError`` if single sign-on is only partly set up.
     """
     settings = settings or get_settings()
     db_path = settings.db_path
+    guess_limit = guess_limit or GuessLimit()
     templates = Jinja2Templates(env=_environment())
     sso = oidc_config(settings)
     if sso is not None and provider is None:
@@ -338,7 +343,13 @@ def create_app(
                 status=status,
                 problem=SIGN_IN_PROBLEMS.get(problem or ""),
             )
-        return render(request, "sign_in.html", status=status, refused=problem == "refused")
+        return render(
+            request,
+            "sign_in.html",
+            status=status,
+            refused=problem == "refused",
+            slow=problem == "slow",
+        )
 
     def signed_in_as(response: Response, token: str, *, after_microsoft: bool = False) -> Response:
         response.set_cookie(
@@ -376,10 +387,15 @@ def create_app(
 
         def start(conn: sqlite3.Connection) -> Response:
             try:
-                token, _ = sessions.sign_in(conn, key)
+                token, _ = sessions.sign_in(conn, key, limit=guess_limit)
             except AuthenticationError:
                 # One message for every cause (M8-REQ-01c, ADR-0010).
                 return door(request, status=401, problem="refused")
+            except Throttled as slow:
+                # The key was not looked at, right or wrong (ADR-0023).
+                response = door(request, status=429, problem="slow")
+                response.headers["Retry-After"] = str(slow.retry_after)
+                return response
             return signed_in_as(RedirectResponse("/", status_code=303), token)
 
         return await with_db(start)
@@ -847,7 +863,7 @@ def create_app(
             Route("/audit", signed_in(audit_page), methods=["GET"]),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
             # The REST API (M9): its own errors and key checks, the same headers.
-            Mount(API_PREFIX, create_api(settings)),
+            Mount(API_PREFIX, create_api(settings, guess_limit=guess_limit)),
         ],
         exception_handlers={HTTPException: http_error, Exception: server_error},
     )
