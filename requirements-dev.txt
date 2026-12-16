@@ -3,6 +3,6 @@
 # So the suite checks the assistant against the SDK's real classes (M16).
 -r requirements-assistant.txt
 
-pytest>=8.0
+pytest>=9.2.0
 # Pinned so local and CI results match (M0-REQ-01b).
 ruff==0.17.6
