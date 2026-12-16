@@ -92,6 +92,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An unexpected error, logged",
             "content": {
@@ -184,6 +194,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -293,6 +313,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An unexpected error, logged",
             "content": {
@@ -377,6 +407,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -472,6 +512,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An unexpected error, logged",
             "content": {
@@ -560,6 +610,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An unexpected error, logged",
             "content": {
@@ -639,6 +699,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -774,6 +844,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong keys with this key's prefix; `Retry-After` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

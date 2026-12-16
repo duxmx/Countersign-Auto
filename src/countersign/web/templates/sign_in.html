@@ -8,6 +8,8 @@
     <h2>Sign in with your API key</h2>
     {% if refused %}
     <p class="notice notice-refused" role="alert">That key was not accepted. Check it was copied in full, or ask an administrator for a new one.</p>
+    {% elif slow %}
+    <p class="notice notice-refused" role="alert">Too many wrong keys. Wait a minute and try again.</p>
     {% endif %}
     <label for="key">API key</label>
     <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" required autofocus>

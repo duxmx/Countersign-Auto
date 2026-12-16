@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 
 from countersign.auth.identities import PrincipalIdentity
 from countersign.auth.principals import AuthenticationError, authenticate_key, get_principal
+from countersign.auth.throttle import GuessLimit, authenticate_throttled
 from countersign.db.audit import append_audit
 from countersign.db.connection import raise_for_unmatched_update, transaction, utc_now
 from countersign.db.models import Principal
@@ -44,11 +45,20 @@ def _hash(token: str) -> str:
 
 
 def sign_in(
-    conn: sqlite3.Connection, raw_key: object, *, now: datetime | None = None
+    conn: sqlite3.Connection,
+    raw_key: object,
+    *,
+    now: datetime | None = None,
+    limit: GuessLimit | None = None,
 ) -> tuple[str, WebSession]:
     """Start a session for the holder of ``raw_key``; return the token for the
-    cookie and the session. Raises AuthenticationError for a bad key."""
-    principal, key_id = authenticate_key(conn, raw_key, now=now)
+    cookie and the session. Raises AuthenticationError for a bad key, and
+    ``Throttled`` when ``limit`` says its prefix has had too many wrong
+    guesses lately (ADR-0023)."""
+    if limit is None:
+        principal, key_id = authenticate_key(conn, raw_key, now=now)
+    else:
+        principal, key_id = authenticate_throttled(limit, conn, raw_key, now=now)
     return _start(conn, principal, key_id=key_id, identity_id=None, now=now)
 
 

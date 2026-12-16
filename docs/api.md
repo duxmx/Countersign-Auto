@@ -156,6 +156,7 @@ Every error is an RFC 9457 problem, sent as `application/problem+json`:
 | 409 | a source message ID stored with other content |
 | 413 | a body over 256 KiB, whether or not it declares its length |
 | 422 | the input did not pass validation; `errors` lists each problem's location and reason, never the value sent |
+| 429 | ten wrong keys were sent with this key's prefix in the last minute; the key was not checked, right or wrong, and `Retry-After` says how many seconds to wait (ADR-0023) |
 | 500 | an unexpected error; it is logged, and the response says nothing about the cause |
 | 503 | the database is not answering (health only) |
 
@@ -166,4 +167,5 @@ no-store`, and no CORS headers, so a page on another site cannot read them.
 
 Deciding and settling actions (the dashboard), running the agent's steps
 (the agent process and the MCP server), managing principals and keys,
-webhooks and rate limiting.
+webhooks and rate limiting of requests in general (only wrong keys are
+throttled, above).
