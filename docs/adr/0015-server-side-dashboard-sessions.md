@@ -48,6 +48,8 @@ update when that is needed.
   `test_another_sessions_csrf_token_is_refused` and
   `test_a_post_from_another_site_is_refused_even_with_the_token`
   (`tests/test_web_app.py`).
+- M14: a session opened with a key also ends when the key expires
+  (ADR-0022, `test_a_session_ends_when_its_key_expires`).
 - Every POST, sign-in included, must come from the dashboard's own origin
   when the browser says where it came from
   (`test_a_sign_in_from_another_site_is_refused`).

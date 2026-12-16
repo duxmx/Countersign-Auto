@@ -1,6 +1,6 @@
 # M14: Key expiry - Design
 
-- **Status:** Agreed
+- **Status:** Shipped (frozen)
 - **Implements:** M14-REQ-01 to M14-REQ-06
 
 ## Approach

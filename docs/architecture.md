@@ -163,7 +163,7 @@ Nothing can be proposed for a closed request.
 | `assessments` | each risk assessment, with the policy version | never: insert only |
 | `proposed_actions` | each email or ticket proposal, its payload, decision and outcome | status and outcome only, along the lifecycle above; payload, proposer and decider are fixed; never deleted |
 | `principals` | each agent, person or system with a role | active flag only; name and role are fixed |
-| `api_keys` | a SHA-256 hash and an 8-character prefix per key, never the key | revocation |
+| `api_keys` | a SHA-256 hash and an 8-character prefix per key, never the key, and the expiry fixed at issue | revocation |
 | `web_sessions` | dashboard sessions, stored as hashes of the cookie token | ending only |
 | `installation` | one row: this database's random id, which ticket keys carry (ADR-0011) | never |
 | `audit_log` | one entry per change, with who, what and when | never: a trigger refuses update and delete (ADR-0004) |

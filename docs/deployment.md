@@ -61,7 +61,10 @@ builds an image from the lock file, creates the database with the demo
 principals and the synthetic requests on first start, prints the demo keys
 once in the log, and serves the dashboard at http://localhost:8000/. The
 database lives in a named volume; `docker compose down --volumes` deletes
-it. The container runs as a user that is not root, on a read-only file
+it. The demo keys expire after 90 days like any others; after that,
+`docker compose exec countersign python -m countersign keys recover admin`
+prints a new administrator key, or a new volume starts the demo again. I
+have not run that in a container. The container runs as a user that is not root, on a read-only file
 system, and its port is published on this machine's loopback only
 (ADR-0021). To use it with single sign-on or the live connectors, pass the
 variables below to the service.
@@ -129,6 +132,10 @@ Only a hash of each key is stored, so a lost key cannot be shown again.
 Store them in a password manager as they are printed. `init` refuses to run
 on a database that already has principals.
 
+Every key expires, 90 days after it is issued unless you choose otherwise
+(ADR-0022). `init` prints the date. Issue each key's replacement before
+then (below).
+
 `init` with `--with-demo-principals` is a quick start. Without it, `init`
 creates only the administrator, and you add the rest yourself (below).
 
@@ -143,6 +150,7 @@ export COUNTERSIGN_ADMIN_API_KEY=<the admin key>
 python -m countersign principals list
 python -m countersign principals add jo.rivera --role reviewer   # prints its first key once
 python -m countersign keys issue reviewer                        # another key; the old one still works
+python -m countersign keys issue agent --days 30                 # one that lasts 30 days, not 90
 python -m countersign keys revoke 10bc8ea5                       # by prefix; it stops working at once
 python -m countersign principals deactivate auditor              # every key of auditor stops working
 ```
@@ -153,23 +161,43 @@ its prefix, never the key:
 ```
 reviewer   reviewer  active
   key 10bc8ea5  issued 2026-12-14 07:55 UTC  revoked 2026-12-14 07:55 UTC
-  key 00d12e9d  issued 2026-12-14 07:55 UTC
+  key 00d12e9d  issued 2026-12-14 07:55 UTC  expires 2027-03-14 07:55 UTC
+agent      agent     active
+  key 4be07c1a  issued 2026-09-20 10:02 UTC  EXPIRED 2026-12-19 10:02 UTC
+  key 9f3320d6  issued 2026-12-01 10:05 UTC  expires 2026-12-31 10:05 UTC  (soon: issue its replacement)
 auditor    auditor   deactivated
-  key da7c13b4  issued 2026-12-14 07:55 UTC
+  key da7c13b4  issued 2026-12-14 07:55 UTC  expires 2027-03-14 07:55 UTC
 ```
+
+(An illustration of the format, with made-up prefixes and dates.)
 
 - **Names** are 1 to 64 letters, digits, `.`, `_` or `-`, starting with a
   letter or digit. A principal's name and role never change; for a new
   role, add a new principal.
 - **Rotating a key**: `keys issue`, put the new key in place, then `keys
   revoke` the old prefix.
+- **Every key expires** (ADR-0022): after 90 days, or the 1 to 365 you
+  give with `--days`. The date is fixed when the key is issued and cannot
+  be changed, so renewing means rotating. An expired key is refused
+  everywhere, like any other bad key, and the log says `expired` with its
+  prefix. `principals list` marks a key within 14 days of its expiry.
+  Nothing else warns you: a scheduled agent stops when its key expires,
+  so put the date in a calendar.
+- **If every administrator key has expired**, nobody can issue a new one
+  the usual way. `python -m countersign keys recover <administrator>`
+  needs no key and prints a new one for that administrator. It is refused
+  while any administrator key still works, it only restores an
+  administrator that already exists, and the audit log records it under
+  the name `local-recovery!`, which no principal can have. Anyone who can
+  run it can already edit the database file, so protect that file.
 - **A leaked key**: revoke it at once with `keys revoke`. If it was the
   only key of that principal, issue a new one first if the principal still
   needs to work. Revoked keys stop working on their next use, on the
   dashboard, the REST API, the MCP server and the agent.
 - **Nobody can lock themselves out** (ADR-0017): no principal can
-  deactivate itself or revoke its own last working key, so an
-  administrator always keeps a way in. Removing an administrator takes
+  deactivate itself or revoke its own last working key (one that is
+  neither revoked nor expired), so an administrator keeps a way in until
+  its keys expire. Removing an administrator takes
   another administrator.
 - Every change is in the audit log under the administrator's name.
 - Exit codes: 0 done, 1 refused (with the reason on stderr), 2 a missing
@@ -330,6 +358,10 @@ version that fully applied. Back up first: code older than the database
 refuses to open it (a command says so and exits with status 2), so going
 back to an older version of the code means restoring the backup taken
 before the upgrade.
+
+Migration 0009 gives every key an expiry (ADR-0022). Keys that exist when
+it runs get 90 days from that moment, so nothing stops working on the day
+of the upgrade; check `principals list` afterwards and plan the rotation.
 
 Migration 0007 gives the database a random id that ticket keys carry from
 then on (ADR-0011). Proposals made before it keep their old key, so one

@@ -1,6 +1,6 @@
 # M14: Key expiry - Requirements
 
-- **Status:** Agreed
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R5, JD-P4
 - **Related ADRs:** ADR-0003, ADR-0004, ADR-0010, ADR-0015, ADR-0017,
   ADR-0022 (new)
