@@ -1,0 +1,21 @@
+# The demo on synthetic data: docker compose up, then http://localhost:8000/
+# The demo keys are printed once, in this service's log, on first start.
+services:
+  countersign:
+    build: .
+    ports:
+      # The host's loopback only. The dashboard is plain HTTP and is not
+      # meant to be reached from another machine (ADR-0021).
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - countersign-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  countersign-data:

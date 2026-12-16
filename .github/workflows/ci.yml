@@ -52,3 +52,27 @@ jobs:
             requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: pytest
+
+  # The image builds from the hashed lock file and the demo starts in it,
+  # published on the host's loopback as compose.yaml does (ADR-0021).
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - name: Wait for the dashboard
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://localhost:8000/api/v1/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: The sign-in page answers and the demo keys were printed
+        run: |
+          curl --silent --fail http://localhost:8000/sign-in | grep --quiet "Sign in"
+          docker compose logs | grep --quiet "reviewer (reviewer): cs_"
+          test "$(docker compose exec -T countersign id -u)" = "10001"
+      - if: always()
+        run: docker compose down --volumes

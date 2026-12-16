@@ -70,6 +70,8 @@ from countersign.logs import configure_logging
 
 # Loopback only, and not configurable: see ``web`` above.
 HOST = "127.0.0.1"
+# Only with ``--container`` (ADR-0021).
+CONTAINER_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000
 
 # A key's prefix as ``principals list`` prints it. Checked before use so a
@@ -100,6 +102,12 @@ def main(
     commands.add_parser("mcp", help="serve the agent's tools to a model over stdio")
     web = commands.add_parser("web", help="serve the dashboard on 127.0.0.1")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)
+    web.add_argument(
+        "--container",
+        action="store_true",
+        help="listen on every interface of a container whose port the host"
+        " publishes on 127.0.0.1 only (ADR-0021)",
+    )
     commands.add_parser("demo", help="run the agent once over the synthetic sample emails")
     contract = commands.add_parser("openapi", help="print the REST API's OpenAPI document")
     contract.add_argument("--out", metavar="PATH", help="write it here, as UTF-8, instead")
@@ -147,7 +155,7 @@ def _dispatch(
     if args.command == "mcp":
         return _mcp(settings)
     if args.command == "web":
-        return _web(settings, args.port, serve or _uvicorn)
+        return _web(settings, args.port, serve or _uvicorn, container=args.container)
     if args.command == "demo":
         return _demo(settings)
     if args.command == "openapi":
@@ -382,7 +390,13 @@ ADMIN_COMMANDS: dict[tuple[str, str], Callable[[Any, Principal, argparse.Namespa
 }
 
 
-def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) -> int:
+def _web(
+    settings: Settings,
+    port: int,
+    serve: Callable[[Any, str, int], None],
+    *,
+    container: bool = False,
+) -> int:
     # Imported here, like the MCP server: init and agent do not need it.
     from countersign.web import create_app
 
@@ -415,7 +429,11 @@ def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) 
     url = f"{origin}/" if sso else f"http://{HOST}:{port}/"
     mode = "people sign in with Microsoft" if sso else "demo mode: people sign in with a key"
     print(f"Dashboard: {url} ({mode}; Ctrl+C to stop)", flush=True)
-    serve(app, HOST, port)
+    # Inside a container 127.0.0.1 is the container's own loopback, which a
+    # published port cannot reach. The dashboard still answers only to the
+    # two names above, and the host publishes the port on its loopback
+    # (ADR-0021).
+    serve(app, CONTAINER_HOST if container else HOST, port)
     return 0
 
 
