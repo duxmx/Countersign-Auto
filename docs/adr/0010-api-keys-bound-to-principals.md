@@ -46,6 +46,9 @@ including reviewers; that power is audited, not prevented.
   the key; a malformed key is not logged at all, since it may be a real
   secret pasted into the wrong field
   (`test_failed_authentication_is_logged_without_the_key`).
+- M14: every key has an expiry fixed at issue, and an expired key gets the
+  same uniform error with `expired` in the log (ADR-0022,
+  `test_an_expired_key_fails_like_any_other_and_the_log_says_why`).
 - M10: principals are added and deactivated, and keys issued and revoked,
   from the command line under an administrator's key
   (`src/countersign/__main__.py`, `tests/test_cli_admin.py`). Names are held

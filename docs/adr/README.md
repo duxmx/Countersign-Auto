@@ -41,8 +41,9 @@ a rule that a previous prototype of this project only partly enforced; the
 | [0014](0014-starlette-over-streamlit.md) | Starlette over Streamlit for the approval dashboard | Accepted | M8 |
 | [0015](0015-server-side-dashboard-sessions.md) | Dashboard sessions are server-side and bound to a key | Superseded in part by 0020 | M8 |
 | [0016](0016-rest-api-reports-and-takes-in-never-countersigns.md) | The REST API takes requests in and reports, and never countersigns | Accepted | M9 |
-| [0017](0017-no-principal-can-lock-itself-out.md) | No principal can take away its own access | Accepted | M10 |
+| [0017](0017-no-principal-can-lock-itself-out.md) | No principal can take away its own access | Superseded in part by 0022 | M10 |
 | [0018](0018-close-by-hand-only-with-nothing-in-flight.md) | A request closes by hand only with nothing in flight | Accepted | M11 |
 | [0019](0019-a-finished-ticket-closes-only-with-nothing-in-flight.md) | A finished ticket closes its request only with nothing in flight | Accepted | fix after M11 |
 | [0020](0020-people-sign-in-with-microsoft-keys-are-for-software.md) | People sign in with Microsoft; keys are for software | Accepted | M13 |
 | [0021](0021-in-a-container-the-host-keeps-the-dashboard-local.md) | In a container, the host keeps the dashboard local | Accepted | after M13 |
+| [0022](0022-every-key-expires-and-expiry-cannot-lock-everyone-out.md) | Every key expires, and expiry cannot lock everyone out | Accepted | M14 |

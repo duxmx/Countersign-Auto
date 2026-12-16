@@ -13,6 +13,7 @@ import logging
 import re
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import NoReturn
 
 from countersign.auth.keys import generate_key, hash_key, parse_prefix
@@ -32,12 +33,35 @@ log = logging.getLogger(__name__)
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
+# How long a key lasts unless its issuer says otherwise, and the longest it
+# may be made to last (ADR-0022).
+DEFAULT_KEY_LIFETIME_DAYS = 90
+MAX_KEY_LIFETIME_DAYS = 365
+
+
+def stamp(at: datetime | None = None) -> str:
+    """``at`` in the stored form, or the current time. Time is a parameter
+    wherever it decides something, so tests move the clock, not sleep."""
+    return utc_now() if at is None else at.astimezone(UTC).isoformat(timespec="microseconds")
+
+
 class BootstrapRefused(DataError):
     """Bootstrap was attempted while principals already exist."""
 
 
 class PrincipalNameRefused(DataError):
     """The name breaks the name rule, or another principal has it."""
+
+
+class RecoveryRefused(DataError):
+    """Recovery was attempted while an administrator can still act, or for
+    a principal that is not an active administrator (ADR-0022)."""
+
+
+# The audit actor for a recovery. Nobody authorized it, so no principal's
+# name goes on it; the "!" is outside what a name may contain (``NAME``),
+# so no principal can be created to pass for it.
+RECOVERY_ACTOR = "local-recovery!"
 
 
 class LockoutRefused(DataError):
@@ -64,12 +88,16 @@ class AuthenticationError(Exception):
         super().__init__("invalid API key")
 
 
-def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
+def authenticate(
+    conn: sqlite3.Connection, raw_key: object, *, now: datetime | None = None
+) -> Principal:
     """The active principal holding ``raw_key``, or AuthenticationError."""
-    return authenticate_key(conn, raw_key)[0]
+    return authenticate_key(conn, raw_key, now=now)[0]
 
 
-def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Principal, int]:
+def authenticate_key(
+    conn: sqlite3.Connection, raw_key: object, *, now: datetime | None = None
+) -> tuple[Principal, int]:
     """The active principal holding ``raw_key`` and the key's ID, or
     AuthenticationError. The dashboard binds a session to the key (ADR-0015).
 
@@ -81,7 +109,7 @@ def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Princip
     if prefix is None:
         _refuse("malformed", None)
     row = conn.execute(
-        "SELECT k.id AS key_id, k.key_hash, k.revoked_at, p.*"
+        "SELECT k.id AS key_id, k.key_hash, k.revoked_at, k.expires_at AS key_expires_at, p.*"
         " FROM api_keys AS k JOIN principals AS p ON p.id = k.principal_id"
         " WHERE k.prefix = ?",
         (prefix,),
@@ -92,9 +120,12 @@ def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Princip
         _refuse("wrong_secret", prefix)
     if row["revoked_at"] is not None:
         _refuse("revoked", prefix)
+    if row["key_expires_at"] <= stamp(now):
+        _refuse("expired", prefix)
     if not row["active"]:
         _refuse("inactive_principal", prefix)
-    values = {k: row[k] for k in row.keys() if k not in ("key_id", "key_hash", "revoked_at")}
+    own = ("key_id", "key_hash", "revoked_at", "key_expires_at")
+    values = {k: row[k] for k in row.keys() if k not in own}
     return Principal.from_row(values), row["key_id"]
 
 
@@ -152,11 +183,14 @@ def list_principals_with_keys(conn: sqlite3.Connection) -> list[PrincipalKeys]:
     ]
 
 
-def live_key_count(conn: sqlite3.Connection, principal_id: int) -> int:
-    """How many of the principal's keys are not revoked."""
+def working_key_count(
+    conn: sqlite3.Connection, principal_id: int, *, now: datetime | None = None
+) -> int:
+    """How many of the principal's keys work: not revoked and not expired."""
     return conn.execute(
-        "SELECT count(*) FROM api_keys WHERE principal_id = ? AND revoked_at IS NULL",
-        (principal_id,),
+        "SELECT count(*) FROM api_keys"
+        " WHERE principal_id = ? AND revoked_at IS NULL AND expires_at > ?",
+        (principal_id, stamp(now)),
     ).fetchone()[0]
 
 
@@ -189,18 +223,38 @@ def create_principal(conn: sqlite3.Connection, *, name: str, role: Role, actor: 
     return principal
 
 
-def issue_key(conn: sqlite3.Connection, principal_id: int, *, actor: str) -> IssuedKey:
-    """Issue a new key. The returned ``raw_key`` is the only copy that will exist."""
+def issue_key(
+    conn: sqlite3.Connection,
+    principal_id: int,
+    *,
+    actor: str,
+    lifetime_days: int = DEFAULT_KEY_LIFETIME_DAYS,
+    now: datetime | None = None,
+) -> IssuedKey:
+    """Issue a new key. The returned ``raw_key`` is the only copy that will exist.
+
+    The key expires ``lifetime_days`` from now, and that never changes
+    (ADR-0022): a copy nobody remembers stops working by itself.
+    """
+    if (
+        isinstance(lifetime_days, bool)
+        or not isinstance(lifetime_days, int)
+        or not 1 <= lifetime_days <= MAX_KEY_LIFETIME_DAYS
+    ):
+        raise DataError(f"a key lasts 1 to {MAX_KEY_LIFETIME_DAYS} days, not {lifetime_days!r}")
     raw_key, prefix = generate_key()
-    now = utc_now()
+    issued = datetime.now(UTC) if now is None else now.astimezone(UTC)
+    created = stamp(issued)
+    expires = stamp(issued + timedelta(days=lifetime_days))
     with transaction(conn):
         principal = get_principal(conn, principal_id)
         if not principal.active:
             raise DataError(f"principal {principal.name} is deactivated")
         row = conn.execute(
-            "INSERT INTO api_keys (principal_id, prefix, key_hash, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?) RETURNING *",
-            (principal_id, prefix, hash_key(raw_key), now, now),
+            "INSERT INTO api_keys"
+            " (principal_id, prefix, key_hash, created_at, updated_at, expires_at)"
+            " VALUES (?, ?, ?, ?, ?, ?) RETURNING *",
+            (principal_id, prefix, hash_key(raw_key), created, created, expires),
         ).fetchone()
         key = ApiKey.from_row(row)
         append_audit(
@@ -209,7 +263,7 @@ def issue_key(conn: sqlite3.Connection, principal_id: int, *, actor: str) -> Iss
             action="api_key.issued",
             entity_type="api_key",
             entity_id=key.id,
-            detail={"prefix": prefix, "principal": principal.name},
+            detail={"prefix": prefix, "principal": principal.name, "expires_at": expires},
         )
     return IssuedKey(principal=principal, key=key, raw_key=raw_key)
 
@@ -277,7 +331,9 @@ def deactivate_principal(
     return principal
 
 
-def bootstrap_admin(conn: sqlite3.Connection, *, name: str) -> IssuedKey:
+def bootstrap_admin(
+    conn: sqlite3.Connection, *, name: str, now: datetime | None = None
+) -> IssuedKey:
     """Create the first administrator and its key, on an empty system only.
 
     Nobody exists yet to authorize the first administrator, so this is the one
@@ -288,4 +344,49 @@ def bootstrap_admin(conn: sqlite3.Connection, *, name: str) -> IssuedKey:
         if conn.execute("SELECT 1 FROM principals LIMIT 1").fetchone() is not None:
             raise BootstrapRefused("principals already exist; ask an administrator")
         admin = create_principal(conn, name=name, role=Role.ADMIN, actor=name)
-        return issue_key(conn, admin.id, actor=name)
+        return issue_key(conn, admin.id, actor=name, now=now)
+
+
+def recover_admin_key(
+    conn: sqlite3.Connection,
+    *,
+    name: str,
+    lifetime_days: int = DEFAULT_KEY_LIFETIME_DAYS,
+    now: datetime | None = None,
+) -> IssuedKey:
+    """Issue a key to an active administrator when no administrator can act.
+
+    Every key expires (ADR-0022), and no rule about who may do what can
+    refuse the passing of time. Once the last administrator key has expired
+    nobody can issue another, so this is the second unguarded way in, after
+    bootstrap, and it is as narrow: it works only while no active
+    administrator holds a working key, and only restores an administrator
+    that already exists. The check and the issue share one transaction.
+    """
+    with transaction(conn):
+        able = conn.execute(
+            "SELECT p.name FROM principals AS p JOIN api_keys AS k ON k.principal_id = p.id"
+            " WHERE p.role = ? AND p.active = 1 AND k.revoked_at IS NULL AND k.expires_at > ?"
+            " ORDER BY p.id LIMIT 1",
+            (Role.ADMIN, stamp(now)),
+        ).fetchone()
+        if able is not None:
+            raise RecoveryRefused(
+                f"administrator {able['name']} still has a working key; ask them for one"
+            )
+        row = conn.execute("SELECT * FROM principals WHERE name = ?", (name,)).fetchone()
+        target = None if row is None else Principal.from_row(row)
+        if target is None or target.role != Role.ADMIN or not target.active:
+            raise RecoveryRefused("recovery issues a key only to an active administrator")
+        issued = issue_key(
+            conn, target.id, actor=RECOVERY_ACTOR, lifetime_days=lifetime_days, now=now
+        )
+        append_audit(
+            conn,
+            actor=RECOVERY_ACTOR,
+            action="api_key.recovered",
+            entity_type="api_key",
+            entity_id=issued.key.id,
+            detail={"prefix": issued.key.prefix, "principal": target.name},
+        )
+    return issued

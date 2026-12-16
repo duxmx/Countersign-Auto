@@ -1,6 +1,6 @@
 # ADR-0017: No principal can take away its own access
 
-- **Status:** Accepted
+- **Status:** Superseded in part by ADR-0022 (access can also lapse with time; recovery restores it)
 - **Date:** 2026-12-14
 - **Traces to:** JD-R5, JD-P4
 
@@ -59,6 +59,11 @@ revoke the leaked one.
   `test_deactivate_refuses_yourself_unknown_names_and_repeats`,
   `test_revoke_refuses_unknown_repeated_and_own_last`,
   `test_rotating_your_own_key_end_to_end`.
+- M14: the rule counts working keys, neither revoked nor expired
+  (ADR-0022): `test_an_expired_key_is_not_a_second_way_in`,
+  `test_a_principal_can_revoke_its_own_expired_key` and
+  `test_a_key_about_to_expire_still_counts_until_it_does`
+  (`tests/test_key_expiry.py`).
 
 ## Known gaps
 

@@ -44,7 +44,13 @@ Each ADR in `docs/adr/` names the tests that enforce it.
 - **No rate limiting.** Keys and enrolment codes are too long to guess,
   and an enrolment code allows five tries per sign-in, but nothing slows
   a caller down.
-- **Keys do not expire** until an administrator revokes them.
+- **Nothing warns before a key expires.** Every key has a fixed lifetime
+  of at most a year (ADR-0022) and the list of keys marks one that is
+  close, but nobody is told unless they look.
+- **Recovery is as protected as the database file.** When every
+  administrator key has expired, a local command restores one
+  administrator and records it in the audit log. It needs no secret, only
+  the ability to run against the file.
 - **A person disabled in Microsoft keeps a session** for up to eight
   hours unless an administrator unlinks them.
 - **A model can still be misled by an email** into reading its facts
