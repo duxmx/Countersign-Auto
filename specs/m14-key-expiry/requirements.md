@@ -92,5 +92,5 @@ before it opens it.
   after bootstrap. It is audited like every other write.
 - **ADR-0006:** nothing here needs a credential to run or to test. Tests
   pass the time in; none waits.
-- **ADR-0007:** a key whose expiry is somehow missing is treated as
-  expired, not as everlasting.
+- **ADR-0007:** no key can be without an expiry: the schema refuses one,
+  so there is no unknown lifetime to read as everlasting.

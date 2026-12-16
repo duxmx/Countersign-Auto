@@ -146,10 +146,21 @@ class ApiKey:
     version: int
     created_at: str
     updated_at: str
+    # Fixed when the key is issued (ADR-0022); the schema refuses a change.
+    expires_at: str
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> ApiKey:
         return cls(**dict(row))
+
+    def expired(self, at: str) -> bool:
+        """Whether the key's lifetime is over at ``at``, a stored UTC timestamp."""
+        return self.expires_at <= at
+
+    def working(self, at: str) -> bool:
+        """Not revoked and not expired: the one definition the listing, the
+        lockout rule and recovery share."""
+        return self.revoked_at is None and not self.expired(at)
 
 
 @dataclass(frozen=True)

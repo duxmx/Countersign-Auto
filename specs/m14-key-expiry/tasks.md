@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M14-T01** Migration 0009 and issuing with an expiry (M14-REQ-01,
+- [x] **M14-T01** Migration 0009 and issuing with an expiry (M14-REQ-01,
       M14-REQ-03c)
 - [ ] **M14-T02** Authentication and key sessions refuse an expired key
       (M14-REQ-02)

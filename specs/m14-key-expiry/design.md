@@ -8,17 +8,21 @@
 ### Schema: migration 0009
 
 ```sql
-ALTER TABLE api_keys ADD COLUMN expires_at TEXT;
-UPDATE api_keys SET expires_at = <now + 90 days, in the stored format>;
-CREATE TRIGGER api_keys_need_an_expiry BEFORE INSERT ON api_keys
-    WHEN NEW.expires_at IS NULL ... RAISE(ABORT)
+PRAGMA defer_foreign_keys = ON;
+CREATE TABLE api_keys_moving AS SELECT ..., <now + 90 days, in the stored format> FROM api_keys;
+DROP TABLE api_keys;
+CREATE TABLE api_keys (... , expires_at TEXT NOT NULL);
+INSERT INTO api_keys SELECT ... FROM api_keys_moving;
+DROP TABLE api_keys_moving;
 CREATE TRIGGER api_keys_expiry_is_fixed BEFORE UPDATE OF expires_at ON api_keys ... RAISE(ABORT)
 ```
 
-SQLite cannot add a `NOT NULL` column without a constant default, and
-rebuilding a table other tables reference is riskier than it is worth, so
-the column is nullable and a trigger does the refusing, as triggers
-already do for the audit log and for a principal's name and role.
+SQLite cannot add a `NOT NULL` column without a constant default, so the
+table is rebuilt inside the migration's transaction. The schema itself
+then refuses a key with no expiry. Sessions reference `api_keys`; their
+checks are deferred to the commit, and each key going back in under its
+old id satisfies the references that pointed at it. The migration test
+checks that with a session pointing at a key.
 
 Timestamps are stored as UTC ISO-8601 text with microseconds, which sorts
 as text, so "expired" is a string comparison like the session check.

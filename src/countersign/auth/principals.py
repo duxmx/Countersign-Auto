@@ -13,6 +13,7 @@ import logging
 import re
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import NoReturn
 
 from countersign.auth.keys import generate_key, hash_key, parse_prefix
@@ -30,6 +31,18 @@ log = logging.getLogger(__name__)
 # able to carry spaces, quotes or look-alike punctuation that would let it
 # pass for another principal.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+# How long a key lasts unless its issuer says otherwise, and the longest it
+# may be made to last (ADR-0022).
+DEFAULT_KEY_LIFETIME_DAYS = 90
+MAX_KEY_LIFETIME_DAYS = 365
+
+
+def _stamp(at: datetime | None) -> str:
+    """``at`` in the stored form, or the current time. Time is a parameter
+    wherever it decides something, so tests move the clock, not sleep."""
+    return utc_now() if at is None else at.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 class BootstrapRefused(DataError):
@@ -189,18 +202,38 @@ def create_principal(conn: sqlite3.Connection, *, name: str, role: Role, actor: 
     return principal
 
 
-def issue_key(conn: sqlite3.Connection, principal_id: int, *, actor: str) -> IssuedKey:
-    """Issue a new key. The returned ``raw_key`` is the only copy that will exist."""
+def issue_key(
+    conn: sqlite3.Connection,
+    principal_id: int,
+    *,
+    actor: str,
+    lifetime_days: int = DEFAULT_KEY_LIFETIME_DAYS,
+    now: datetime | None = None,
+) -> IssuedKey:
+    """Issue a new key. The returned ``raw_key`` is the only copy that will exist.
+
+    The key expires ``lifetime_days`` from now, and that never changes
+    (ADR-0022): a copy nobody remembers stops working by itself.
+    """
+    if (
+        isinstance(lifetime_days, bool)
+        or not isinstance(lifetime_days, int)
+        or not 1 <= lifetime_days <= MAX_KEY_LIFETIME_DAYS
+    ):
+        raise DataError(f"a key lasts 1 to {MAX_KEY_LIFETIME_DAYS} days, not {lifetime_days!r}")
     raw_key, prefix = generate_key()
-    now = utc_now()
+    issued = datetime.now(UTC) if now is None else now.astimezone(UTC)
+    stamp = _stamp(issued)
+    expires = _stamp(issued + timedelta(days=lifetime_days))
     with transaction(conn):
         principal = get_principal(conn, principal_id)
         if not principal.active:
             raise DataError(f"principal {principal.name} is deactivated")
         row = conn.execute(
-            "INSERT INTO api_keys (principal_id, prefix, key_hash, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?) RETURNING *",
-            (principal_id, prefix, hash_key(raw_key), now, now),
+            "INSERT INTO api_keys"
+            " (principal_id, prefix, key_hash, created_at, updated_at, expires_at)"
+            " VALUES (?, ?, ?, ?, ?, ?) RETURNING *",
+            (principal_id, prefix, hash_key(raw_key), stamp, stamp, expires),
         ).fetchone()
         key = ApiKey.from_row(row)
         append_audit(
@@ -209,7 +242,7 @@ def issue_key(conn: sqlite3.Connection, principal_id: int, *, actor: str) -> Iss
             action="api_key.issued",
             entity_type="api_key",
             entity_id=key.id,
-            detail={"prefix": prefix, "principal": principal.name},
+            detail={"prefix": prefix, "principal": principal.name, "expires_at": expires},
         )
     return IssuedKey(principal=principal, key=key, raw_key=raw_key)
 
