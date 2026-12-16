@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M13-T01** Data layer: migration 0008 (links, enrolment codes,
+- [x] **M13-T01** Data layer: migration 0008 (links, enrolment codes,
       sign-in attempts, `web_sessions` rebuilt for either kind of
       session) and `auth/identities.py` (M13-REQ-04a, M13-REQ-04d,
       M13-REQ-05a, M13-REQ-06a)
