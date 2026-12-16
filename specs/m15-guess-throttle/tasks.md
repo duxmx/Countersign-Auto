@@ -3,7 +3,7 @@
 One or more commits per task, each pushed. Tick a task in the commit that
 completes it.
 
-- [ ] **M15-T01** The counter and the guarded check (M15-REQ-01,
+- [x] **M15-T01** The counter and the guarded check (M15-REQ-01,
       M15-REQ-03, M15-REQ-02e)
 - [ ] **M15-T02** The REST API answers 429, with the contract
       (M15-REQ-02)
