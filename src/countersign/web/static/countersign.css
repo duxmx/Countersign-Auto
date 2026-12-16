@@ -445,8 +445,17 @@ label {
   margin-bottom: -6px;
 }
 
-.door-form button {
+.door-form button,
+.door-form a.primary {
   justify-self: start;
+}
+
+/* Sign in with Microsoft is a link, not a form: see web/app.py. */
+.door-form a.primary {
+  font: 600 15px var(--sans);
+  border-radius: 5px;
+  padding: 9px 18px;
+  text-decoration: none;
 }
 
 .door-note {

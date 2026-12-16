@@ -115,6 +115,19 @@ def _closable(db):
     return action.request_id
 
 
+def _linked(db, p):
+    from countersign.auth.identities import link_identity
+
+    return link_identity(
+        db,
+        p["auditor"].principal.id,
+        tenant_id="11111111-2222-3333-4444-555555555555",
+        object_id="aaaaaaaa-0000-0000-0000-000000000001",
+        username="auditor@example.test",
+        actor="admin-1",
+    )
+
+
 # Per operation: arguments after (conn, principal) that make the call succeed
 # when the role is allowed. Built fresh for each test.
 SETUPS = {
@@ -172,6 +185,9 @@ SETUPS = {
     ),
     "find_principal": lambda db, p: (("auditor-1",), {}),
     "find_api_key": lambda db, p: ((p["auditor"].key.prefix,), {}),
+    "issue_enrolment_code": lambda db, p: ((p["auditor"].principal.id,), {}),
+    "view_links": lambda db, p: ((), {}),
+    "unlink_identity": lambda db, p: ((_linked(db, p).id,), {"expected_version": 1}),
 }
 
 

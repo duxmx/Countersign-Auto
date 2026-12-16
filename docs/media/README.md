@@ -22,6 +22,18 @@ runs can only reach the in-memory mocks, and it deletes the database and
 its keys afterwards. The capture is not part of the checks; CI tests only
 its helpers (`tests/test_capture_screenshots.py`).
 
+The walkthrough signs in with a key, in demo mode, so it needs no
+Microsoft. The two sign-in stills come from a separate script, which runs
+the dashboard against the fake Microsoft from the tests and answers the
+browser's trip to Microsoft itself, so nothing reaches Microsoft and the
+account shown, `alice@example.test`, is made up:
+
+```bash
+.venv/Scripts/python scripts/sso_browser_check.py --shots DIR
+```
+
+Copy `sign-in-microsoft.png` and `enrol.png` from `DIR`.
+
 Stills are taken at 1280 by 960 at twice the pixel density and reduced to
 256 colours. The walkthrough is recorded at 1280 by 800. The GIF runs at 6
 frames a second, 800 pixels wide, so it stays near 2 MB.
@@ -47,3 +59,5 @@ described in `src/countersign/web/security.py`.
 | `request.png` | one request after both its proposals were carried out |
 | `audit.png` | the audit trail |
 | `walkthrough.gif`, `walkthrough.mp4` | sign in, approve two proposals, see them carried out |
+| `sign-in-microsoft.png` | the sign-in page when people sign in with Microsoft |
+| `enrol.png` | a first sign-in, asking for an enrolment code |

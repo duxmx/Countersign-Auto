@@ -11,6 +11,11 @@ event loop.
 Pages call the guarded functions in ``countersign.operations``, never the
 data layer. Hiding a control from a role is a courtesy; the permission
 table is what refuses a forged form (M8-REQ-03d).
+
+Signing in takes one of two forms (ADR-0020). With single sign-on
+configured, people sign in with Microsoft and only with Microsoft; a key
+pasted into the old form is refused, whoever it belongs to. Without it,
+people sign in with a key, and the page says this is the demo mode.
 """
 
 from __future__ import annotations
@@ -22,7 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import jinja2
 from starlette.applications import Starlette
@@ -39,7 +44,14 @@ from starlette.types import ASGIApp
 from countersign import operations as ops
 from countersign.api import PREFIX as API_PREFIX
 from countersign.api import create_api
-from countersign.auth import sessions
+from countersign.auth import identities, sessions
+from countersign.auth.oidc import (
+    Provider,
+    SignInFailed,
+    TokenRefused,
+    build_provider,
+    oidc_config,
+)
 from countersign.auth.permissions import Permission, PermissionDenied, can
 from countersign.auth.principals import AuthenticationError
 from countersign.auth.sessions import WebSession
@@ -53,6 +65,14 @@ from countersign.web import views
 from countersign.web.security import SecurityHeaders, csrf_matches, same_origin
 
 COOKIE = "cs_session"
+# Names one trip to Microsoft and back. SameSite=Lax, unlike the session
+# cookie, because Microsoft sends the browser back with a top-level GET from
+# its own site, which a Strict cookie would not accompany. It grants
+# nothing: the attempt it names works once and ends after ten minutes.
+ATTEMPT_COOKIE = "cs_sign_in"
+ATTEMPT_PATH = "/sign-in"
+CALLBACK_PATH = "/sign-in/callback"
+DEFAULT_ORIGIN = "http://localhost:8000"
 HERE = Path(__file__).resolve().parent
 TEMPLATES = HERE / "templates"
 STATIC = HERE / "static"
@@ -107,6 +127,21 @@ REQUEST_CHANGED_FIRST = (
     "Someone changed this request after you opened it, so it was not closed. "
     "It is shown below as it stands now."
 )
+# What a person reads when a Microsoft sign-in does not end in a session.
+# The log says which check failed; the page never does (M13-REQ-03d).
+SIGN_IN_PROBLEMS = {
+    "expired": "That sign-in expired or was already used. Start again.",
+    "cancelled": "Microsoft did not sign you in. Start again when you are ready.",
+    "unavailable": "Microsoft could not complete the sign-in. Try again in a moment.",
+    "unverified": "Your sign-in could not be verified, so it was not accepted. Start again.",
+    "no access": "Your Microsoft account is not allowed in. Ask an administrator.",
+    "too many": "That code did not work five times. Sign in again to try once more.",
+    "keys": (
+        "People sign in with Microsoft here. API keys are for software, such as the agent,"
+        " and cannot open the dashboard."
+    ),
+}
+WRONG_CODE = "That code did not work. Check it with whoever gave it to you, and try again."
 OWN_PROPOSAL = (
     "You proposed this action, so you cannot decide it. Someone else has to countersign it."
 )
@@ -183,11 +218,24 @@ def create_app(
     settings: Settings | None = None,
     *,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    provider: Provider | None = None,
+    origin: str = DEFAULT_ORIGIN,
 ) -> ASGIApp:
-    """The dashboard as an ASGI app, reading the database in ``settings``."""
+    """The dashboard as an ASGI app, reading the database in ``settings``.
+
+    With single sign-on configured, ``origin`` is where people open the
+    dashboard: Microsoft sends them back to its callback, so it must match
+    the app registration's redirect URI exactly. ``provider`` is for tests.
+    Raises ``ConfigurationError`` if single sign-on is only partly set up.
+    """
     settings = settings or get_settings()
     db_path = settings.db_path
     templates = Jinja2Templates(env=_environment())
+    sso = oidc_config(settings)
+    if sso is not None and provider is None:
+        provider = build_provider(sso)
+    microsoft = provider if sso is not None else None
+    redirect_uri = f"{origin}{CALLBACK_PATH}"
 
     def render(
         request: Request,
@@ -277,18 +325,49 @@ def create_app(
 
     # Signing in and out ------------------------------------------------------
 
+    def door(request: Request, *, status: int = 200, problem: str | None = None) -> Response:
+        """The sign-in page, in whichever form this dashboard signs people in."""
+        if microsoft is not None:
+            return render(
+                request,
+                "sign_in_microsoft.html",
+                status=status,
+                problem=SIGN_IN_PROBLEMS.get(problem or ""),
+            )
+        return render(request, "sign_in.html", status=status, refused=problem == "refused")
+
+    def signed_in_as(response: Response, token: str, *, after_microsoft: bool = False) -> Response:
+        response.set_cookie(
+            COOKIE,
+            token,
+            max_age=int(sessions.SESSION_TTL.total_seconds()),
+            path="/",
+            httponly=True,
+            samesite="strict",
+            # Served over plain HTTP on 127.0.0.1; HTTPS is out of scope
+            # and this is a recorded gap (ADR-0015).
+            secure=False,
+        )
+        if after_microsoft:
+            response.delete_cookie(ATTEMPT_COOKIE, path=ATTEMPT_PATH, httponly=True, samesite="lax")
+        return response
+
     async def sign_in_page(request: Request) -> Response:
         if request.method == "GET":
 
             def show(conn: sqlite3.Connection) -> Response:
                 if sessions.current_session(conn, request.cookies.get(COOKIE)) is not None:
                     return RedirectResponse("/", status_code=303)
-                return render(request, "sign_in.html", refused=False)
+                return door(request)
 
             return await with_db(show)
 
         if not same_origin(request):
             return error(request, 403, message=STALE_FORM)
+        if microsoft is not None:
+            # Refused before the key is even looked at: with single sign-on
+            # on, no key opens the dashboard, whoever holds it (M13-REQ-02e).
+            return door(request, status=403, problem="keys")
         key = (await request.form()).get("key")
 
         def start(conn: sqlite3.Connection) -> Response:
@@ -296,22 +375,145 @@ def create_app(
                 token, _ = sessions.sign_in(conn, key)
             except AuthenticationError:
                 # One message for every cause (M8-REQ-01c, ADR-0010).
-                return render(request, "sign_in.html", status=401, refused=True)
-            response = RedirectResponse("/", status_code=303)
+                return door(request, status=401, problem="refused")
+            return signed_in_as(RedirectResponse("/", status_code=303), token)
+
+        return await with_db(start)
+
+    # Signing in with Microsoft (M13, ADR-0020) -----------------------------------
+
+    def refused(request: Request, problem: str, status: int, **why: Any) -> Response:
+        log.info("sign-in refused", extra={"problem": problem, **why})
+        response = door(request, status=status, problem=problem)
+        response.delete_cookie(ATTEMPT_COOKIE, path=ATTEMPT_PATH, httponly=True, samesite="lax")
+        return response
+
+    async def microsoft_start(request: Request) -> Response:
+        """Send the browser to Microsoft. A link, not a form: the content
+        security policy's ``form-action 'self'`` would stop a form whose
+        answer redirects to another site."""
+        if microsoft is None:
+            return error(request, 404)
+        here = urlsplit(origin)
+        if request.url.netloc != here.netloc:
+            # The attempt cookie must be set on the host Microsoft sends the
+            # browser back to, or the callback cannot find the attempt.
+            return RedirectResponse(f"{origin}/sign-in/microsoft", status_code=303)
+
+        def start(conn: sqlite3.Connection) -> Response:
+            token, attempt = identities.start_attempt(conn)
+            try:
+                url = microsoft.authorize_url(attempt, redirect_uri)
+            except SignInFailed as exc:
+                identities.end_attempt(conn, attempt)
+                return refused(request, "unavailable", 502, detail=str(exc))
+            response = RedirectResponse(url, status_code=303)
             response.set_cookie(
-                COOKIE,
+                ATTEMPT_COOKIE,
                 token,
-                max_age=int(sessions.SESSION_TTL.total_seconds()),
-                path="/",
+                max_age=int(identities.ATTEMPT_TTL.total_seconds()),
+                path=ATTEMPT_PATH,
                 httponly=True,
-                samesite="strict",
-                # Served over plain HTTP on 127.0.0.1; HTTPS is out of scope
-                # and this is a recorded gap (ADR-0015).
+                samesite="lax",
                 secure=False,
             )
             return response
 
         return await with_db(start)
+
+    async def microsoft_callback(request: Request) -> Response:
+        """Microsoft sent the browser back. Check the state against this
+        browser's attempt, redeem the code, check the token, then either
+        start a session or ask for an enrolment code."""
+        if microsoft is None:
+            return error(request, 404)
+        query = request.query_params
+
+        def finish(conn: sqlite3.Connection) -> Response:
+            attempt = identities.current_attempt(conn, request.cookies.get(ATTEMPT_COOKIE))
+            if attempt is None:
+                return refused(request, "expired", 400, why="no open attempt")
+            returned = identities.mark_returned(conn, attempt, query.get("state"))
+            if returned is None:
+                return refused(request, "expired", 400, why="state")
+            if "error" in query:
+                identities.end_attempt(conn, returned)
+                # Microsoft's code only; its description travels in the URL
+                # and is not repeated anywhere.
+                return refused(request, "cancelled", 401, error=query["error"][:64])
+            code = query.get("code")
+            if not code:
+                identities.end_attempt(conn, returned)
+                return refused(request, "expired", 400, why="no code")
+            try:
+                account = microsoft.redeem(code, returned, redirect_uri)
+            except SignInFailed as exc:
+                identities.end_attempt(conn, returned)
+                return refused(request, "unavailable", 502, detail=str(exc))
+            except TokenRefused as exc:
+                identities.end_attempt(conn, returned)
+                return refused(request, "unverified", 401, check=exc.check)
+            link = identities.find_link(conn, account.tenant_id, account.object_id)
+            if link is None:
+                # Microsoft says who this is; nobody here has said they may
+                # come in. Hold the account while they type a code.
+                identities.hold_account(
+                    conn,
+                    returned,
+                    tenant_id=account.tenant_id,
+                    object_id=account.object_id,
+                    username=account.username,
+                )
+                return render(request, "enrol.html", username=account.username, problem=None)
+            try:
+                token, _ = sessions.sign_in_with_identity(conn, link)
+            except AuthenticationError:
+                identities.end_attempt(conn, returned)
+                return refused(request, "no access", 403, why="principal deactivated")
+            identities.end_attempt(conn, returned)
+            # A page, not a redirect: a redirect would still be part of the
+            # navigation Microsoft started, and browsers would leave the new
+            # Strict cookie off it. This page's link and refresh start a new
+            # navigation from the dashboard itself.
+            return signed_in_as(render(request, "signed_in.html"), token, after_microsoft=True)
+
+        return await with_db(finish)
+
+    async def enrol(request: Request) -> Response:
+        """The enrolment code, typed after a first Microsoft sign-in."""
+        if microsoft is None:
+            return error(request, 404)
+        if not same_origin(request):
+            return error(request, 403, message=STALE_FORM)
+        typed = (await request.form()).get("code")
+
+        def link(conn: sqlite3.Connection) -> Response:
+            attempt = identities.current_attempt(conn, request.cookies.get(ATTEMPT_COOKIE))
+            if attempt is None or not attempt.holds_account:
+                return refused(request, "expired", 400, why="no account held")
+            assert attempt.tenant_id and attempt.object_id and attempt.username
+            try:
+                linked = identities.redeem_enrolment_code(
+                    conn,
+                    typed,
+                    tenant_id=attempt.tenant_id,
+                    object_id=attempt.object_id,
+                    username=attempt.username,
+                )
+            except identities.EnrolmentRefused:
+                counted = identities.count_code_try(conn, attempt)
+                if counted.ended_at is not None:
+                    return refused(request, "too many", 401, why="five wrong codes")
+                return render(
+                    request, "enrol.html", status=401, username=attempt.username, problem=WRONG_CODE
+                )
+            token, _ = sessions.sign_in_with_identity(conn, linked)
+            identities.end_attempt(conn, attempt)
+            # The form was posted from this dashboard, so the redirect is a
+            # same-site navigation and carries the Strict cookie.
+            return signed_in_as(RedirectResponse("/", status_code=303), token, after_microsoft=True)
+
+        return await with_db(link)
 
     def sign_out_page(visit: Visit) -> Response:
         try:
@@ -626,6 +828,9 @@ def create_app(
     app = Starlette(
         routes=[
             Route("/sign-in", sign_in_page, methods=["GET", "POST"]),
+            Route("/sign-in/microsoft", microsoft_start, methods=["GET"]),
+            Route(CALLBACK_PATH, microsoft_callback, methods=["GET"]),
+            Route("/sign-in/enrol", enrol, methods=["POST"]),
             Route("/sign-out", signed_in(sign_out_page), methods=["POST"]),
             Route("/", signed_in(home), methods=["GET"]),
             Route("/queue", signed_in(queue_page), methods=["GET"]),

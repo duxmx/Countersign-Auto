@@ -1,6 +1,6 @@
 # ADR-0010: API keys are hashed and bound to principals
 
-- **Status:** Accepted
+- **Status:** Superseded in part by ADR-0020 (how people sign in to the dashboard)
 - **Date:** 2026-12-11
 - **Traces to:** JD-R5, JD-P4
 

@@ -1,6 +1,6 @@
 # ADR-0015: Dashboard sessions are server-side and bound to a key
 
-- **Status:** Accepted
+- **Status:** Superseded in part by ADR-0020 (a session is bound to a key or a link)
 - **Date:** 2026-12-12
 - **Traces to:** JD-R5, JD-P4
 

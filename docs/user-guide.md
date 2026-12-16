@@ -32,14 +32,34 @@ refuses it, not just the dashboard.
 
 ## Signing in
 
-Open the address you were given (by default `http://127.0.0.1:8000/`) and
-paste your API key. A session lasts 8 hours, or until you sign out. If your
-key is revoked or your account deactivated, your session stops working on
-your next click.
+How you sign in depends on how Countersign is set up. The sign-in page
+shows one or the other.
 
-Your key is shown once, when it is issued, and cannot be shown again. If
-you lose it, or think someone else has seen it, ask an administrator: they
-revoke it and issue you a new one.
+**With your Microsoft work account.** Open the address you were given (by
+default `http://localhost:8000/`) and choose **Sign in with Microsoft**.
+Microsoft checks who you are, with your organisation's usual sign-in
+rules, such as a second factor. Countersign then decides what you can do.
+
+![The sign-in page with single sign-on on: one button, Sign in with Microsoft](media/sign-in-microsoft.png)
+
+The first time, Countersign does not know your account yet. It asks for an
+**enrolment code**, which an administrator gives you. Type it once, and
+your Microsoft account is linked to your role from then on. The code works
+once, for a day. If it does not work, ask for a new one; after five wrong
+tries, sign in again to try once more. If you were not expecting a code,
+close the page.
+
+![The first sign-in: Microsoft has signed in alice@example.test, and Countersign asks for an enrolment code](media/enrol.png)
+
+**With an API key (demo mode).** If the page asks for a key, single
+sign-on is not set up, and the page says so. Paste your key. It is shown
+once, when it is issued, and cannot be shown again. If you lose it, or
+think someone else has seen it, ask an administrator: they revoke it and
+issue you a new one.
+
+Either way, a session lasts 8 hours, or until you sign out. If an
+administrator unlinks your account, revokes your key or deactivates you,
+your session stops working on your next click.
 
 ## The queue
 

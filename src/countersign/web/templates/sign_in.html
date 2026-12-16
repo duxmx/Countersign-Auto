@@ -13,6 +13,7 @@
     <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" required autofocus>
     <button class="primary" type="submit">Sign in</button>
     <p class="door-note">The browser keeps a session token, never your key. The session ends after eight hours, or when you sign out.</p>
+    <p class="door-note">Demo mode: people sign in with a key because single sign-on is not set up. Set <code>COUNTERSIGN_OIDC_TENANT_ID</code>, <code>COUNTERSIGN_OIDC_CLIENT_ID</code> and <code>COUNTERSIGN_OIDC_CLIENT_SECRET</code> to sign people in with Microsoft instead.</p>
   </form>
 </main>
 {% endblock %}

@@ -103,7 +103,9 @@ def main(
     commands.add_parser("demo", help="run the agent once over the synthetic sample emails")
     contract = commands.add_parser("openapi", help="print the REST API's OpenAPI document")
     contract.add_argument("--out", metavar="PATH", help="write it here, as UTF-8, instead")
-    people = commands.add_parser("principals", help="list, add or deactivate principals")
+    people = commands.add_parser(
+        "principals", help="list, add, deactivate, enrol or unlink principals"
+    )
     people_commands = people.add_subparsers(dest="action", required=True)
     people_commands.add_parser("list", help="every principal and its keys, by prefix")
     add = people_commands.add_parser("add", help="add a principal and print its first key")
@@ -112,6 +114,12 @@ def main(
     people_commands.add_parser("deactivate", help="stop a principal and its keys").add_argument(
         "name"
     )
+    people_commands.add_parser(
+        "enrol", help="print a one-time code that links a person's Microsoft account"
+    ).add_argument("name")
+    people_commands.add_parser(
+        "unlink", help="remove a principal's Microsoft account and end its sessions"
+    ).add_argument("name")
     keys = commands.add_parser("keys", help="issue or revoke API keys")
     key_commands = keys.add_subparsers(dest="action", required=True)
     key_commands.add_parser("issue", help="issue another key and print it").add_argument("name")
@@ -265,9 +273,13 @@ def _admin(settings: Settings, args: argparse.Namespace) -> int:
 
 def _list_principals(conn: Any, me: Principal, args: argparse.Namespace) -> int:
     listing = ops.view_principals(conn, me)
+    links = ops.view_links(conn, me)
     width = max((len(entry.principal.name) for entry in listing), default=0)
     for entry in listing:
         print(_principal_line(entry, width))
+        link = links.get(entry.principal.id)
+        if link is not None:
+            print(f"  microsoft {link.username}  linked {_when(link.linked_at)}")
         for key in entry.keys:
             line = f"  key {key.prefix}  issued {_when(key.created_at)}"
             if key.revoked_at:
@@ -298,6 +310,30 @@ def _deactivate_principal(conn: Any, me: Principal, args: argparse.Namespace) ->
         return 1
     ops.deactivate_principal(conn, me, target.id, expected_version=target.version)
     print(f"Deactivated {target.name}. Its keys no longer work.")
+    return 0
+
+
+def _enrol(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    target = ops.find_principal(conn, me, args.name)
+    issued = ops.issue_enrolment_code(conn, me, target.id)
+    print(f"Enrolment code for {target.name}. It is shown once and works once,")
+    print(f"until {_when(issued.expires_at)}:")
+    print(issued.code)
+    print(
+        f"Give it to {target.name} yourself, or over a channel you trust. They sign in to"
+        " the dashboard with Microsoft and type it when asked."
+    )
+    return 0
+
+
+def _unlink(conn: Any, me: Principal, args: argparse.Namespace) -> int:
+    target = ops.find_principal(conn, me, args.name)
+    link = ops.view_links(conn, me).get(target.id)
+    if link is None:
+        print(f"error: {target.name} is not linked to a Microsoft account", file=sys.stderr)
+        return 1
+    ops.unlink_identity(conn, me, link.id, expected_version=link.version)
+    print(f"Unlinked {target.name} from {link.username}. Its dashboard sessions end now.")
     return 0
 
 
@@ -339,6 +375,8 @@ ADMIN_COMMANDS: dict[tuple[str, str], Callable[[Any, Principal, argparse.Namespa
     ("principals", "list"): _list_principals,
     ("principals", "add"): _add_principal,
     ("principals", "deactivate"): _deactivate_principal,
+    ("principals", "enrol"): _enrol,
+    ("principals", "unlink"): _unlink,
     ("keys", "issue"): _issue_key,
     ("keys", "revoke"): _revoke_key,
 }
@@ -360,8 +398,21 @@ def _web(settings: Settings, port: int, serve: Callable[[Any, str, int], None]) 
             file=sys.stderr,
         )
         return 2
-    print(f"Dashboard: http://{HOST}:{port}/ (Ctrl+C to stop)", flush=True)
-    serve(create_app(settings), HOST, port)
+    from countersign.auth.oidc import oidc_config
+
+    # Microsoft sends people back to localhost, the only plain-HTTP address
+    # it accepts, and the dashboard still binds 127.0.0.1 only.
+    origin = f"http://localhost:{port}"
+    try:
+        app = create_app(settings, origin=origin)
+        sso = oidc_config(settings) is not None
+    except ConfigurationError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    url = f"{origin}/" if sso else f"http://{HOST}:{port}/"
+    mode = "people sign in with Microsoft" if sso else "demo mode: people sign in with a key"
+    print(f"Dashboard: {url} ({mode}; Ctrl+C to stop)", flush=True)
+    serve(app, HOST, port)
     return 0
 
 

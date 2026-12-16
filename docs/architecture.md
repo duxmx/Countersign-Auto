@@ -41,15 +41,24 @@ flowchart LR
 | Entry point | Command | Used by | Key it runs under |
 |---|---|---|---|
 | Agent | `python -m countersign agent` | a scheduler | `COUNTERSIGN_AGENT_API_KEY`, agent role |
-| Dashboard | `python -m countersign web` | reviewers, auditors, admins | the key a person signs in with |
+| Dashboard | `python -m countersign web` | reviewers, auditors, admins | the principal a person's Microsoft account is linked to; in the demo mode, the key they sign in with |
 | REST API | served by `web` at `/api/v1` | other systems | a bearer key on every request |
 | MCP server | `python -m countersign mcp` | a language model's host | `COUNTERSIGN_ASSISTANT_API_KEY`, agent role |
-| Key management | `python -m countersign principals` and `keys` | an administrator | `COUNTERSIGN_ADMIN_API_KEY`, admin role |
+| Key management and enrolment | `python -m countersign principals` and `keys` | an administrator | `COUNTERSIGN_ADMIN_API_KEY`, admin role |
 
 The agent and the MCP server are the two that call other systems. Neither
 can approve anything: approval needs `action.decide`, which only the
 reviewer role holds, and the database refuses a decision by the principal
 who proposed the action.
+
+People and software sign in differently (ADR-0020). With single sign-on
+configured, a person signs in to the dashboard with Microsoft, and
+Microsoft only says who they are: their account reaches a principal
+through a link an administrator made with a one-time enrolment code, and
+the role is the principal's. No key opens the dashboard then. Software (the
+agent, the MCP server, other systems on the REST API) and the
+administrator's commands use keys. Without single sign-on, people sign in
+with a key, the demo mode.
 
 ## Layers
 
@@ -182,7 +191,8 @@ cannot break it.
 | No invented vendor names | 0008 | `extraction/grounding.py`, applied to every extractor's output on the way out |
 | What is approved is what is executed, at most once | 0012 | the lifecycle trigger, the fixed-content trigger, and a committed claim before any outside call |
 | No tool can countersign | 0013 | the MCP server has no deciding tool, and serves only an agent-role key |
-| Dashboard sessions are server-side | 0015 | `auth/sessions.py`: hashed tokens, re-checked with the key and principal on every request |
+| Dashboard sessions are server-side | 0015 | `auth/sessions.py`: hashed tokens, re-checked on every request with the key or link that started them and the principal |
+| Signing in grants nothing; one account, one principal | 0020 | `auth/oidc.py` checks the ID token in full and returns only the account; `auth/identities.py` and unique indexes in the database allow one live link per account and per principal, and none to an agent |
 | The API never countersigns | 0016 | `api/app.py` has no deciding route; a test pins the route set |
 | A request closes by hand only with nothing in flight | 0018 | `operations.close_request` checks inside the close's transaction; `db/actions.propose_action` refuses a closed request |
 | No principal takes away its own access | 0017 | `operations.revoke_key` and `operations.deactivate_principal` refuse it inside the write's transaction |
@@ -238,6 +248,7 @@ again blindly.
 | Part | State |
 |---|---|
 | Database, permissions, policy, agent, dashboard, REST API, MCP server | real, and covered by the test suite |
+| Microsoft sign-in for people | written from Microsoft's public documentation; tested against a fake Microsoft that signs real RS256 tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`); run once by hand against Microsoft itself with a personal account, through sign-in and enrolment (`docs/sso-live-run.md`); never run against a company's tenant |
 | Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; ServiceNow also run by hand against a developer instance, three times on its own and once through the MCP server (`docs/servicenow-live-run.md`, `docs/mcp-live-run.md`); Graph run once by hand against a personal Outlook.com mailbox as a signed-in person (`docs/graph-live-run.md`), its app-only sign-in and a shared mailbox never run live |
 | Rules extractor | covered by the test suite; measured on 42 held-out requests, where it misses much, and after a change on 20 more (`docs/evaluation.md`) |
 | Claude extractor | the API path tested with a stubbed client, never run against the live API; its prompt and model measured on the three held-out batches through the Claude Code CLI, one run per prompt and batch (`docs/evaluation.md`) |
