@@ -6,7 +6,6 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
-
 from starlette.testclient import TestClient
 
 from countersign import __main__ as cli
