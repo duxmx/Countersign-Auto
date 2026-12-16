@@ -128,7 +128,9 @@ print mode instead (`scripts/evaluate_claude_cli.py`):
 - **What it measures.** The prompt and the model. It does not measure the
   API call path: that request's server-side model fallback, and
   `messages.parse` enforcing the schema in place of Claude Code. The API
-  path is still tested only with a stubbed client.
+  path is still tested only with a stubbed client. A script that runs it
+  for real exists (`scripts/evaluate_claude_api.py`, billed per call); I
+  have not run it yet.
 - **Replay.** Every answer is saved in `evaluation/runs/`, one file per
   set and prompt, with the prompt it was given, and
   `tests/test_evaluation_claude.py` replays them. These figures are checked
