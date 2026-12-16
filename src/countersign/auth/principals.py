@@ -331,7 +331,9 @@ def deactivate_principal(
     return principal
 
 
-def bootstrap_admin(conn: sqlite3.Connection, *, name: str) -> IssuedKey:
+def bootstrap_admin(
+    conn: sqlite3.Connection, *, name: str, now: datetime | None = None
+) -> IssuedKey:
     """Create the first administrator and its key, on an empty system only.
 
     Nobody exists yet to authorize the first administrator, so this is the one
@@ -342,7 +344,7 @@ def bootstrap_admin(conn: sqlite3.Connection, *, name: str) -> IssuedKey:
         if conn.execute("SELECT 1 FROM principals LIMIT 1").fetchone() is not None:
             raise BootstrapRefused("principals already exist; ask an administrator")
         admin = create_principal(conn, name=name, role=Role.ADMIN, actor=name)
-        return issue_key(conn, admin.id, actor=name)
+        return issue_key(conn, admin.id, actor=name, now=now)
 
 
 def recover_admin_key(

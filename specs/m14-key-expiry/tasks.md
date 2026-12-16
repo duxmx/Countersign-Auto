@@ -9,7 +9,7 @@ completes it.
       (M14-REQ-02)
 - [x] **M14-T03** The lockout rule counts working keys (M14-REQ-04)
 - [x] **M14-T04** Recovery, with ADR-0022 (M14-REQ-05)
-- [ ] **M14-T05** The command line: `--days`, the printed expiry, the
+- [x] **M14-T05** The command line: `--days`, the printed expiry, the
       list, `keys recover` (M14-REQ-01a, M14-REQ-03, M14-REQ-05a)
 - [ ] **M14-T06** Docs: deployment, SECURITY, README, CONTRIBUTING,
       traceability, ADR evidence (M14-REQ-06)

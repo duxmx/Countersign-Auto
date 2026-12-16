@@ -522,8 +522,16 @@ def create_principal(
 
 
 @requires(Permission.PRINCIPAL_MANAGE)
-def issue_key(conn: sqlite3.Connection, principal: Principal, principal_id: int) -> IssuedKey:
-    return _principals.issue_key(conn, principal_id, actor=principal.name)
+def issue_key(
+    conn: sqlite3.Connection,
+    principal: Principal,
+    principal_id: int,
+    *,
+    lifetime_days: int = _principals.DEFAULT_KEY_LIFETIME_DAYS,
+) -> IssuedKey:
+    return _principals.issue_key(
+        conn, principal_id, actor=principal.name, lifetime_days=lifetime_days
+    )
 
 
 @requires(Permission.PRINCIPAL_MANAGE)

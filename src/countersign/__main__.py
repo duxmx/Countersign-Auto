@@ -44,18 +44,21 @@ import re
 import sys
 import time
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from countersign import operations as ops
 from countersign.agent.runner import Agent
 from countersign.auth import PermissionDenied, Role
 from countersign.auth.principals import (
+    DEFAULT_KEY_LIFETIME_DAYS,
+    MAX_KEY_LIFETIME_DAYS,
     AuthenticationError,
     BootstrapRefused,
     PrincipalKeys,
     authenticate,
     bootstrap_admin,
+    recover_admin_key,
 )
 from countersign.config import Settings, get_settings
 from countersign.connectors.mock import MockTicketSystem
@@ -63,7 +66,7 @@ from countersign.connectors.registry import ConfigurationError, Connectors, buil
 from countersign.db import connect
 from countersign.db.connection import transaction
 from countersign.db.errors import DataError, SchemaTooNewError
-from countersign.db.models import IssuedKey, Principal
+from countersign.db.models import ApiKey, IssuedKey, Principal
 from countersign.extraction.heuristic import HeuristicExtractor
 from countersign.extraction.pipeline import build_extractor
 from countersign.logs import configure_logging
@@ -73,6 +76,8 @@ HOST = "127.0.0.1"
 # Only with ``--container`` (ADR-0021).
 CONTAINER_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000
+# `principals list` marks a key this close to its expiry (M14-REQ-03b).
+EXPIRES_SOON = timedelta(days=14)
 
 # A key's prefix as ``principals list`` prints it. Checked before use so a
 # whole key pasted by mistake is refused without being echoed back.
@@ -111,6 +116,10 @@ def main(
     commands.add_parser("demo", help="run the agent once over the synthetic sample emails")
     contract = commands.add_parser("openapi", help="print the REST API's OpenAPI document")
     contract.add_argument("--out", metavar="PATH", help="write it here, as UTF-8, instead")
+    days_help = (
+        f"how long the key lasts, 1 to {MAX_KEY_LIFETIME_DAYS} days"
+        f" (default {DEFAULT_KEY_LIFETIME_DAYS})"
+    )
     people = commands.add_parser(
         "principals", help="list, add, deactivate, enrol or unlink principals"
     )
@@ -119,6 +128,7 @@ def main(
     add = people_commands.add_parser("add", help="add a principal and print its first key")
     add.add_argument("name")
     add.add_argument("--role", required=True, choices=[role.value for role in Role])
+    add.add_argument("--days", type=int, default=DEFAULT_KEY_LIFETIME_DAYS, help=days_help)
     people_commands.add_parser("deactivate", help="stop a principal and its keys").add_argument(
         "name"
     )
@@ -128,9 +138,16 @@ def main(
     people_commands.add_parser(
         "unlink", help="remove a principal's Microsoft account and end its sessions"
     ).add_argument("name")
-    keys = commands.add_parser("keys", help="issue or revoke API keys")
+    keys = commands.add_parser("keys", help="issue, revoke or recover API keys")
     key_commands = keys.add_subparsers(dest="action", required=True)
-    key_commands.add_parser("issue", help="issue another key and print it").add_argument("name")
+    issue = key_commands.add_parser("issue", help="issue another key and print it")
+    issue.add_argument("name")
+    issue.add_argument("--days", type=int, default=DEFAULT_KEY_LIFETIME_DAYS, help=days_help)
+    key_commands.add_parser(
+        "recover",
+        help="issue an administrator a key when every administrator key has expired;"
+        " needs no key, and is refused while any administrator key works",
+    ).add_argument("name")
     key_commands.add_parser("revoke", help="revoke the key with this prefix").add_argument("prefix")
     args = parser.parse_args(argv)
     settings = settings or get_settings()
@@ -148,6 +165,8 @@ def _dispatch(
     sleep: Callable[[float], None],
     serve: Callable[[Any, str, int], None] | None,
 ) -> int:
+    if (args.command, args.__dict__.get("action")) == ("keys", "recover"):
+        return _recover(settings, args.name)
     if args.command in ("principals", "keys"):
         return _admin(settings, args)
     if args.command == "init":
@@ -185,6 +204,10 @@ def _init(settings: Settings, admin_name: str, demo: bool) -> int:
                 principal = ops.create_principal(conn, admin.principal, name=name, role=role)
                 issued = ops.issue_key(conn, admin.principal, principal.id)
                 print(f"{name} ({role.value}): {issued.raw_key}")
+        print(
+            f"Each key expires {_when(admin.key.expires_at)}."
+            " Issue its replacement before then with `keys issue`."
+        )
         return 0
     finally:
         conn.close()
@@ -279,9 +302,46 @@ def _admin(settings: Settings, args: argparse.Namespace) -> int:
         conn.close()
 
 
+def _recover(settings: Settings, name: str) -> int:
+    """Issue an administrator a key when no administrator can act (ADR-0022).
+
+    The one principal or key command that reads no key: it exists for the
+    moment nobody has one that works, and the data layer refuses it at any
+    other moment.
+    """
+    configure_logging(settings.log_level, secrets=settings.secret_values())
+    conn = connect(settings.db_path)
+    try:
+        try:
+            issued = recover_admin_key(conn, name=name)
+        except DataError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(f"Recovered {issued.principal.name}. The audit log records this.")
+        _print_key(issued)
+        return 0
+    finally:
+        conn.close()
+
+
+def _key_line(key: ApiKey, at: datetime) -> str:
+    """One key in the listing: its prefix and dates, never the key."""
+    line = f"  key {key.prefix}  issued {_when(key.created_at)}"
+    if key.revoked_at:
+        return line + f"  revoked {_when(key.revoked_at)}"
+    expires = datetime.fromisoformat(key.expires_at)
+    if expires <= at:
+        return line + f"  EXPIRED {_when(key.expires_at)}"
+    line += f"  expires {_when(key.expires_at)}"
+    if expires - at <= EXPIRES_SOON:
+        line += "  (soon: issue its replacement)"
+    return line
+
+
 def _list_principals(conn: Any, me: Principal, args: argparse.Namespace) -> int:
     listing = ops.view_principals(conn, me)
     links = ops.view_links(conn, me)
+    at = datetime.now(UTC)
     width = max((len(entry.principal.name) for entry in listing), default=0)
     for entry in listing:
         print(_principal_line(entry, width))
@@ -289,10 +349,7 @@ def _list_principals(conn: Any, me: Principal, args: argparse.Namespace) -> int:
         if link is not None:
             print(f"  microsoft {link.username}  linked {_when(link.linked_at)}")
         for key in entry.keys:
-            line = f"  key {key.prefix}  issued {_when(key.created_at)}"
-            if key.revoked_at:
-                line += f"  revoked {_when(key.revoked_at)}"
-            print(line)
+            print(_key_line(key, at))
     return 0
 
 
@@ -306,7 +363,7 @@ def _add_principal(conn: Any, me: Principal, args: argparse.Namespace) -> int:
     # One transaction, so a principal is never left without its first key.
     with transaction(conn):
         principal = ops.create_principal(conn, me, name=args.name, role=Role(args.role))
-        issued = ops.issue_key(conn, me, principal.id)
+        issued = ops.issue_key(conn, me, principal.id, lifetime_days=args.days)
     _print_key(issued)
     return 0
 
@@ -347,7 +404,7 @@ def _unlink(conn: Any, me: Principal, args: argparse.Namespace) -> int:
 
 def _issue_key(conn: Any, me: Principal, args: argparse.Namespace) -> int:
     target = ops.find_principal(conn, me, args.name)
-    _print_key(ops.issue_key(conn, me, target.id))
+    _print_key(ops.issue_key(conn, me, target.id, lifetime_days=args.days))
     return 0
 
 
@@ -372,6 +429,7 @@ def _revoke_key(conn: Any, me: Principal, args: argparse.Namespace) -> int:
 def _print_key(issued: IssuedKey) -> None:
     print("Keys are shown once. Store them now.")
     print(f"{issued.principal.name} ({issued.principal.role}): {issued.raw_key}")
+    print(f"It expires {_when(issued.key.expires_at)}. Issue its replacement before then.")
 
 
 def _when(stamp: str) -> str:
