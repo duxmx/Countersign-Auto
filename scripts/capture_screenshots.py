@@ -18,14 +18,20 @@ What it does, on a scratch database deleted afterwards:
 1. ``init --with-demo-principals`` and ``demo``: the twelve synthetic
    sample emails, planned into 24 proposals. The keys printed by ``init``
    are read from its output and never printed.
-2. Serves the dashboard on a free local port and drives the browser:
-   stills of the queue, a decision screen, a request scored CRITICAL
-   because nothing was stated, and an auditor's read-only view; then a
-   recorded walkthrough in which the reviewer approves both proposals for
-   VR-0001; ``agent --once`` carries them out, off screen, through the
-   in-memory mocks; and the reviewer opens the request and the audit trail.
+2. Serves the dashboard on a free local port with single sign-on against
+   the fake Microsoft from the tests, and drives the browser: stills of
+   the sign-in page, the enrolment form, the queue, a decision screen,
+   a request scored CRITICAL because nothing was stated, and an auditor's
+   read-only view; then a recorded walkthrough in which the reviewer signs
+   in with Microsoft and approves both proposals for VR-0001;
+   ``agent --once`` carries them out, off screen, through the in-memory
+   mocks; and the reviewer opens the request and the audit trail.
 3. Writes the stills reduced to 256 colours, and the walkthrough as MP4 and
    as a GIF small enough for the README.
+
+Nothing reaches Microsoft. The browser's requests to
+``login.microsoftonline.com`` are intercepted by Playwright and answered by
+the fake, which signs real RS256 tokens for ``alice@example.test``.
 
 Every credential variable is cleared from the commands it runs, so the
 agent can only reach the mocks, whatever is set in the shell.
@@ -41,6 +47,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -50,8 +57,10 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+TESTS = REPO / "tests"
+for needed in (SRC, TESTS):
+    if str(needed) not in sys.path:
+        sys.path.insert(0, str(needed))
 
 from countersign.config import CREDENTIAL_ENV_VARS  # noqa: E402
 
@@ -112,6 +121,22 @@ def wait_for(url: str, timeout_s: float = 30.0) -> None:
     raise SystemExit(f"the dashboard did not answer at {url}")
 
 
+def _microsoft_handler(microsoft: Any, origin: str, object_id: str) -> Any:
+    """A Playwright route handler that answers the browser's trip to
+    Microsoft with the fake, so nothing leaves this machine."""
+
+    def handler(route: Any) -> None:
+        code, state = microsoft.sign_in(route.request.url, object_id=object_id)
+        back = f"{origin}/sign-in/callback?code={code}&state={state}"
+        route.fulfill(
+            status=200,
+            content_type="text/html",
+            body=f'<!doctype html><a id="back" href="{back}">Back to Countersign</a>',
+        )
+
+    return handler
+
+
 class Session:
     """One browser context signed in as one demo principal."""
 
@@ -135,6 +160,27 @@ class Session:
         if "/sign-in" in page.url:
             raise SystemExit(f"the dashboard refused the {who}'s key")
 
+    def sign_in_microsoft(self) -> None:
+        """Sign in through the fake Microsoft. The principal must already
+        be enrolled (identity linked), so this goes straight through to
+        the queue."""
+        page = self.page
+        page.goto(f"{self.base}/sign-in")
+        page.wait_for_timeout(900)
+        self._trip_to_microsoft()
+
+    def _trip_to_microsoft(self) -> None:
+        page = self.page
+        resp = page.request.get(f"{self.base}/sign-in/microsoft", max_redirects=0)
+        if resp.status != 303:
+            raise SystemExit(f"/sign-in/microsoft returned {resp.status}, expected 303")
+        page.goto(resp.headers["location"])
+        with page.expect_navigation():
+            page.click("#back")
+        page.wait_for_load_state("networkidle")
+        if "/sign-in" in page.url:
+            raise SystemExit(f"Microsoft sign-in did not leave sign-in: {page.url}")
+
     def shot(self, path: str, out: Path) -> None:
         self.page.goto(f"{self.base}{path}")
         self.page.screenshot(path=out)
@@ -150,21 +196,85 @@ class Session:
             self.page.wait_for_timeout(28)
 
 
-def capture(browser: Any, base: str, keys: dict[str, str], env: dict[str, str], raw: Path) -> Path:
+def capture(
+    browser: Any,
+    base: str,
+    keys: dict[str, str],
+    env: dict[str, str],
+    raw: Path,
+    *,
+    microsoft: Any,
+    db_path: Path,
+) -> Path:
     """Stills to ``raw`` and the walkthrough's video; returns the video."""
+    from fakes.oidc import ALICE, BOB
+
+    from countersign.auth.identities import link_identity
+    from countersign.auth.principals import get_principal_by_name
+    from countersign.db import connect
+
     hi = {"viewport": STILL, "device_scale_factor": 2}
 
+    # -- SSO stills, before any identity is linked -------------------------
+
+    sso = Session(browser, base, keys, **hi)
+    sso.page.route(
+        "https://login.microsoftonline.com/**", _microsoft_handler(microsoft, base, ALICE)
+    )
+    sso.page.goto(f"{sso.base}/sign-in")
+    sso.page.screenshot(path=raw / "sign-in-microsoft.png")
+    resp = sso.page.request.get(f"{sso.base}/sign-in/microsoft", max_redirects=0)
+    sso.page.goto(resp.headers["location"])
+    with sso.page.expect_navigation():
+        sso.page.click("#back")
+    sso.page.wait_for_load_state("networkidle")
+    sso.page.screenshot(path=raw / "enrol.png")
+    sso.context.close()
+
+    # -- Link the reviewer and auditor to fake Microsoft accounts ----------
+
+    conn = connect(db_path)
+    reviewer_p = get_principal_by_name(conn, "reviewer")
+    auditor_p = get_principal_by_name(conn, "auditor")
+    link_identity(
+        conn,
+        reviewer_p.id,
+        tenant_id=microsoft.tenant_id,
+        object_id=ALICE,
+        username="alice@example.test",
+        actor="admin",
+    )
+    link_identity(
+        conn,
+        auditor_p.id,
+        tenant_id=microsoft.tenant_id,
+        object_id=BOB,
+        username="bob@example.test",
+        actor="admin",
+    )
+    conn.close()
+
+    # -- Dashboard stills, signed in with Microsoft ------------------------
+
     reviewer = Session(browser, base, keys, **hi)
-    reviewer.sign_in("reviewer")
+    reviewer.page.route(
+        "https://login.microsoftonline.com/**", _microsoft_handler(microsoft, base, ALICE)
+    )
+    reviewer.sign_in_microsoft()
     reviewer.shot("/queue", raw / "queue.png")
     reviewer.shot("/actions/2", raw / "decision.png")
     reviewer.shot("/actions/3", raw / "unknown-is-risky.png")
     reviewer.context.close()
 
     auditor = Session(browser, base, keys, **hi)
-    auditor.sign_in("auditor")
+    auditor.page.route(
+        "https://login.microsoftonline.com/**", _microsoft_handler(microsoft, base, BOB)
+    )
+    auditor.sign_in_microsoft()
     auditor.shot("/actions/4", raw / "auditor-read-only.png")
     auditor.context.close()
+
+    # -- Walkthrough: Microsoft sign-in, approve, run, review --------------
 
     walk = Session(
         browser,
@@ -174,8 +284,17 @@ def capture(browser: Any, base: str, keys: dict[str, str], env: dict[str, str], 
         record_video_dir=str(raw / "video"),
         record_video_size=VIDEO,
     )
+    walk.page.route(
+        "https://login.microsoftonline.com/**", _microsoft_handler(microsoft, base, ALICE)
+    )
     page = walk.page
-    walk.sign_in("reviewer", typing=True)
+    page.goto(f"{walk.base}/sign-in")
+    page.wait_for_timeout(2200)
+    resp = page.request.get(f"{walk.base}/sign-in/microsoft", max_redirects=0)
+    page.goto(resp.headers["location"])
+    with page.expect_navigation():
+        page.click("#back")
+    page.wait_for_load_state("networkidle")
     page.wait_for_timeout(2200)
     page.hover("a[href='/actions/1']")
     page.wait_for_timeout(500)
@@ -207,8 +326,13 @@ def capture(browser: Any, base: str, keys: dict[str, str], env: dict[str, str], 
     video = Path(page.video.path())
     walk.context.close()
 
+    # -- After stills, same reviewer session via Microsoft -----------------
+
     after = Session(browser, base, keys, **hi)
-    after.sign_in("reviewer")
+    after.page.route(
+        "https://login.microsoftonline.com/**", _microsoft_handler(microsoft, base, ALICE)
+    )
+    after.sign_in_microsoft()
     after.shot("/requests", raw / "requests.png")
     after.shot("/requests/1", raw / "request.png")
     after.shot("/audit", raw / "audit.png")
@@ -251,22 +375,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--browser", choices=("msedge", "chrome"), default="msedge")
     args = parser.parse_args(argv)
 
+    import uvicorn
+    from fakes.oidc import CLIENT_ID, CLIENT_SECRET, TENANT_ID, FakeMicrosoft, config
+    from fakes.wiring import http_service
     from playwright.sync_api import sync_playwright
+
+    from countersign.auth.oidc import Provider
+    from countersign.config import Settings
+    from countersign.web import create_app
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
         scratch_dir = Path(scratch)
-        env = clean_env(os.environ, scratch_dir / "demo.db")
+        db_path = scratch_dir / "demo.db"
+        env = clean_env(os.environ, db_path)
         keys = parse_keys(countersign(env, "init", "--with-demo-principals"))
         countersign({**env, "COUNTERSIGN_AGENT_API_KEY": keys["agent"]}, "demo")
         port = free_port()
         base = f"http://127.0.0.1:{port}"
-        server = subprocess.Popen(
-            [sys.executable, "-m", "countersign", "web", "--port", str(port)],
-            cwd=REPO,
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+
+        microsoft = FakeMicrosoft()
+        settings = Settings(
+            db_path=db_path,
+            oidc_tenant_id=TENANT_ID,
+            oidc_client_id=CLIENT_ID,
+            oidc_client_secret=CLIENT_SECRET,
         )
+        provider = Provider(config(), http_service("microsoft sign-in", microsoft))
+        app = create_app(settings, provider=provider, origin=base)
+        server = uvicorn.Server(
+            uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+        )
+        threading.Thread(target=server.run, daemon=True).start()
         try:
             wait_for(f"{base}/sign-in")
             raw = scratch_dir / "raw"
@@ -274,13 +413,14 @@ def main(argv: list[str] | None = None) -> int:
             with sync_playwright() as p:
                 browser = p.chromium.launch(channel=args.browser)
                 try:
-                    video = capture(browser, base, keys, env, raw)
+                    video = capture(
+                        browser, base, keys, env, raw, microsoft=microsoft, db_path=db_path
+                    )
                 finally:
                     browser.close()
             written = write_media(raw, video, args.out)
         finally:
-            server.terminate()
-            server.wait(timeout=10)
+            server.should_exit = True
         shutil.rmtree(raw, ignore_errors=True)
     for path in written:
         print(f"wrote {path.relative_to(REPO) if path.is_relative_to(REPO) else path}")
