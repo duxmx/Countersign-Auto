@@ -14,7 +14,7 @@ share the same app. Streamlit was evaluated, not used (recorded as an ADR).
 
 ## Users
 
-Taken from the job posting the project is built against (`docs/traceability.md`):
+Taken from the skills the project is built against (`docs/traceability.md`):
 
 - **Reviewers** (primary): members of a vendor or cyber risk team who
   "approve every proposed action through a central dashboard" (JD-S3). They

@@ -4,10 +4,10 @@
 paperwork of a vendor risk review. A person countersigns every action
 before it reaches another system.
 
-I'm Maddux Taukave-Castro. I built Countersign as a portfolio project for
-an Agentic AI and Enterprise Workflow Automation internship, and every
-requirement I set traces back to a line of that posting
-(`docs/traceability.md`).
+I'm Maddux Taukave-Castro, and I built Countersign to work out what it
+takes to let an AI agent near real business systems: which steps it may
+take on its own, which need a person, and how to prove afterwards who
+decided what.
 
 ![A reviewer signs in, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
 
@@ -50,9 +50,9 @@ to an audit log that the database will not let anyone edit.
 - **Built with:** Python 3.11, SQLite, Starlette and FastAPI, pydantic, the
   MCP SDK, the Claude API, Microsoft Graph and the ServiceNow Table API.
 
-## How it maps to the role
+## What it covers
 
-| The role asks for | Where it is in Countersign |
+| Area | Where it is in Countersign |
 |---|---|
 | An assistant that uses MCP to connect to email and ticketing | An MCP server over the mailbox and ServiceNow, with no tool that can approve; driven live by Claude Code, which refused to approve its own proposals and ignored instructions planted in an email (`docs/mcp.md`, `docs/mcp-live-run.md`) |
 | Extract information, generate questionnaires, coordinate systems, monitor status | Extraction into a validated schema, questionnaires scaled to risk, and an agent that plans each request into an email and a ticket, then tracks the ticket to closure (`src/countersign/agent/`) |
@@ -184,7 +184,7 @@ code that implements it:
 - **Decisions written down.** I wrote twenty decision records, each
   giving the context, the decision, what enforces it and its known gaps
   (`docs/adr/`).
-- **Traceable.** Posting line, then requirement, decision, task, commit,
+- **Traceable.** Skill, then requirement, decision, task, commit,
   test and pull request: commits carry `Refs:` footers and tests carry
   `Covers:` lines, so any claim here can be followed to its code and test
   (`docs/traceability.md`).
@@ -226,7 +226,8 @@ code that implements it:
 | `docs/evaluation.md` | how well extraction does on requests it was not built for |
 | `docs/servicenow-live-run.md`, `docs/graph-live-run.md`, `docs/mcp-live-run.md`, `docs/sso-live-run.md` | the runs against live systems, done by hand |
 | `docs/adr/` | each design decision and what enforces it |
-| `docs/traceability.md` | each line of the target role, and the evidence for it |
+| `docs/traceability.md` | each skill the project covers, and the evidence for it |
+| `CONTRIBUTING.md` | how the repo is worked: invariants, commits, tests, definition of done |
 
 ## Reference
 
@@ -352,3 +353,7 @@ The connectors are tested against in-memory emulators written from the
 public API documentation, which check every request's shape and drive
 every failure path, but cannot catch a misreading the emulator shares;
 that is what the live runs are for.
+
+## License
+
+MIT, see `LICENSE`.

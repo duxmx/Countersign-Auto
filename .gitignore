@@ -19,3 +19,5 @@ data/*.db-shm
 # Local AI tooling (installed per machine, not part of the project)
 .claude/
 .impeccable/
+# Instructions for a local coding agent; kept on this machine only.
+CLAUDE.md
