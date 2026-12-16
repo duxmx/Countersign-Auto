@@ -16,6 +16,12 @@ went to a live ServiceNow instance: the model filed an approved incident
 through the tools and tracking closed the request when the incident was
 resolved; mail was still the mock (`docs/mcp-live-run.md`).
 
+The `assistant` command (`python -m countersign assistant`) runs a model
+against this server in the Claude Agent SDK's loop, with no other tools
+and nothing loaded from the machine (ADR-0024). It is a second way to
+host a model, beside a host such as Claude Code, and the gate is the
+same. See the README for how to run it.
+
 ## The tools
 
 | Tool | What it does | Reaches outside |

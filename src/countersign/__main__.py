@@ -105,6 +105,16 @@ def main(
     when.add_argument("--once", action="store_true", help="run once and exit (default)")
     when.add_argument("--interval", type=float, metavar="SECONDS", help="run repeatedly")
     commands.add_parser("mcp", help="serve the agent's tools to a model over stdio")
+    assistant = commands.add_parser(
+        "assistant",
+        help="run a model against the tools on the Claude Agent SDK; billed by Anthropic",
+    )
+    assistant.add_argument("--task", help="what to ask the model (default: work the inbox once)")
+    assistant.add_argument("--model", help="the model to run (default: the cheapest current one)")
+    assistant.add_argument("--max-turns", type=int, default=None, help="stop after this many turns")
+    assistant.add_argument(
+        "--max-cost", type=float, default=None, help="stop at this cost estimate, in USD"
+    )
     web = commands.add_parser("web", help="serve the dashboard on 127.0.0.1")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)
     web.add_argument(
@@ -173,6 +183,8 @@ def _dispatch(
         return _init(settings, args.admin_name, args.with_demo_principals)
     if args.command == "mcp":
         return _mcp(settings)
+    if args.command == "assistant":
+        return _assistant(settings, args)
     if args.command == "web":
         return _web(settings, args.port, serve or _uvicorn, container=args.container)
     if args.command == "demo":
@@ -271,6 +283,61 @@ def _mcp(settings: Settings) -> int:
         return 2
     server.run("stdio")
     return 0
+
+
+def _assistant(settings: Settings, args: argparse.Namespace) -> int:
+    """Run a model against the tools, once (M16, ADR-0024).
+
+    Exit 0 for a finished run, 1 for one that ended in an error, hit a
+    bound or was offered a tool that is not ours, 2 when something it needs
+    is missing. Nothing is started in the last case.
+    """
+    from countersign import assistant
+
+    configure_logging(settings.log_level, secrets=settings.secret_values())
+    if not settings.assistant_api_key:
+        print("error: set COUNTERSIGN_ASSISTANT_API_KEY to the assistant's key", file=sys.stderr)
+        return 2
+    if not settings.anthropic_api_key:
+        # Asked for by name: the SDK can also find a login on disk, and that
+        # must not start a billed run by itself (as for the extractor).
+        print("error: set ANTHROPIC_API_KEY; this command runs a model", file=sys.stderr)
+        return 2
+    try:
+        sdk = assistant.load_sdk()
+    except ImportError:
+        print(f"error: {assistant.INSTALL_HINT}", file=sys.stderr)
+        return 2
+    max_turns = assistant.DEFAULT_MAX_TURNS if args.max_turns is None else args.max_turns
+    max_cost = assistant.DEFAULT_MAX_COST_USD if args.max_cost is None else args.max_cost
+    if max_turns < 1 or not max_cost > 0:
+        print("error: --max-turns and --max-cost must be above zero", file=sys.stderr)
+        return 2
+    options = assistant.build_options(
+        settings,
+        model=args.model or settings.assistant_model,
+        max_turns=max_turns,
+        max_cost=max_cost,
+    )
+    import anyio
+
+    outcome = anyio.run(
+        lambda: assistant.run(args.task or assistant.DEFAULT_TASK, options, sdk=sdk)
+    )
+    if outcome.report:
+        print(outcome.report)
+    cost = "unknown" if outcome.cost_usd is None else f"{outcome.cost_usd:.4f} USD"
+    print(
+        f"\nModel {options['model']}: {outcome.turns} turns, {len(outcome.tool_calls)} tool calls,"
+        f" cost estimate {cost}. Ended: {outcome.ended}."
+    )
+    if outcome.stray_tools:
+        print(
+            "error: the session offered the model tools that are not Countersign's: "
+            + ", ".join(outcome.stray_tools),
+            file=sys.stderr,
+        )
+    return 0 if outcome.ok else 1
 
 
 def _admin(settings: Settings, args: argparse.Namespace) -> int:
