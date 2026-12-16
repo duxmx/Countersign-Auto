@@ -12,7 +12,8 @@ runs: the app's own identity, for a shared mailbox. A mailbox built with
 sign-in, the one way to reach a real mailbox without an organisation's
 tenant. Listing, paging, parsing and sending are the same code either way,
 so a live run of the script tests them; it does not test ``AppToken`` or
-the application permissions (``docs/graph-live-run.md``).
+the application permissions. It has been run once against a personal
+Outlook.com mailbox, and every check held (``docs/graph-live-run.md``).
 
 Calls used:
 

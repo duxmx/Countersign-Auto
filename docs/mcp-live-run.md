@@ -269,5 +269,6 @@ gap.
   refusal was not exercised; it is covered by
   `test_a_pending_action_cannot_be_executed`.
 - **Does not show:** email over MCP to a live system. Mail was the mock;
-  the Graph connector has never run against a live tenant.
+  the Graph connector had not been run live at the time, and has since been
+  run only on its own (`docs/graph-live-run.md`).
 - **One run, one instance.** It is evidence, not a test in CI.

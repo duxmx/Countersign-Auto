@@ -238,7 +238,7 @@ again blindly.
 | Part | State |
 |---|---|
 | Database, permissions, policy, agent, dashboard, REST API, MCP server | real, and covered by the test suite |
-| Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; ServiceNow also run by hand against a developer instance, three times on its own and once through the MCP server (`docs/servicenow-live-run.md`, `docs/mcp-live-run.md`), Graph never run against a live tenant |
+| Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; ServiceNow also run by hand against a developer instance, three times on its own and once through the MCP server (`docs/servicenow-live-run.md`, `docs/mcp-live-run.md`); Graph run once by hand against a personal Outlook.com mailbox as a signed-in person (`docs/graph-live-run.md`), its app-only sign-in and a shared mailbox never run live |
 | Rules extractor | covered by the test suite; measured on 42 held-out requests, where it misses much, and after a change on 20 more (`docs/evaluation.md`) |
 | Claude extractor | the API path tested with a stubbed client, never run against the live API; its prompt and model measured on the three held-out batches through the Claude Code CLI, one run per prompt and batch (`docs/evaluation.md`) |
 | A model using the MCP server | run twice by hand, the second time with live ServiceNow behind it (`docs/mcp-live-run.md`); no model runs in the tests |
