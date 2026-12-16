@@ -77,12 +77,16 @@ class AuthenticationError(Exception):
         super().__init__("invalid API key")
 
 
-def authenticate(conn: sqlite3.Connection, raw_key: object) -> Principal:
+def authenticate(
+    conn: sqlite3.Connection, raw_key: object, *, now: datetime | None = None
+) -> Principal:
     """The active principal holding ``raw_key``, or AuthenticationError."""
-    return authenticate_key(conn, raw_key)[0]
+    return authenticate_key(conn, raw_key, now=now)[0]
 
 
-def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Principal, int]:
+def authenticate_key(
+    conn: sqlite3.Connection, raw_key: object, *, now: datetime | None = None
+) -> tuple[Principal, int]:
     """The active principal holding ``raw_key`` and the key's ID, or
     AuthenticationError. The dashboard binds a session to the key (ADR-0015).
 
@@ -94,7 +98,7 @@ def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Princip
     if prefix is None:
         _refuse("malformed", None)
     row = conn.execute(
-        "SELECT k.id AS key_id, k.key_hash, k.revoked_at, p.*"
+        "SELECT k.id AS key_id, k.key_hash, k.revoked_at, k.expires_at AS key_expires_at, p.*"
         " FROM api_keys AS k JOIN principals AS p ON p.id = k.principal_id"
         " WHERE k.prefix = ?",
         (prefix,),
@@ -105,9 +109,12 @@ def authenticate_key(conn: sqlite3.Connection, raw_key: object) -> tuple[Princip
         _refuse("wrong_secret", prefix)
     if row["revoked_at"] is not None:
         _refuse("revoked", prefix)
+    if row["key_expires_at"] <= _stamp(now):
+        _refuse("expired", prefix)
     if not row["active"]:
         _refuse("inactive_principal", prefix)
-    values = {k: row[k] for k in row.keys() if k not in ("key_id", "key_hash", "revoked_at")}
+    own = ("key_id", "key_hash", "revoked_at", "key_expires_at")
+    values = {k: row[k] for k in row.keys() if k not in own}
     return Principal.from_row(values), row["key_id"]
 
 

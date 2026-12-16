@@ -5,7 +5,7 @@ completes it.
 
 - [x] **M14-T01** Migration 0009 and issuing with an expiry (M14-REQ-01,
       M14-REQ-03c)
-- [ ] **M14-T02** Authentication and key sessions refuse an expired key
+- [x] **M14-T02** Authentication and key sessions refuse an expired key
       (M14-REQ-02)
 - [ ] **M14-T03** The lockout rule counts working keys (M14-REQ-04)
 - [ ] **M14-T04** Recovery, with ADR-0022 (M14-REQ-05)

@@ -7,18 +7,38 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from starlette.testclient import TestClient
+
+from countersign import __main__ as cli
 from countersign.auth.principals import (
     DEFAULT_KEY_LIFETIME_DAYS,
+    AuthenticationError,
+    authenticate,
     issue_key,
 )
+from countersign.auth.sessions import current_session, sign_in
+from countersign.config import Settings
+from countersign.connectors.mock import MockMailbox, MockTicketSystem
+from countersign.connectors.registry import Connectors
 from countersign.db import DataError, list_audit
 from countersign.db.connection import _migrations, connect
+from countersign.extraction.heuristic import HeuristicExtractor
+from countersign.mcp.server import StartRefused, build_server
+from countersign.web.app import create_app
 
 NOW = datetime(2027, 1, 4, 9, 0, tzinfo=UTC)
 
 
 def stamp(at: datetime) -> str:
     return at.isoformat(timespec="microseconds")
+
+
+def expired_key(db, principals, role):
+    """A key of ``role``'s principal whose one-day life ended yesterday."""
+    issued = datetime.now(UTC) - timedelta(days=2)
+    return issue_key(
+        db, principals[role].principal.id, actor="admin-1", lifetime_days=1, now=issued
+    )
 
 
 def test_a_key_expires_ninety_days_after_it_is_issued(db, principals):
@@ -130,3 +150,97 @@ def test_keys_from_before_the_upgrade_get_ninety_days_from_the_upgrade(tmp_path)
     at = datetime.fromisoformat(expires)
     slack = timedelta(seconds=1)
     assert before + timedelta(days=90) - slack <= at <= after + timedelta(days=90) + slack
+
+
+# An expired key stops working ---------------------------------------------------
+
+
+def test_a_key_works_until_its_expiry_and_not_from_it(db, principals):
+    """Covers: M14-REQ-02a"""
+    reviewer = principals["reviewer"].principal
+    issued = issue_key(db, reviewer.id, actor="admin-1", lifetime_days=30, now=NOW)
+    last_moment = NOW + timedelta(days=30) - timedelta(microseconds=1)
+    assert authenticate(db, issued.raw_key, now=last_moment).name == reviewer.name
+    for late in (NOW + timedelta(days=30), NOW + timedelta(days=400)):
+        with pytest.raises(AuthenticationError):
+            authenticate(db, issued.raw_key, now=late)
+
+
+def test_an_expired_key_fails_like_any_other_and_the_log_says_why(db, principals, caplog):
+    """The caller learns nothing; the operator learns which key and why.
+
+    Covers: M14-REQ-02a, ADR-0010"""
+    issued = expired_key(db, principals, "reviewer")
+    with caplog.at_level("WARNING", logger="countersign.auth"):
+        with pytest.raises(AuthenticationError) as expired:
+            authenticate(db, issued.raw_key)
+        with pytest.raises(AuthenticationError) as unknown:
+            authenticate(db, "cs_00000000_" + "x" * 43)
+    assert str(expired.value) == str(unknown.value) == "invalid API key"
+    first = caplog.records[0]
+    assert (first.reason, first.key_prefix) == ("expired", issued.key.prefix)
+    assert issued.raw_key not in caplog.text
+
+
+def test_the_rest_api_refuses_an_expired_key_like_an_unknown_one(db, principals, tmp_path):
+    """Covers: M14-REQ-02b, M9-REQ-01a"""
+    issued = expired_key(db, principals, "auditor")
+    app = create_app(Settings(db_path=tmp_path / "countersign.db"))
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+
+        def monitor(key):
+            return client.get("/api/v1/monitor", headers={"Authorization": f"Bearer {key}"})
+
+        assert monitor(principals["auditor"].raw_key).status_code == 200
+        expired, unknown = monitor(issued.raw_key), monitor("cs_00000000_" + "x" * 43)
+    assert expired.status_code == unknown.status_code == 401
+    assert expired.json()["detail"] == unknown.json()["detail"]
+
+
+def test_the_mcp_server_does_not_start_under_an_expired_key(db, principals):
+    """Covers: M14-REQ-02b, M7-REQ-02b"""
+    issued = expired_key(db, principals, "agent")
+    path = db.execute("PRAGMA database_list").fetchone()["file"]
+    with pytest.raises(StartRefused) as refused:
+        build_server(
+            db_path=path,
+            raw_key=issued.raw_key,
+            connectors=Connectors(mailbox=MockMailbox(), tickets=MockTicketSystem()),
+            extractor=HeuristicExtractor(),
+        )
+    assert issued.raw_key not in str(refused.value)
+
+
+def test_the_command_line_refuses_an_expired_administrator_key(db, principals, tmp_path, capsys):
+    """Covers: M14-REQ-02b"""
+    issued = expired_key(db, principals, "admin")
+    settings = Settings(db_path=tmp_path / "countersign.db", admin_api_key=issued.raw_key)
+    assert cli.main(["principals", "list"], settings=settings) == 2
+    out, err = capsys.readouterr()
+    assert out == "" and "invalid API key" in err
+    assert issued.raw_key not in err
+
+
+def test_the_dashboard_does_not_sign_in_an_expired_key(db, principals, tmp_path):
+    """Covers: M14-REQ-02b, M8-REQ-01c"""
+    issued = expired_key(db, principals, "reviewer")
+    app = create_app(Settings(db_path=tmp_path / "countersign.db"))
+    with TestClient(app, base_url="http://127.0.0.1:8000", follow_redirects=False) as client:
+        response = client.post("/sign-in", data={"key": issued.raw_key})
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+    assert db.execute("SELECT count(*) FROM web_sessions").fetchone()[0] == 0
+
+
+def test_a_session_ends_when_its_key_expires(db, principals):
+    """The session has hours left; the key under it does not.
+
+    Covers: M14-REQ-02c, ADR-0015"""
+    reviewer = principals["reviewer"].principal
+    issued = issue_key(db, reviewer.id, actor="admin-1", lifetime_days=1, now=NOW)
+    signed_in = NOW + timedelta(hours=23)
+    token, session = sign_in(db, issued.raw_key, now=signed_in)
+    expiry = NOW + timedelta(days=1)
+    assert datetime.fromisoformat(session.expires_at) > expiry + timedelta(hours=1)
+    assert current_session(db, token, now=expiry - timedelta(seconds=1)) is not None
+    assert current_session(db, token, now=expiry) is None

@@ -48,7 +48,7 @@ def sign_in(
 ) -> tuple[str, WebSession]:
     """Start a session for the holder of ``raw_key``; return the token for the
     cookie and the session. Raises AuthenticationError for a bad key."""
-    principal, key_id = authenticate_key(conn, raw_key)
+    principal, key_id = authenticate_key(conn, raw_key, now=now)
     return _start(conn, principal, key_id=key_id, identity_id=None, now=now)
 
 
@@ -105,8 +105,8 @@ def current_session(
     conn: sqlite3.Connection, token: str | None, *, now: datetime | None = None
 ) -> WebSession | None:
     """The live session for ``token``, or None. Live means not ended, not
-    expired, its key not revoked or its link not ended, and its principal
-    active."""
+    expired, its key not revoked or expired or its link not ended, and its
+    principal active."""
     if not token:
         return None
     at = (now or datetime.now(UTC)).isoformat(timespec="microseconds")
@@ -119,9 +119,9 @@ def current_session(
         " LEFT JOIN principal_identities AS i ON i.id = s.identity_id"
         " WHERE s.token_hash = ? AND s.ended_at IS NULL AND s.expires_at > ?"
         " AND p.active = 1"
-        " AND ((k.id IS NOT NULL AND k.revoked_at IS NULL)"
+        " AND ((k.id IS NOT NULL AND k.revoked_at IS NULL AND k.expires_at > ?)"
         "   OR (i.id IS NOT NULL AND i.unlinked_at IS NULL))",
-        (_hash(token), at),
+        (_hash(token), at, at),
     ).fetchone()
     if row is None:
         return None
