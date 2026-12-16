@@ -14,8 +14,9 @@ decided what.
 ![A reviewer signs in, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
 
 *A reviewer approves a questionnaire email and a review ticket, then sees
-them carried out and recorded. 36 seconds, synthetic data;
-[MP4 version](docs/media/walkthrough.mp4).*
+them carried out and recorded. The key sign-in shown is the demo mode;
+with single sign-on, people sign in with Microsoft. 36 seconds, synthetic
+data; [MP4 version](docs/media/walkthrough.mp4).*
 
 ## The problem
 
@@ -115,13 +116,11 @@ steps in a container and prints the demo keys in its log; then open
 http://localhost:8000/.
 
 Sign in with the **reviewer** key to work the queue, or the **auditor** key
-to see everything with no decision controls. Then run
-`python -m countersign agent --once` to carry out what was approved,
-through the mocks.
-
-Signing in with a key is the demo mode, and the page says so. With single
-sign-on set up, people sign in with their Microsoft work account, and no
-key opens the dashboard (`docs/deployment.md`).
+to see everything with no decision controls. This key sign-in is the demo
+mode, and the page says so: for real use, people sign in with their
+Microsoft work account instead, and no key opens the dashboard
+(`docs/deployment.md`). Then run `python -m countersign agent --once` to
+carry out what was approved, through the mocks.
 
 ## What is real and what is mocked
 
