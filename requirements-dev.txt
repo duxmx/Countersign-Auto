@@ -5,4 +5,4 @@
 
 pytest>=9.2.0
 # Pinned so local and CI results match (M0-REQ-01b).
-ruff==0.17.6
+ruff==0.17.7
