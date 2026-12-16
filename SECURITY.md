@@ -12,7 +12,9 @@ what it defends, what it does not, and how to report a problem.
   it, whatever the role (ADR-0001, ADR-0012).
 - **The agent and the language model cannot approve.** Approving is a
   permission no proposing role holds, and neither the MCP server nor the
-  REST API has a way to decide an action (ADR-0013, ADR-0016).
+  REST API has a way to decide an action (ADR-0013, ADR-0016). The
+  model-driven assistant reaches Countersign only through the MCP server,
+  with no built-in tools and nothing from the machine (ADR-0024).
 - **Email is untrusted.** Text from outside the company is escaped on
   every page, marked as outside text, and passed to a model only as
   data. The model's answer must fit a schema, a vendor name it gives

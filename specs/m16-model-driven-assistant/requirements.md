@@ -1,6 +1,6 @@
 # M16: A model-driven assistant on an agent framework - Requirements
 
-- **Status:** Agreed
+- **Status:** Shipped
 - **Traces to:** JD-P2, JD-S1, JD-S2, JD-S3
 - **Related ADRs:** ADR-0001, ADR-0006, ADR-0013, ADR-0024 (new)
 

@@ -1,6 +1,6 @@
 # M16: A model-driven assistant on an agent framework - Design
 
-- **Status:** Agreed
+- **Status:** Shipped
 - **Implements:** M16-REQ-01 to M16-REQ-08
 
 ## Approach

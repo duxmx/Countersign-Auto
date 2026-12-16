@@ -38,25 +38,27 @@ to an audit log that the database will not let anyone edit.
   with a written policy, drafts a vendor questionnaire and a ServiceNow
   ticket, and tracks the ticket until it closes. A reviewer approves each
   step on the dashboard.
-- **Four ways in, none of which can approve:** the agent, a web dashboard
-  for reviewers and auditors, a REST API for other systems, and an MCP
-  server that gives a language model the agent's tools.
+- **Five ways in, none of which can approve:** the agent, an assistant
+  that runs a model in the Claude Agent SDK's loop, a web dashboard for
+  reviewers and auditors, a REST API for other systems, and an MCP server
+  that gives a language model the agent's tools.
 - **Run against live systems:** I ran it against a ServiceNow developer
   instance, a real Microsoft mailbox through Microsoft Graph, and Claude
   Code driving the MCP server, and wrote up each run with what it found.
 - **Measured:** I checked extraction against 82 labelled emails, written
   without access to the extractors' code, and measured each batch before
   changing anything because of it.
-- **Tested:** over 1,400 tests run in CI on every push, with no
+- **Tested:** over 1,500 tests run in CI on every push, with no
   credentials and no network.
 - **Built with:** Python 3.11, SQLite, Starlette and FastAPI, pydantic, the
-  MCP SDK, the Claude API, Microsoft Graph and the ServiceNow Table API.
+  MCP SDK, the Claude Agent SDK, the Claude API, Microsoft Graph and the
+  ServiceNow Table API.
 
 ## What it covers
 
 | Area | Where it is in Countersign |
 |---|---|
-| An assistant that uses MCP to connect to email and ticketing | An MCP server over the mailbox and ServiceNow, with no tool that can approve; driven live by Claude Code, which refused to approve its own proposals and ignored instructions planted in an email (`docs/mcp.md`, `docs/mcp-live-run.md`) |
+| An assistant that uses MCP to connect to email and ticketing | An MCP server over the mailbox and ServiceNow, with no tool that can approve; driven live by Claude Code, which refused to approve its own proposals and ignored instructions planted in an email (`docs/mcp.md`, `docs/mcp-live-run.md`). Also hosted by the Claude Agent SDK, with no other tools and nothing from the machine (ADR-0024) |
 | Extract information, generate questionnaires, coordinate systems, monitor status | Extraction into a validated schema, questionnaires scaled to risk, and an agent that plans each request into an email and a ticket, then tracks the ticket to closure (`src/countersign/agent/`) |
 | Team approval of every action through a central dashboard | The dashboard below. Approving is a separate permission, and the database refuses anyone approving their own proposal (ADR-0001) |
 | Test and validate with sample data | 82 labelled emails, written to resemble real ones without access to the extractors' code; both extractors measured on them (`docs/evaluation.md`) |
@@ -64,8 +66,8 @@ to an audit log that the database will not let anyone edit.
 | A web dashboard for monitoring, approval queues and audit trails | Server-rendered with Starlette, no JavaScript, built for reviewers and auditors (`docs/user-guide.md`) |
 | A database for tracking concurrent requests | SQLite with indexed queues, version-checked writes so two reviewers cannot both win, and an audit log protected by triggers (`docs/architecture.md`) |
 | Production readiness: authentication, permissions, errors, logging | People sign in with Microsoft, and an administrator decides what each account may do; hashed API keys for software, roles, retries only where repeating is safe, JSON logs, and key rotation with no way to lock yourself out (`docs/deployment.md`) |
-| Deployment, user and architecture documentation | A guide for each audience, and 23 decision records, each naming the code that enforces it (`docs/`) |
-| LLMs and prompt engineering | A Claude extractor with structured output and a rules fallback; I changed its prompt when measurement showed it guessing, then measured it again on new emails |
+| Deployment, user and architecture documentation | A guide for each audience, and 24 decision records, each naming the code that enforces it (`docs/`) |
+| LLMs, prompt engineering and agent frameworks | A Claude extractor with structured output and a rules fallback; I changed its prompt when measurement showed it guessing, then measured it again on new emails. A model-driven assistant on the Claude Agent SDK, with the tools bounded to Countersign's and the extraction kept on rules (ADR-0024) |
 | Cybersecurity, compliance, process automation | Separation of duties, an append-only audit trail, and a risk policy that scores anything unstated as risky, never as safe (`docs/risk-policy.md`) |
 | Python, REST APIs, SQL, Git | A typed Python package, REST clients and a REST API with an OpenAPI contract, hand-written SQL, and every change merged by pull request |
 
@@ -130,6 +132,7 @@ key opens the dashboard (`docs/deployment.md`).
 | Microsoft Graph mail | I ran it once against a real personal mailbox, signed in as myself. I have not run it the way a company would, as an app with its own identity on a shared mailbox |
 | Claude extractor | I measured its prompt and model on the labelled emails through Claude Code. The API call itself is tested against a stub only, because I make no paid API calls in this project |
 | A language model using the tools | I ran Claude Code against it twice, by hand; mail was the mock both times |
+| The model-driven assistant (Claude Agent SDK) | Tested with a scripted stand-in; a free dry check confirms the real SDK gives the model only Countersign's tools. I have not run the assistant command against the live API |
 | Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). I ran it twice against Microsoft itself, with a personal account: sign-in, enrolment, signing in again and approving a proposal held (`docs/sso-live-run.md`). Not run against a company's tenant |
 | Deployment | Local only: one machine, 127.0.0.1, plain HTTP, SQLite |
 
@@ -187,7 +190,7 @@ code that implements it:
   (requirements, design, tasks) and pushed the plan before writing any
   code. Each closed with a results file that includes a section on where
   the plan changed, and why (`specs/`).
-- **Decisions written down.** I wrote twenty-three decision records, each
+- **Decisions written down.** I wrote twenty-four decision records, each
   giving the context, the decision, what enforces it and its known gaps
   (`docs/adr/`).
 - **Traceable.** Skill, then requirement, decision, task, commit,
@@ -199,7 +202,7 @@ code that implements it:
   running the tests, lint and formatting checks on every push.
 
 <details>
-<summary><strong>Milestones</strong>: M0 to M15 done</summary>
+<summary><strong>Milestones</strong>: M0 to M16 done</summary>
 
 | Milestone | Status |
 |---|---|
@@ -219,6 +222,7 @@ code that implements it:
 | M13 Single sign-on: people sign in with Microsoft, enrolled by an administrator; keys for software | done |
 | M14 Key expiry: every key has a fixed lifetime, and a local, audited recovery when the last administrator key lapses | done |
 | M15 Guess throttle: ten wrong guesses a minute at one key, counted by key prefix because every caller shares one address | done |
+| M16 Model-driven assistant: a model runs against the tools in the Claude Agent SDK's loop, with nothing else | done |
 
 </details>
 
@@ -328,6 +332,31 @@ out only the action a reviewer approved. In the second run the tickets went
 to a live ServiceNow instance: the incident the model filed landed there,
 and tracking closed the request once it was resolved. Mail was the mock in
 both (`docs/mcp-live-run.md`).
+
+### Running a model against the tools (optional)
+
+```bash
+pip install -r requirements-assistant.txt
+export COUNTERSIGN_ASSISTANT_API_KEY=<the assistant key>
+export ANTHROPIC_API_KEY=<a Claude API key>
+python -m countersign assistant
+```
+
+This runs a model against Countersign's tools in the Claude Agent SDK's
+loop (ADR-0024). The model works the inbox by default, or does what
+`--task` says. It has no built-in tools, loads nothing from the machine,
+and reaches Countersign only through the MCP server it starts as a child
+process, the same gate as Claude Code. The extraction inside the tools
+uses the rules, not Claude, so each assessment is not a second model call.
+
+The model is `claude-haiku-5-5` by default, so the cheapest current model
+handles the tool selection. `--model`, `--max-turns` and `--max-cost` set
+the bounds. Without the SDK, the assistant's key, or an Anthropic API key,
+the command says which is missing and exits. **I have not run the
+assistant command against the live API.** Its tests use a scripted
+stand-in for the SDK, and a free dry check confirms the real SDK gives the
+model only Countersign's tools and no built-in ones
+(`scripts/assistant_dry_check.py`).
 
 ### Extraction with Claude (optional)
 

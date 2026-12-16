@@ -19,6 +19,7 @@ flowchart LR
     end
     subgraph entry[Entry points]
         agent[agent<br/>polls, plans, executes, tracks]
+        assistant[assistant<br/>a model choosing its steps]
         web[web: dashboard<br/>people decide here]
         api[web: REST API /api/v1<br/>intake and reads]
         mcp[mcp<br/>tools for a language model]
@@ -28,6 +29,7 @@ flowchart LR
 
     mail --> agent
     agent --> ops
+    assistant -- "through mcp" --> mcp
     web --> ops
     api --> ops
     mcp --> ops
@@ -41,15 +43,19 @@ flowchart LR
 | Entry point | Command | Used by | Key it runs under |
 |---|---|---|---|
 | Agent | `python -m countersign agent` | a scheduler | `COUNTERSIGN_AGENT_API_KEY`, agent role |
+| Assistant | `python -m countersign assistant` | a person or scheduler | `COUNTERSIGN_ASSISTANT_API_KEY` and `ANTHROPIC_API_KEY`; the MCP server it starts runs under the assistant's key, agent role |
 | Dashboard | `python -m countersign web` | reviewers, auditors, admins | the principal a person's Microsoft account is linked to; in the demo mode, the key they sign in with |
 | REST API | served by `web` at `/api/v1` | other systems | a bearer key on every request |
-| MCP server | `python -m countersign mcp` | a language model's host | `COUNTERSIGN_ASSISTANT_API_KEY`, agent role |
+| MCP server | `python -m countersign mcp` | a language model's host, or the assistant command | `COUNTERSIGN_ASSISTANT_API_KEY`, agent role |
 | Key management and enrolment | `python -m countersign principals` and `keys` | an administrator | `COUNTERSIGN_ADMIN_API_KEY`, admin role |
 
-The agent and the MCP server are the two that call other systems. Neither
-can approve anything: approval needs `action.decide`, which only the
-reviewer role holds, and the database refuses a decision by the principal
-who proposed the action.
+The agent, the assistant and the MCP server are the three that call other
+systems. None can approve anything: approval needs `action.decide`, which
+only the reviewer role holds, and the database refuses a decision by the
+principal who proposed the action. The assistant reaches Countersign only
+through the MCP server it starts as a child process (ADR-0024), so it has
+exactly the tools `docs/mcp.md` lists, none that can approve, and nothing
+else: no files, no shell, no web.
 
 People and software sign in differently (ADR-0020). With single sign-on
 configured, a person signs in to the dashboard with Microsoft, and
@@ -198,6 +204,7 @@ cannot break it.
 | No principal takes away its own access | 0017 | `operations.revoke_key` and `operations.deactivate_principal` refuse it inside the write's transaction |
 | Every key expires, and expiry cannot lock everyone out | 0022 | a `NOT NULL` expiry a trigger keeps fixed; `auth/principals.authenticate_key` refuses an expired key; `recover_admin_key` works only while no administrator key does |
 | Wrong guesses at a key are throttled by its prefix | 0023 | `auth/throttle.py`: one in-memory counter for the dashboard's key sign-in and the API, the same for a real prefix and an invented one |
+| The model-driven assistant runs only Countersign's tools | 0024 | `assistant.py`: no built-in tools, no machine configuration, one MCP server, tools denied without a prompt; `tests/test_assistant.py` and `scripts/assistant_dry_check.py` |
 
 ## Running several processes at once
 
@@ -254,7 +261,8 @@ again blindly.
 | Microsoft Graph and ServiceNow clients | written from the public API documentation and tested against in-memory emulators; ServiceNow also run by hand against a developer instance, three times on its own and once through the MCP server (`docs/servicenow-live-run.md`, `docs/mcp-live-run.md`); Graph run once by hand against a personal Outlook.com mailbox as a signed-in person (`docs/graph-live-run.md`), its app-only sign-in and a shared mailbox never run live |
 | Rules extractor | covered by the test suite; measured on 42 held-out requests, where it misses much, and after a change on 20 more (`docs/evaluation.md`) |
 | Claude extractor | the API path tested with a stubbed client, never run against the live API; its prompt and model measured on the three held-out batches through the Claude Code CLI, one run per prompt and batch (`docs/evaluation.md`) |
-| A model using the MCP server | run twice by hand, the second time with live ServiceNow behind it (`docs/mcp-live-run.md`); no model runs in the tests |
+| A model using the MCP server | run twice by hand with Claude Code as the host, the second time with live ServiceNow behind it (`docs/mcp-live-run.md`); no model runs in the tests |
+| The model-driven assistant (Claude Agent SDK) | tested with a scripted stand-in for the SDK's `query`; the options checked against the real SDK's fields; a free dry check confirms the real SDK gives the model only Countersign's tools and no built-in ones (`tests/test_assistant.py`, `scripts/assistant_dry_check.py`); no model has been run through it |
 | Demo data | twelve synthetic emails on the reserved `.example` domain |
 | Evaluation set | 42 synthetic requests, held out from the extractors' development (`evaluation/`) |
 
@@ -268,6 +276,7 @@ again blindly.
 | Anthropic SDK | the optional Claude extractor | structured output into the same schema the rules produce |
 | httpx2 | the live connectors | timeouts, and a transport the emulators plug into |
 | MCP SDK | the model tool surface | the official SDK (ADR-0013) |
+| Claude Agent SDK | the model-driven assistant (optional) | a model in a loop with only Countersign's tools (ADR-0024) |
 | Starlette and Jinja | the dashboard | server-rendered, no JavaScript (ADR-0014, ADR-0015) |
 | FastAPI | the REST API | validation and a generated OpenAPI contract (ADR-0016) |
 | pytest, ruff, GitHub Actions | checks | every push runs the suite and lint |

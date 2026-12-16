@@ -94,6 +94,7 @@ Everything is read from environment variables. Every one is optional.
 | `COUNTERSIGN_ADMIN_API_KEY` | none | the key `principals` and `keys` run under; needed for both |
 | `ANTHROPIC_API_KEY` | none | switches extraction from rules to Claude, with rules as the fallback |
 | `COUNTERSIGN_LLM_MODEL` | `claude-opus-5-5` | the Claude model for extraction |
+| `COUNTERSIGN_ASSISTANT_MODEL` | `claude-haiku-5-5` | the Claude model the assistant command uses |
 | `SERVICENOW_INSTANCE_URL`, `SERVICENOW_USERNAME`, `SERVICENOW_PASSWORD` | none | all three switch tickets from the mock to ServiceNow |
 | `COUNTERSIGN_SERVICENOW_TABLE` | `incident` | the ServiceNow table tickets are filed in |
 | `COUNTERSIGN_SERVICENOW_PRIORITIES` | `high=2/2,medium=3/2,low=3/3` | the urgency and impact each ticket priority is filed with (`docs/connectors.md`) |
@@ -305,9 +306,32 @@ python -m countersign web                     # http://127.0.0.1:8000/, or http:
 python -m countersign web --port 8080
 ```
 
+**The assistant**, which runs a model against Countersign's tools in the
+Claude Agent SDK's loop, with no other tools (ADR-0024):
+
+```bash
+pip install -r requirements-assistant.txt              # once; the SDK is not in requirements.txt
+export COUNTERSIGN_ASSISTANT_API_KEY=<the assistant key>
+export ANTHROPIC_API_KEY=<a Claude API key>
+python -m countersign assistant                        # works the inbox once and reports
+python -m countersign assistant --task "list all requests in status received"
+```
+
+The model is `claude-haiku-5-5` by default (`--model` or
+`COUNTERSIGN_ASSISTANT_MODEL` to change it). The run stops at 40 turns or
+0.50 USD by default (`--max-turns`, `--max-cost`). Without the SDK, the
+assistant's key, or an Anthropic API key, the command says which is
+missing and exits 2. The tools extract with the rules, not Claude, so each
+assessment is not a second model call.
+
+I have not run the assistant command against the live API; its tests use a
+scripted stand-in. A free dry check (`scripts/assistant_dry_check.py`)
+confirms the real SDK gives the model only Countersign's tools.
+
 **The MCP server** is not started by hand. A model's host, such as Claude
 Code, launches `python -m countersign mcp` with
-`COUNTERSIGN_ASSISTANT_API_KEY` set; `docs/mcp.md` shows how.
+`COUNTERSIGN_ASSISTANT_API_KEY` set; `docs/mcp.md` shows how. The
+assistant command also starts one as a child process.
 
 To see it all working without any outside system, `python -m countersign
 demo` runs the agent once over twelve synthetic emails and fills the queue.
