@@ -8,6 +8,8 @@ Two namespaces, kept deliberately separate:
   connection, so every such variable is listed in ``CREDENTIAL_ENV_VARS``.
   The test suite clears that list before every test (ADR-0006), and a guard
   test fails if this module reads an external variable that is not listed.
+* ``COUNTERSIGN_OIDC_*`` is both: it switches the dashboard to signing
+  people in with Microsoft (M13), so it is listed as a credential too.
 """
 
 from __future__ import annotations
@@ -31,6 +33,10 @@ CREDENTIAL_ENV_VARS: tuple[str, ...] = (
     "GRAPH_CLIENT_ID",
     "GRAPH_CLIENT_SECRET",
     "GRAPH_MAILBOX",
+    # All three switch the dashboard from key sign-in to Microsoft (M13).
+    "COUNTERSIGN_OIDC_TENANT_ID",
+    "COUNTERSIGN_OIDC_CLIENT_ID",
+    "COUNTERSIGN_OIDC_CLIENT_SECRET",
 )
 
 # Countersign's own secrets. They switch on no external service, so they are
@@ -97,6 +103,18 @@ class Settings:
     )
     graph_mailbox: str | None = field(default_factory=lambda: os.getenv("GRAPH_MAILBOX") or None)
 
+    # Single sign-on for people (M13). Unset means people sign in to the
+    # dashboard with a key, the demo mode; see auth.oidc.oidc_config.
+    oidc_tenant_id: str | None = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_OIDC_TENANT_ID") or None
+    )
+    oidc_client_id: str | None = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_OIDC_CLIENT_ID") or None
+    )
+    oidc_client_secret: str | None = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_OIDC_CLIENT_SECRET") or None, repr=False
+    )
+
     # The agent's own Countersign API key (M6). Not an external credential,
     # so not in CREDENTIAL_ENV_VARS, but a secret all the same.
     agent_api_key: str | None = field(
@@ -120,6 +138,7 @@ class Settings:
             self.anthropic_api_key,
             self.servicenow_password,
             self.graph_client_secret,
+            self.oidc_client_secret,
             self.agent_api_key,
             self.assistant_api_key,
             self.admin_api_key,

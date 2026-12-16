@@ -16,3 +16,7 @@ jinja2>=3.1,<4
 # The REST API (M9, ADR-0016), on the same Starlette as the dashboard.
 # Its minor releases can break, so the minor is pinned.
 fastapi>=0.168,<0.169
+# Checks Microsoft's ID tokens for single sign-on (M13). Already installed
+# with the MCP SDK, cryptography included; pinned here because Countersign
+# now imports it directly.
+PyJWT[crypto]>=2.10,<3

@@ -7,7 +7,7 @@ completes it.
       sign-in attempts, `web_sessions` rebuilt for either kind of
       session) and `auth/identities.py` (M13-REQ-04a, M13-REQ-04d,
       M13-REQ-05a, M13-REQ-06a)
-- [ ] **M13-T02** The fake provider and `auth/oidc.py`: settings,
+- [x] **M13-T02** The fake provider and `auth/oidc.py`: settings,
       discovery, the key set cache, code redemption, token validation;
       the `PyJWT[crypto]` pin (M13-REQ-01, M13-REQ-03, M13-REQ-07b,
       M13-REQ-08a)
