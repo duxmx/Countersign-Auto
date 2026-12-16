@@ -45,7 +45,7 @@ to an audit log that the database will not let anyone edit.
 - **Measured:** I checked extraction against 82 labelled emails, written
   without access to the extractors' code, and measured each batch before
   changing anything because of it.
-- **Tested:** over 1,200 tests run in CI on every push, with no
+- **Tested:** over 1,400 tests run in CI on every push, with no
   credentials and no network.
 - **Built with:** Python 3.11, SQLite, Starlette and FastAPI, pydantic, the
   MCP SDK, the Claude API, Microsoft Graph and the ServiceNow Table API.
@@ -193,7 +193,7 @@ code that implements it:
   running the tests, lint and formatting checks on every push.
 
 <details>
-<summary><strong>Milestones</strong>: M0 to M12 done, M13 in progress</summary>
+<summary><strong>Milestones</strong>: M0 to M13 done</summary>
 
 | Milestone | Status |
 |---|---|
@@ -210,7 +210,7 @@ code that implements it:
 | M10 Key management: add principals, issue, rotate and revoke keys, with no way to lock yourself out | done |
 | M11 Close by hand: a reviewer closes a stuck request with a reason, once nothing on it is in flight | done |
 | M12 Evaluation set: held-out labelled requests, and both extractors measured on them | done |
-| M13 Single sign-on: people sign in with Microsoft, enrolled by an administrator; keys for software | built and tested; the live check against Microsoft is next |
+| M13 Single sign-on: people sign in with Microsoft, enrolled by an administrator; keys for software | done |
 
 </details>
 

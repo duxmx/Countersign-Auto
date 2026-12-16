@@ -1,6 +1,6 @@
 # M13: Single sign-on for people - Design
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Implements:** M13-REQ-01 to M13-REQ-08
 
 ## Approach

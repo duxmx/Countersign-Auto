@@ -1,6 +1,6 @@
 # M13: Single sign-on for people - Requirements
 
-- **Status:** Draft
+- **Status:** Shipped (frozen)
 - **Traces to:** JD-R5, JD-P4
 - **Related ADRs:** ADR-0001, ADR-0006, ADR-0010, ADR-0011, ADR-0015,
   ADR-0017, ADR-0020 (new)

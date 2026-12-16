@@ -27,7 +27,9 @@ the other app has:
 
 - Supported account types: personal Microsoft accounts only.
 - Redirect URI: platform Web, `http://localhost:8000/sign-in/callback`.
-- A client secret, kept in a file outside the repository.
+- A client secret, kept in a file outside the repository. I deleted it
+  in the portal after the run, so the app has no secret now and cannot
+  sign anyone in until it is given a new one.
 - No API permissions added. The dashboard asks only for `openid profile`.
 
 ## How I ran it
