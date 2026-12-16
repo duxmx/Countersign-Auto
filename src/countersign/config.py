@@ -49,6 +49,7 @@ SECRET_ENV_VARS: tuple[str, ...] = (
 )
 
 DEFAULT_LLM_MODEL = "claude-opus-5-5"
+DEFAULT_ASSISTANT_MODEL = "claude-haiku-5-5"
 
 
 @dataclass(frozen=True)
@@ -124,6 +125,11 @@ class Settings:
     # principal of its own, so the audit trail tells a model's actions apart.
     assistant_api_key: str | None = field(
         default_factory=lambda: os.getenv("COUNTERSIGN_ASSISTANT_API_KEY") or None, repr=False
+    )
+    # The model the model-driven assistant runs on (M16). The cheapest
+    # current one unless set: its work is choosing among a few typed tools.
+    assistant_model: str = field(
+        default_factory=lambda: os.getenv("COUNTERSIGN_ASSISTANT_MODEL", DEFAULT_ASSISTANT_MODEL)
     )
     # The key the principal and key commands act under (M10). Read from the
     # environment, never an argument, which would leave it in shell history.

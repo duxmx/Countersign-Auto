@@ -1,0 +1,7 @@
+# Only for `python -m countersign assistant`, which runs a model against
+# the tools on the Claude Agent SDK (ADR-0024). The rest of Countersign,
+# the demo and the container do not need it, so it is not in
+# requirements.txt or the lock file.
+-r requirements.txt
+
+claude-agent-sdk>=0.2.195,<0.3
