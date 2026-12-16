@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fakes.graph import FakeGraph
+from fakes.graph import FakeGraph, app_mailbox
 from fakes.servicenow import FakeServiceNow
 from fakes.wiring import http_service
 
@@ -27,7 +27,6 @@ from countersign.connectors import (
     TicketStatus,
     TicketSystem,
 )
-from countersign.connectors.graph import GraphMailbox
 from countersign.connectors.mock import MockMailbox, MockTicketSystem
 from countersign.connectors.servicenow import STATES, ServiceNowTicketSystem
 
@@ -60,14 +59,8 @@ def mock_tickets() -> TicketHarness:
 
 def graph_mail() -> MailHarness:
     fake = FakeGraph()
-    box = GraphMailbox(
-        http_service("graph", fake),
-        tenant_id=fake.tenant_id,
-        client_id=fake.client_id,
-        client_secret=fake.client_secret,
-        mailbox=fake.mailbox,
-        page_size=2,  # small, so paging is exercised by the contract too
-    )
+    # A small page, so paging is exercised by the contract too.
+    box = app_mailbox(fake, http_service("graph", fake), page_size=2)
     return MailHarness(box, fake.deliver, fake.sent)
 
 

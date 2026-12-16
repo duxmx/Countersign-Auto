@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
-from fakes.graph import FakeGraph
+from fakes.graph import FakeGraph, app_mailbox
 from fakes.wiring import http_service
 
 from countersign import operations as ops
@@ -15,7 +15,6 @@ from countersign.connectors import (
     MailBatch,
     RejectedMessage,
 )
-from countersign.connectors.graph import GraphMailbox
 from countersign.connectors.mock import MockMailbox
 from countersign.db import ingest_request, latest_received_at, list_audit
 
@@ -166,13 +165,7 @@ def test_polling_graph_end_to_end(db, agent):
     Covers: M5-REQ-06b, M5-REQ-07a, M5-REQ-07b
     """
     fake = FakeGraph()
-    box = GraphMailbox(
-        http_service("graph", fake),
-        tenant_id=fake.tenant_id,
-        client_id=fake.client_id,
-        client_secret=fake.client_secret,
-        mailbox=fake.mailbox,
-    )
+    box = app_mailbox(fake, http_service("graph", fake))
     fake.deliver(email(1, 0))
     fake.deliver(email(2, 5))
     assert len(ops.poll_inbox(db, agent, mailbox=box).new) == 2

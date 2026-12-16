@@ -126,6 +126,9 @@ def test_the_configuration_reaches_the_live_connectors(monkeypatch):
     assert servicenow.count() == 1
     assert ticket.number.startswith("INC")
     assert len(graph.sent_bodies) == 1
+    # App-only, to the configured mailbox: /me is only for a person's sign-in.
+    (sent,) = [r for r in graph.requests if r.url.host == "graph.microsoft.com"]
+    assert sent.url.path == f"/v1.0/users/{graph.mailbox}/sendMail"
 
 
 def test_secrets_are_handed_to_the_log_redactor(monkeypatch):

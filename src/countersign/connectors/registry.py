@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from countersign.config import Settings
 from countersign.connectors.base import Mailbox, TicketSystem
-from countersign.connectors.graph import GraphMailbox
+from countersign.connectors.graph import AppToken, GraphMailbox
 from countersign.connectors.http import HttpService, Transport, make_client
 from countersign.connectors.mock import MockMailbox, MockTicketSystem
 from countersign.connectors.servicenow import ServiceNowTicketSystem, parse_levels
@@ -96,11 +96,15 @@ def build_connectors(
 
     mailbox: Mailbox
     if _is_configured("Microsoft Graph", settings, GRAPH_VARS):
+        graph = http("graph")
         mailbox = GraphMailbox(
-            http("graph"),
-            tenant_id=settings.graph_tenant_id or "",
-            client_id=settings.graph_client_id or "",
-            client_secret=settings.graph_client_secret or "",
+            graph,
+            token=AppToken(
+                graph,
+                tenant_id=settings.graph_tenant_id or "",
+                client_id=settings.graph_client_id or "",
+                client_secret=settings.graph_client_secret or "",
+            ),
             mailbox=settings.graph_mailbox or "",
         )
     else:
