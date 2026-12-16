@@ -282,6 +282,47 @@ def test_web_answers_only_to_its_own_names(settings, capsys):
                 assert "default-src 'none'" in refused.headers["content-security-policy"]
 
 
+def test_web_in_a_container_listens_inside_it_and_still_answers_only_to_its_names(settings, capsys):
+    """A container's own loopback cannot be reached through a published
+    port, so there the dashboard listens on every interface of the
+    container. It still refuses any name but its two.
+
+    Covers: ADR-0021, ADR-0015
+    """
+    initialise(settings, capsys)
+    served = []
+    assert (
+        cli.main(["web", "--container"], settings=settings, serve=lambda *a: served.append(a)) == 0
+    )
+    ((app, host, port),) = served
+    assert (host, port) == ("0.0.0.0", 8000)
+    with TestClient(app, base_url="http://localhost:8000") as client:
+        assert client.get("/sign-in").status_code == 200
+    with TestClient(app, base_url="http://192.0.2.10:8000") as client:
+        assert client.get("/sign-in").status_code == 400
+
+
+def test_the_lock_file_pins_every_runtime_dependency():
+    """The container installs from ``requirements.lock`` with hashes
+    required, so a dependency missing from it would fail the build.
+
+    Covers: JD-R5
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(cli.__file__).resolve().parents[2]
+    wanted = {
+        re.split(r"[\[<>=!~ ]", line, maxsplit=1)[0].lower()
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    }
+    lock = (root / "requirements.lock").read_text(encoding="utf-8")
+    pinned = {name.lower() for name in re.findall(r"^([A-Za-z0-9_.-]+)==", lock, re.M)}
+    assert wanted <= pinned, wanted - pinned
+    assert "--hash=sha256:" in lock
+
+
 def test_web_takes_a_port_but_not_a_host(settings, capsys):
     """Covers: M8-REQ-06a, ADR-0015"""
     initialise(settings, capsys)

@@ -87,6 +87,16 @@ ruff check .
 ruff format .
 ```
 
+## Dependencies
+
+`requirements.txt` gives ranges; `requirements.lock` pins every package,
+with hashes, for every platform. After changing `requirements.txt`,
+regenerate it with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv pip compile requirements.txt --universal --generate-hashes --python-version 3.11 --no-header -o requirements.lock
+```
+
 ## Definition of done
 
 1. `pytest`, `ruff check .` and `ruff format --check .` pass.
