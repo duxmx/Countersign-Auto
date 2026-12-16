@@ -16,23 +16,21 @@ After a change to the dashboard, run:
 
 `scripts/capture_screenshots.py` builds a scratch database with
 `init --with-demo-principals` and `demo`, serves the dashboard on a free
-local port, and drives Microsoft Edge with Playwright (`--browser chrome`
-for Chrome). It clears every credential variable first, so the agent it
-runs can only reach the in-memory mocks, and it deletes the database and
-its keys afterwards. The capture is not part of the checks; CI tests only
-its helpers (`tests/test_capture_screenshots.py`).
+local port with single sign-on against the fake Microsoft from the tests,
+and drives Microsoft Edge with Playwright (`--browser chrome` for Chrome).
+The browser's requests to `login.microsoftonline.com` are intercepted by
+Playwright and answered by the fake, which signs real RS256 tokens, so
+nothing reaches Microsoft and the account shown, `alice@example.test`, is
+made up. It clears every credential variable first, so the agent it runs
+can only reach the in-memory mocks, and it deletes the database and its
+keys afterwards. The capture is not part of the checks; CI tests only its
+helpers (`tests/test_capture_screenshots.py`).
 
-The walkthrough signs in with a key, in demo mode, so it needs no
-Microsoft. The two sign-in stills come from a separate script, which runs
-the dashboard against the fake Microsoft from the tests and answers the
-browser's trip to Microsoft itself, so nothing reaches Microsoft and the
-account shown, `alice@example.test`, is made up:
-
-```bash
-.venv/Scripts/python scripts/sso_browser_check.py --shots DIR
-```
-
-Copy `sign-in-microsoft.png` and `enrol.png` from `DIR`.
+The SSO stills (`sign-in-microsoft.png`, `enrol.png`) are captured before
+the reviewer's identity is linked, so the sign-in page and the first
+sign-in enrolment form appear as they would to a new person. The other
+stills and the walkthrough are captured after linking, so the reviewer
+signs in through Microsoft and lands on the queue.
 
 Stills are taken at 1280 by 960 at twice the pixel density and reduced to
 256 colours. The walkthrough is recorded at 1280 by 800. The GIF runs at 6
@@ -40,10 +38,10 @@ frames a second, 800 pixels wide, so it stays near 2 MB.
 
 ## What the walkthrough shows
 
-The reviewer approves the two proposals for request VR-0001. Then
-`python -m countersign agent --once` runs off screen and carries them out
-through the mocks. Then the reviewer opens the request and the audit
-trail. Nothing is sent or filed anywhere real.
+The reviewer signs in with Microsoft, approves the two proposals for
+request VR-0001. Then `python -m countersign agent --once` runs off screen
+and carries them out through the mocks. Then the reviewer opens the
+request and the audit trail. Nothing is sent or filed anywhere real.
 
 Taking the first set of these was the first time I drove a real browser
 against the dashboard, and it found that every form was refused. The fix is
@@ -58,6 +56,6 @@ described in `src/countersign/web/security.py`.
 | `requests.png` | open requests counted by tier, and the list by status |
 | `request.png` | one request after both its proposals were carried out |
 | `audit.png` | the audit trail |
-| `walkthrough.gif`, `walkthrough.mp4` | sign in, approve two proposals, see them carried out |
+| `walkthrough.gif`, `walkthrough.mp4` | sign in with Microsoft, approve two proposals, see them carried out |
 | `sign-in-microsoft.png` | the sign-in page when people sign in with Microsoft |
 | `enrol.png` | a first sign-in, asking for an enrolment code |

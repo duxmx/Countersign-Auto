@@ -11,12 +11,11 @@ takes to let an AI agent near real business systems: which steps it may
 take on its own, which need a person, and how to prove afterwards who
 decided what.
 
-![A reviewer signs in, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
+![A reviewer signs in with Microsoft, opens the first proposal, approves the questionnaire email with a note, approves the review ticket, then opens the request and the audit trail](docs/media/walkthrough.gif)
 
-*A reviewer approves a questionnaire email and a review ticket, then sees
-them carried out and recorded. The key sign-in shown is the demo mode;
-with single sign-on, people sign in with Microsoft. 36 seconds, synthetic
-data; [MP4 version](docs/media/walkthrough.mp4).*
+*A reviewer signs in with Microsoft, approves a questionnaire email and a
+review ticket, then sees them carried out and recorded. Synthetic data;
+[MP4 version](docs/media/walkthrough.mp4).*
 
 ## The problem
 
