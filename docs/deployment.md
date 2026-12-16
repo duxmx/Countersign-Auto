@@ -168,7 +168,7 @@ and the commands on this page.
 
 **I have tested this against a fake Microsoft that signs real tokens, and
 in a real browser against that fake (`scripts/sso_browser_check.py`). I
-have run it once against Microsoft itself, with a personal account rather
+have run it twice against Microsoft itself, with a personal account rather
 than a work one (`docs/sso-live-run.md`), so a company's own sign-in
 rules have not taken part.**
 

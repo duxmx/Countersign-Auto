@@ -126,7 +126,7 @@ key opens the dashboard (`docs/deployment.md`).
 | Microsoft Graph mail | I ran it once against a real personal mailbox, signed in as myself. I have not run it the way a company would, as an app with its own identity on a shared mailbox |
 | Claude extractor | I measured its prompt and model on the labelled emails through Claude Code. The API call itself is tested against a stub only, because I make no paid API calls in this project |
 | A language model using the tools | I ran Claude Code against it twice, by hand; mail was the mock both times |
-| Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). I ran it once against Microsoft itself, with a personal account: sign-in and enrolment held (`docs/sso-live-run.md`). Not run against a company's tenant |
+| Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). I ran it twice against Microsoft itself, with a personal account: sign-in, enrolment, signing in again and approving a proposal held (`docs/sso-live-run.md`). Not run against a company's tenant |
 | Deployment | Local only: one machine, 127.0.0.1, plain HTTP, SQLite |
 
 ## What running it for real found
