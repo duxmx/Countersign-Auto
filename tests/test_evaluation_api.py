@@ -19,8 +19,36 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import evaluate_claude_api as api_run  # noqa: E402
+import evaluate_claude_cli as cli  # noqa: E402
 
+from countersign.extraction.evaluation import load_set  # noqa: E402
 from countersign.extraction.llm import SYSTEM_PROMPT, LlmFacts  # noqa: E402
+
+EVALUATION = ROOT / "evaluation"
+RUNS = EVALUATION / "runs"
+FIELDS = ("vendor_name", "vendor_website", "data_categories", "system_access", "hosting")
+
+# file: (set_path, right per field, under-rated ids, over-rated ids)
+HAIKU_FLOORS = {
+    "emails-api-haiku.json": (
+        "emails.json",
+        (35, 37, 36, 41, 39),
+        {"eval-05", "eval-18", "eval-33"},
+        {"eval-21"},
+    ),
+    "emails-2-api-haiku.json": (
+        "emails-2.json",
+        (15, 15, 14, 20, 15),
+        set(),
+        {"eval-57"},
+    ),
+    "emails-3-api-haiku.json": (
+        "emails-3.json",
+        (18, 17, 12, 20, 16),
+        set(),
+        {"eval-65"},
+    ),
+}
 
 EMAIL = {
     "sender": "a@pharma.example",
@@ -167,3 +195,51 @@ def test_a_run_is_refused_into_answers_recorded_under_another_prompt(evaluation)
     path.write_text(json.dumps({"system_prompt": "an older prompt", "answers": {}}))
     with pytest.raises(SystemExit):
         run(evaluation, "--run", api=FakeApi())
+
+
+# --- Replay of the real Haiku API run ---
+
+
+def _replay_haiku(name):
+    set_file, *_ = HAIKU_FLOORS[name]
+    samples = load_set(EVALUATION / set_file)
+    record = json.loads((RUNS / name).read_text(encoding="utf-8"))
+    client = cli.ClaudeCodeClient(
+        answers=record["answers"], live=False, system_prompt=record["system_prompt"]
+    )
+    model = record.get("model", api_run.DEFAULT_MODEL)
+    return cli.measure(samples, client, model)
+
+
+@pytest.mark.parametrize("name", sorted(HAIKU_FLOORS))
+def test_the_haiku_api_run_replays_to_its_figures(name):
+    """Covers: M12-REQ-03c, JD-P1"""
+    _, right, under, over = HAIKU_FLOORS[name]
+    report, fell_back = _replay_haiku(name)
+    assert fell_back == []
+    assert tuple(report.correct(f) for f in FIELDS) == right
+    assert {c.sample_id for c in report.under_rated} == under
+    assert {c.sample_id for c in report.over_rated} == over
+
+
+@pytest.mark.parametrize("name", sorted(HAIKU_FLOORS))
+def test_the_haiku_api_run_scores_no_answer_below_its_label(name):
+    """Covers: ADR-0007, JD-P1"""
+    from countersign.risk.policy import DATA_POINTS
+
+    report, _ = _replay_haiku(name)
+    for m in report.misses:
+        if m.field in ("data_categories", "system_access", "hosting"):
+            expected_pts = (
+                DATA_POINTS.get(m.expected, 0)
+                if m.field != "data_categories"
+                else max((DATA_POINTS.get(c, 0) for c in m.expected), default=0)
+            )
+            got_pts = (
+                DATA_POINTS.get(m.got, 0)
+                if m.field != "data_categories"
+                else max((DATA_POINTS.get(c, 0) for c in m.got), default=0)
+            )
+            assert got_pts >= expected_pts, (
+                f"{m.sample_id} {m.field}: label scores {expected_pts}, got scores {got_pts}"
+            )

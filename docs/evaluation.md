@@ -128,9 +128,9 @@ print mode instead (`scripts/evaluate_claude_cli.py`):
 - **What it measures.** The prompt and the model. It does not measure the
   API call path: that request's server-side model fallback, and
   `messages.parse` enforcing the schema in place of Claude Code. The API
-  path is still tested only with a stubbed client. A script that runs it
-  for real exists (`scripts/evaluate_claude_api.py`, billed per call); I
-  have not run it yet.
+  path is tested with a stubbed client, and I have now also run it for
+  real on all three batches with Haiku (`scripts/evaluate_claude_api.py`,
+  billed per call; see the section below).
 - **Replay.** Every answer is saved in `evaluation/runs/`, one file per
   set and prompt, with the prompt it was given, and
   `tests/test_evaluation_claude.py` replays them. These figures are checked
@@ -336,13 +336,95 @@ manufacturing processes confidential. That took the request from HIGH to
 MEDIUM. The rules under-rated nothing here only because their other misses
 added points, as described above.
 
+## The Claude extractor through the API, on Haiku
+
+On 16 December I ran the API call path for the first time, on all three
+batches, with `claude-haiku-5-5` instead of the Opus model the CLI runs
+used. This measures the API path end to end: `messages.parse` enforcing
+the schema, the server-side model, and the production fallback to the
+rules. No call fell back; no call failed.
+
+```bash
+$env:ANTHROPIC_API_KEY = "..."    # billed per call
+$env:PYTHONPATH = "src"
+.venv\Scripts\python scripts\evaluate_claude_api.py --run
+```
+
+### Batch 1 (42 emails)
+
+| Field | Right, of 42 | Share | Opus CLI | Rules |
+|---|---|---|---|---|
+| vendor name | 35 | 83% | 93% | 26% |
+| website | 37 | 88% | 98% | 81% |
+| data categories | 36 | 86% | 69% | 17% |
+| system access | 41 | 98% | 95% | 43% |
+| hosting | 39 | 93% | 100% | 60% |
+
+Tier: 38 the same, 3 under-rated (eval-05, eval-18, eval-33, each
+CRITICAL read as HIGH), 1 over-rated (eval-21, MEDIUM read as HIGH).
+No answer scored below its label on data, access or hosting.
+
+### Batch 2 (20 emails)
+
+| Field | Right, of 20 | Share | Opus CLI | Rules |
+|---|---|---|---|---|
+| vendor name | 15 | 75% | 80% | 15% |
+| website | 15 | 75% | 90% | 85% |
+| data categories | 14 | 70% | 55% | 20% |
+| system access | 20 | 100% | 100% | 45% |
+| hosting | 15 | 75% | 100% | 55% |
+
+Tier: 19 the same, 0 under-rated, 1 over-rated (eval-57, MEDIUM read as
+HIGH). No answer scored below its label.
+
+### Batch 3 (20 emails)
+
+| Field | Right, of 20 | Share | Opus CLI | Rules |
+|---|---|---|---|---|
+| vendor name | 18 | 90% | 95% | 10% |
+| website | 17 | 85% | 95% | 70% |
+| data categories | 12 | 60% | 55% | 50% |
+| system access | 20 | 100% | 100% | 45% |
+| hosting | 16 | 80% | 100% | 40% |
+
+Tier: 19 the same, 0 under-rated, 1 over-rated (eval-65, HIGH read as
+CRITICAL). No answer scored below its label.
+
+### What it shows
+
+**Haiku reads these requests well, and differently from Opus.** On the
+first batch it got data categories right 86% of the time against Opus's
+69%, but vendor names right 83% against 93%. Its most common miss is the
+same as Opus's: adding `personal` beside `health`, which never lowers a
+tier. Its name misses are mostly kept legal suffixes ("Inc.", "Ltd"),
+shortened names ("Fennimore" for "fennimore rsvp") and multi-vendor
+emails where it listed both instead of UNKNOWN.
+
+**Hosting is its weakest new field.** Haiku answered `unknown` where the
+label says `vendor_cloud` or `on_premises` on 10 of its 25 hosting
+misses across the three batches. That is the safe direction (ADR-0007),
+but Opus got hosting right on every email in its CLI runs.
+
+**No answer scored below its label.** The access-guessing pattern that
+prompted the prompt change is gone: Haiku answered `unknown` where
+access is unstated, on all three batches, without the under-ratings the
+old prompt caused.
+
+**Three under-rated requests on batch 1** are the same three the rules
+under-rate (eval-05, eval-18, eval-33), each CRITICAL read as HIGH.
+The other two batches have none. Opus under-rated 2 on batch 1 (before
+the prompt fix) and 1 on batch 3.
+
+**Tokens.** Batch 1: 60,724 in and 12,174 out. Batch 2: 29,425 in and
+6,339 out. Batch 3: 29,749 in and 7,121 out. Total: 119,898 in and
+25,634 out.
+
 ## What this does not show
 
 - **Historical data.** The set is synthetic, written for this purpose from
   one labelling guide. Real requests may be harder or easier.
-- **The Claude extractor through the API.** I ran it through Claude Code,
-  not the API, and each prompt once per set; a model's answers vary
-  between runs.
+- **Run-to-run variation.** Each prompt was run once per set per model.
+  A model's answers vary between runs; these figures are one draw.
 - **Inter-person agreement.** See the note on labelling above.
 
 ## Keeping it honest

@@ -130,7 +130,7 @@ key opens the dashboard (`docs/deployment.md`).
 | Approval gate, risk policy, database, audit log, dashboard, REST API, MCP server | Built and tested in full |
 | ServiceNow tickets | I ran it by hand against a developer instance, three times on its own and once behind the MCP server. Its failure paths are tested against an emulator only |
 | Microsoft Graph mail | I ran it once against a real personal mailbox, signed in as myself. I have not run it the way a company would, as an app with its own identity on a shared mailbox |
-| Claude extractor | I measured its prompt and model on the labelled emails through Claude Code. The API call itself is tested against a stub only, because I make no paid API calls in this project |
+| Claude extractor | I measured its prompt and model on the labelled emails through Claude Code (Opus) and through the live API (Haiku). The API call path is also tested against a stub |
 | A language model using the tools | I ran Claude Code against it twice, by hand; mail was the mock both times |
 | The model-driven assistant (Claude Agent SDK) | Tested with a scripted stand-in; a free dry check confirms the real SDK gives the model only Countersign's tools. I have not run the assistant command against the live API |
 | Microsoft sign-in for people | Tested against a fake Microsoft that signs real tokens, and in a real browser against that fake (`scripts/sso_browser_check.py`). I ran it twice against Microsoft itself, with a personal account: sign-in, enrolment, signing in again and approving a proposal held (`docs/sso-live-run.md`). Not run against a company's tenant |
@@ -372,14 +372,15 @@ lower than their labels warrant. I widened them where a miss lowers the
 score and measured them on 20 new requests: answers scored below their
 labels fell from 13 to 7.
 
-**I have not run the Claude path against the live API.** Its tests use a
-stubbed client, so they prove the wiring, the validation and the fallback.
-I measured its prompt and model through the Claude Code CLI instead: on
-the first 42, vendor names 93%, data categories 69%, access 95%, with 2
-requests a tier too low, both where it guessed "no access" instead of
-unknown. I changed the prompt for that and measured it on 20 new requests:
-access right on all 20, none rated too low. On a third batch of 20 it rated
-one request too low (`docs/evaluation.md`).
+I measured the prompt and model two ways. Through the Claude Code CLI with
+Opus: on the first 42, vendor names 93%, data categories 69%, access 95%,
+with 2 requests a tier too low, both where it guessed "no access" instead
+of unknown. I changed the prompt for that and measured it on 20 new
+requests: access right on all 20, none rated too low. On a third batch of
+20 it rated one request too low. Then through the live API with Haiku: on
+the same 82 emails, vendor names 83%, data categories 83%, access 99%,
+hosting 85%, with 3 under-rated on batch 1 and none on the other two, and
+no answer scored below its label on any batch (`docs/evaluation.md`).
 
 ### Mail and ticketing (optional)
 
