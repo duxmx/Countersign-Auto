@@ -113,8 +113,9 @@ Fixed since: keys carry a random id made once per database (ADR-0011).
   against the emulator only.
 - **Other releases and tables.** One instance, one release, the `incident`
   table only.
-- **Mail.** The Microsoft Graph connector has still never run against a
-  live tenant.
+- **Mail.** The Microsoft Graph connector had not been run live at the
+  time; it has since, against a personal mailbox
+  (`docs/graph-live-run.md`).
 - **Repeatability.** The script runs by hand with credentials; CI runs it
   against the emulator, which proves the script, not ServiceNow.
 

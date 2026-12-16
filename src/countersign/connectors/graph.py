@@ -1,19 +1,30 @@
 """Mail through Microsoft Graph, as an app with its own identity (M5-REQ-06b).
 
-**Tested against an emulator, never against a live tenant.** The tests run
-this code against ``tests/fakes/graph.py``, an in-memory emulator written
-from the public Microsoft Graph and identity platform documentation. A
-misreading of that documentation would pass both, so treat this connector as
-unproven until it has run against a real mailbox.
+**Tested against an emulator; the app-only path never against a live
+tenant.** The tests run this code against ``tests/fakes/graph.py``, an
+in-memory emulator written from the public Microsoft Graph and identity
+platform documentation. A misreading of that documentation would pass both.
+
+Getting the token is apart from using it. ``AppToken`` is how Countersign
+runs: the app's own identity, for a shared mailbox. A mailbox built with
+``mailbox=None`` reads and sends as whoever the token belongs to
+(``/me``): ``scripts/graph_live_check.py`` uses that with a person's
+sign-in, the one way to reach a real mailbox without an organisation's
+tenant. Listing, paging, parsing and sending are the same code either way,
+so a live run of the script tests them; it does not test ``AppToken`` or
+the application permissions. It has been run once against a personal
+Outlook.com mailbox, and every check held (``docs/graph-live-run.md``).
 
 Calls used:
 
 * ``POST https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token``,
   client-credentials grant, for an app-only token. It is reused until a
   minute before it expires.
-* ``GET /v1.0/users/{mailbox}/mailFolders/inbox/messages`` with ``$filter``,
-  ``$orderby``, ``$select`` and ``$top``, following ``@odata.nextLink``.
-* ``POST /v1.0/users/{mailbox}/sendMail``, which answers 202 with no body.
+* ``GET /v1.0/users/{mailbox}/mailFolders/inbox/messages`` (or
+  ``/v1.0/me/...``) with ``$filter``, ``$orderby``, ``$select`` and ``$top``,
+  following ``@odata.nextLink``.
+* ``POST /v1.0/users/{mailbox}/sendMail`` (or ``/v1.0/me/sendMail``), which
+  answers 202 with no body.
 
 The app needs the ``Mail.Read`` and ``Mail.Send`` application permissions,
 which an Exchange administrator should limit to the one mailbox.
@@ -94,8 +105,9 @@ class _Message(BaseModel):
     receivedDateTime: AwareDatetime
 
 
-class GraphMailbox:
-    service = SERVICE
+class AppToken:
+    """An app-only token, by the client-credentials grant, reused until a
+    minute before it expires."""
 
     def __init__(
         self,
@@ -104,8 +116,6 @@ class GraphMailbox:
         tenant_id: str,
         client_id: str,
         client_secret: str,
-        mailbox: str,
-        page_size: int = 50,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._http = http
@@ -116,11 +126,44 @@ class GraphMailbox:
             "scope": SCOPE,
             "grant_type": "client_credentials",
         }
-        self._user = f"{GRAPH}/users/{quote(mailbox, safe='@')}"
-        self._page_size = page_size
         self._clock = clock
         self._token: str | None = None
         self._token_expires = 0.0
+
+    def __repr__(self) -> str:
+        return "AppToken()"
+
+    def __call__(self) -> str:
+        if self._token is None or self._clock() >= self._token_expires:
+            # Asking for a token changes nothing, so it is retried as a read.
+            response = self._http.call(
+                "get_token", "POST", self._token_url, changes_state=False, data=self._form
+            )
+            token = self._http.parse(_Token, self._http.json(response, "get_token"), "get_token")
+            self._token = token.access_token
+            self._token_expires = self._clock() + token.expires_in - TOKEN_MARGIN_S
+        return self._token
+
+
+class GraphMailbox:
+    service = SERVICE
+
+    def __init__(
+        self,
+        http: HttpService,
+        *,
+        token: Callable[[], str],
+        mailbox: str | None,
+        page_size: int = 50,
+    ) -> None:
+        """``mailbox`` is the shared mailbox an app-only token reads; ``None``
+        means the token's own user (``/me``)."""
+        self._http = http
+        self._token = token
+        self._user = (
+            f"{GRAPH}/me" if mailbox is None else f"{GRAPH}/users/{quote(mailbox, safe='@')}"
+        )
+        self._page_size = page_size
 
     def __repr__(self) -> str:
         return f"GraphMailbox(user={self._user!r})"
@@ -177,15 +220,7 @@ class GraphMailbox:
         )
 
     def _auth(self) -> dict[str, str]:
-        if self._token is None or self._clock() >= self._token_expires:
-            # Asking for a token changes nothing, so it is retried as a read.
-            response = self._http.call(
-                "get_token", "POST", self._token_url, changes_state=False, data=self._form
-            )
-            token = self._http.parse(_Token, self._http.json(response, "get_token"), "get_token")
-            self._token = token.access_token
-            self._token_expires = self._clock() + token.expires_in - TOKEN_MARGIN_S
-        return {"Authorization": f"Bearer {self._token}"}
+        return {"Authorization": f"Bearer {self._token()}"}
 
     def _next(self, link: str | None) -> str | None:
         """Follow a page link only back to Graph: the bearer token goes with

@@ -19,7 +19,7 @@ from countersign.connectors import (
     OutcomeUnknown,
     UnexpectedResponse,
 )
-from countersign.connectors.graph import GraphMailbox
+from countersign.connectors.graph import AppToken, GraphMailbox
 
 T0 = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
 
@@ -40,14 +40,18 @@ def fake() -> FakeGraph:
 def mailbox(
     fake, *, secret: str | None = None, clock=None, page_size: int = 50, transport=None, **kw
 ):
+    http = http_service("graph", transport or fake, **kw)
     return GraphMailbox(
-        http_service("graph", transport or fake, **kw),
-        tenant_id=fake.tenant_id,
-        client_id=fake.client_id,
-        client_secret=secret if secret is not None else fake.client_secret,
+        http,
+        token=AppToken(
+            http,
+            tenant_id=fake.tenant_id,
+            client_id=fake.client_id,
+            client_secret=secret if secret is not None else fake.client_secret,
+            clock=clock or Clock(),
+        ),
         mailbox=fake.mailbox,
         page_size=page_size,
-        clock=clock or Clock(),
     )
 
 
@@ -237,3 +241,39 @@ def test_a_poll_stops_at_the_page_limit_and_the_next_one_continues(fake, monkeyp
     assert "page limit" in caplog.text
     rest = box.fetch_since(first.emails[-1].received_at)
     assert [m.message_id for m in rest.emails] == ["<m3@x.example>", "<m4@x.example>"]
+
+
+# As a signed-in person (/me), the way the live check reaches a real mailbox
+
+
+def signed_in(fake, *, page_size: int = 50) -> GraphMailbox:
+    token = fake.issue_user_token()
+    return GraphMailbox(
+        http_service("graph", fake), token=lambda: token, mailbox=None, page_size=page_size
+    )
+
+
+def test_a_signed_in_mailbox_reads_its_own_inbox_page_by_page(fake):
+    """The listing, paging and parsing are the code the app-only path runs;
+    only the path changes.
+
+    Covers: M5-REQ-06b"""
+    for n in range(3):
+        fake.deliver(email(n, n))
+    batch = signed_in(fake, page_size=2).fetch_since(None)
+    assert [e.message_id for e in batch.emails] == [
+        "<m0@x.example>",
+        "<m1@x.example>",
+        "<m2@x.example>",
+    ]
+    paths = [r.url.path for r in graph_requests(fake)]
+    assert paths == ["/v1.0/me/mailFolders/inbox/messages"] * 2
+    assert fake.token_requests == 0  # no app token is asked for
+
+
+def test_a_signed_in_mailbox_sends_as_its_user(fake):
+    """Covers: M5-REQ-06b"""
+    signed_in(fake).send(OutboundEmail(to=("r@corp.example",), subject="Hello", body="Hi"))
+    (request,) = graph_requests(fake)
+    assert (request.method, request.url.path) == ("POST", "/v1.0/me/sendMail")
+    assert [m.subject for m in fake.sent()] == ["Hello"]

@@ -16,8 +16,12 @@ instance on the Brazil release, by hand, three times on its own and once
 behind the MCP server; `docs/servicenow-live-run.md`, `docs/mcp-live-run.md`):
 filing, field storage, the key lookup, reading state and the full approval
 run held. Its failure paths have been run only against the emulator.
-**Microsoft Graph has never been run against a live tenant**; treat it as
-unproven until it has.
+**Microsoft Graph has been run once against a real mailbox**, a personal
+Outlook.com account, by a signed-in person (`docs/graph-live-run.md`):
+listing, paging, parsing, the polling filter, sending and the full approval
+run held. The app's own sign-in, its application permissions and a shared
+mailbox, which is how Countersign runs, have not been run live; treat them
+as unproven until they have.
 
 ## Choosing mock or live
 
@@ -128,6 +132,29 @@ The app signs in as itself (client-credentials grant) and needs the
 `Mail.Read` and `Mail.Send` application permissions, with administrator
 consent. Those permissions cover every mailbox in the tenant by default, so
 an Exchange administrator should limit the app to the one mailbox.
+
+The connector reads the mailbox's Inbox folder only. A request the mailbox
+files as junk is never read, and nothing reports it missing, so set the
+mailbox's junk filtering so that requests reach the Inbox. In the live run
+both test requests were first filed as junk (`docs/graph-live-run.md`).
+Every message in the Inbox becomes a request, so the mailbox should be used
+for vendor requests only.
+
+### Checking against a real mailbox
+
+`scripts/graph_live_check.py` runs the connector against a real mailbox
+without an organisation's tenant: a person signs in to a personal
+Outlook.com account with a device code, and the connector reads and sends
+as them (`/me`). It needs an app registration that accepts personal
+accounts, is a public client with no secret, and has the delegated
+`Mail.Read`, `Mail.Send` and `User.Read` permissions; its client ID goes in
+`~/.countersign/graph.env`, outside the repository. The inbox must hold at
+least one message. The script sends only to the mailbox itself, and the
+token, client ID and address never appear in its output.
+
+Its tests (`tests/test_graph_live_check.py`) run it against the emulator,
+which proves the script, not Graph. It has been run once against a real
+mailbox; `docs/graph-live-run.md` has the output.
 
 ## When the other system fails
 

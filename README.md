@@ -46,7 +46,7 @@ and pushed before it was built, then closed with a results file.
 | `docs/risk-policy.md` | the risk policy, point by point |
 | `docs/connectors.md`, `docs/api.md`, `docs/mcp.md` | the mail and ticketing connectors, the REST API, the MCP server |
 | `docs/evaluation.md` | how well extraction does on 42 requests it was not built for |
-| `docs/mcp-live-run.md`, `docs/servicenow-live-run.md` | the runs against live systems, done by hand |
+| `docs/mcp-live-run.md`, `docs/servicenow-live-run.md`, `docs/graph-live-run.md` | the runs against live systems, done by hand |
 | `docs/adr/` | each design decision and what enforces it |
 | `docs/traceability.md` | each line of the target role, and the evidence for it |
 
@@ -123,7 +123,11 @@ failure path, but cannot catch a misreading the emulator shares.
 **ServiceNow has been run by hand against a developer instance**, three
 times on its own (`docs/servicenow-live-run.md`) and once behind the MCP
 server (`docs/mcp-live-run.md`); its failure paths have not been run live.
-**Microsoft Graph has never been run against a live tenant.**
+**Microsoft Graph has been run once against a real mailbox**, a personal
+Outlook.com account signed in by a person (`docs/graph-live-run.md`):
+reading, paging, sending and the full approval run held. The way
+Countersign would really run, as an app with its own identity on an
+organisation's shared mailbox, has not been run live.
 
 ### Managing people and keys
 
