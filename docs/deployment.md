@@ -105,8 +105,9 @@ Setting only some of a service's variables is an error, not a quiet
 fallback to the mock, so no one believes tickets are being filed when they
 are not. `docs/connectors.md` gives the permissions each live service needs.
 
-**I have never run the Graph connector's app-only sign-in or the Claude
-extractor's API path against a live tenant or the live API.** I have run
+**I have never run the Graph connector's app-only sign-in against a live
+tenant.** I have run the Claude extractor's API path once, with Haiku,
+on the evaluation set (`docs/evaluation.md`). I have run
 the Graph connector once by hand against a personal mailbox, signed in as
 myself (`docs/graph-live-run.md`), and the ServiceNow connector only by
 hand, on one developer instance (`docs/servicenow-live-run.md`).
