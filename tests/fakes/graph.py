@@ -65,6 +65,10 @@ class FakeGraph:
         self.public_client_id = public_client_id
         self.pending_polls = pending_polls
         self.declines = False
+        # What the token says it grants; None means what the sign-in asked for.
+        self.granted_scope: str | None = None
+        # Whether mail sent to the mailbox's own address arrives.
+        self.delivers_to_self = True
         self.device_code_requests: list[dict[str, str]] = []
         self._user_tokens: set[str] = set()
         self._now = datetime.now(UTC).replace(microsecond=0)
@@ -203,7 +207,9 @@ class FakeGraph:
             200,
             json={
                 "token_type": "Bearer",
-                "scope": form.get("scope", ""),
+                "scope": self.granted_scope
+                if self.granted_scope is not None
+                else self.device_code_requests[-1].get("scope", ""),
                 "expires_in": self.expires_in,
                 "access_token": token,
             },
@@ -294,7 +300,7 @@ class FakeGraph:
             return _error(400, "ErrorInvalidRecipients", "At least one recipient is not valid.")
         self.sent_bodies.append(body)
         recipients = {r["emailAddress"]["address"].casefold() for r in message["toRecipients"]}
-        if self.mailbox.casefold() in recipients:
+        if self.delivers_to_self and self.mailbox.casefold() in recipients:
             self._now += timedelta(seconds=1)
             self.deliver_raw(
                 {
