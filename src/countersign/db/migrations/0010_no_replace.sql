@@ -51,13 +51,15 @@ END;
 
 -- These two tables allow some updates, so a row could be moved onto another
 -- row's id. The other tables above refuse every update.
-CREATE TRIGGER proposed_actions_id_is_fixed BEFORE UPDATE OF id ON proposed_actions
+-- Not UPDATE OF id: that does not fire when the column is called rowid,
+-- _rowid_ or oid.
+CREATE TRIGGER proposed_actions_id_is_fixed BEFORE UPDATE ON proposed_actions
 WHEN NEW.id IS NOT OLD.id
 BEGIN
     SELECT RAISE(ABORT, 'proposed_actions: rows are never deleted');
 END;
 
-CREATE TRIGGER principal_identities_id_is_fixed BEFORE UPDATE OF id ON principal_identities
+CREATE TRIGGER principal_identities_id_is_fixed BEFORE UPDATE ON principal_identities
 WHEN NEW.id IS NOT OLD.id
 BEGIN
     SELECT RAISE(ABORT, 'a link is ended, never deleted');

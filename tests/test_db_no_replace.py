@@ -101,6 +101,26 @@ REPLACEMENTS = {
 }
 
 
+# SQLite's other names for an INTEGER PRIMARY KEY. A trigger on UPDATE OF id
+# does not fire for them.
+ALIASES = ("rowid", "_rowid_", "oid")
+REPLACEMENTS |= {
+    f"{table}, moved by {alias}": (table, f"UPDATE OR REPLACE {table} SET {alias} = 2 WHERE id = 1")
+    for table in ("proposed_actions", "principal_identities")
+    for alias in ALIASES
+}
+REPLACEMENTS |= {
+    f"audit entry, inserted by {alias}": (
+        "audit_log",
+        (
+            f"INSERT OR REPLACE INTO audit_log ({alias}, occurred_at, actor, action, entity_type,"
+            " entity_id) VALUES (1, 't', 'someone else', 'x', 'request', 1)"
+        ),
+    )
+    for alias in ALIASES
+}
+
+
 def _rows(conn, table):
     return [tuple(r) for r in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
 
