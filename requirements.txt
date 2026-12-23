@@ -7,7 +7,7 @@ anthropic>=2.20,<3
 # pinned here because Countersign now imports it directly.
 httpx2>=2.18,<3
 # The MCP server (M7): the official SDK, 2.x, where FastMCP became MCPServer.
-mcp>=2.3,<3
+mcp>=2.4.0,<3
 # The dashboard (M8). Starlette and the form parser already arrive with the
 # MCP SDK; pinned here because Countersign now imports them directly.
 starlette>=1.0,<2
