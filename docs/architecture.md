@@ -172,7 +172,7 @@ Nothing can be proposed for a closed request.
 | `api_keys` | a SHA-256 hash and an 8-character prefix per key, never the key, and the expiry fixed at issue | revocation |
 | `web_sessions` | dashboard sessions, stored as hashes of the cookie token | ending only |
 | `installation` | one row: this database's random id, which ticket keys carry (ADR-0011) | never |
-| `audit_log` | one entry per change, with who, what and when | never: a trigger refuses update and delete (ADR-0004) |
+| `audit_log` | one entry per change, with who, what and when | never: triggers refuse update, delete and replace (ADR-0004) |
 
 Where the table says never, a trigger in the database refuses the change.
 
@@ -190,7 +190,7 @@ cannot break it.
 | No principal approves its own proposal | 0001 | no role holds both `action.propose` and `action.decide` (`auth/permissions.py`, checked over every role by a test); under that, the `no_self_approval` CHECK in the database, whatever the role |
 | Each email is stored once | 0002 | `UNIQUE` on `source_message_id` |
 | No write overwrites a change it did not see | 0003 | every UPDATE names the version it read; a mismatch raises `ConflictError` |
-| The audit log is append-only | 0004 | triggers refusing UPDATE and DELETE on `audit_log` |
+| The audit log is append-only | 0004 | triggers refusing UPDATE, DELETE and REPLACE on `audit_log` |
 | Risk tiers are policy, not model output | 0005 | `risk/policy.py`, a pure function of the facts and the policy version |
 | Runs and tests with no credentials | 0006 | `config.py` defaults; `connectors/registry.py` picks mocks; the test suite clears every credential variable before each test |
 | Unknown is risky | 0007 | the policy scores every unstated fact as risk, never as safe |
